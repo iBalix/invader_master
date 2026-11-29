@@ -288,6 +288,7 @@ URLs locales :
 - `docs/setup-bar-agent.md` : installation agent Windows comptoir
 - `docs/agent-windows-tables-setup.md` : config bornes tactiles
 - `docs/supabase-schema.sql` + `docs/migration-NNN-*.sql` : schéma BDD
+- `docs/solibar.md` : Soli Bar (Solitaire solo des tables, sans backend)
 
 ---
 
