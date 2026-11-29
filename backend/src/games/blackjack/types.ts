@@ -169,6 +169,8 @@ export interface BjState {
   seats: BjSeat[];
   /** ordre du tour de la manche courante (anneau du bar, ouvreur tournant à chaque manche) */
   order: string[];
+  /** place dans l'anneau de l'ouvreur de la manche courante (rotation) */
+  orderStart?: { ringPos: number; joinedSeq: number } | null;
   turn: { playerId: string; hand: number } | null;
   /** identifiant de fenêtre de décision : incrémenté à chaque changement */
   windowSeq: number;
