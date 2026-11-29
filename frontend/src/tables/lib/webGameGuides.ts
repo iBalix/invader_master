@@ -18,6 +18,7 @@
  */
 
 import {
+  Beer,
   Bot,
   Coins,
   Crosshair,
@@ -199,6 +200,29 @@ const MINED: WebGameGuide = {
   playHint: 'table.webgame.mined.play.hint',
 };
 
+const SNAKE: WebGameGuide = {
+  accent: '#33E2FF',
+  facts: [
+    { icon: Users, key: 'table.webgame.snake.fact.players' },
+    { icon: Hand, key: 'table.webgame.snake.fact.controls' },
+    { icon: Trophy, key: 'table.webgame.snake.fact.records' },
+  ],
+  steps: [
+    { icon: Layers, key: 'table.webgame.snake.step.mode' },
+    { icon: Pointer, key: 'table.webgame.snake.step.steer' },
+    { icon: Beer, key: 'table.webgame.snake.step.drink' },
+    { icon: Zap, key: 'table.webgame.snake.step.happy' },
+  ],
+  rules: [
+    'table.webgame.snake.rule.walls',
+    'table.webgame.snake.rule.speed',
+    'table.webgame.snake.rule.lemon',
+    'table.webgame.snake.rule.end',
+  ],
+  // jeu solo : pas de lobby réseau à interroger
+  live: null,  playHint: 'table.webgame.snake.play.hint',
+};
+
 /** jeu web pas encore décrit ici : l'essentiel, valable pour tous */
 const GENERIC: WebGameGuide = {
   accent: '#A664FF',
@@ -219,6 +243,7 @@ const GUIDES: Record<string, WebGameGuide> = {
   '/table/games/barinvaders': INVADERS,
   '/table/games/solibar': SOLIBAR,
   '/table/games/barmined': MINED,
+  '/table/games/snakeshots': SNAKE,
 };
 
 export function webGameGuide(gameUrl: string | null | undefined): WebGameGuide {

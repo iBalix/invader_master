@@ -288,6 +288,7 @@ URLs locales :
 - `docs/setup-bar-agent.md` : installation agent Windows comptoir
 - `docs/agent-windows-tables-setup.md` : config bornes tactiles
 - `docs/bar-mined.md` : démineur solo des tables (tactile uniquement, 100 % local, sans session serveur)
+- `docs/snake-shots.md` : snake solo des tables (tactile, croix directionnelle ; classement du bar par rejeu serveur, moteur en 2 copies identiques)
 - `docs/supabase-schema.sql` + `docs/migration-NNN-*.sql` : schéma BDD
 - `docs/solibar.md` : Soli Bar (Solitaire solo des tables ; serveur limité à la donne signée et au classement au nombre de coups)
 

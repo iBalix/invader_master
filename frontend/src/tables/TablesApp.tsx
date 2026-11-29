@@ -15,6 +15,7 @@
  *   /table/play         -> partie quiz/battle jouee depuis la borne
  *   /table/games/solibar -> Soli Bar (Solitaire solo, sans lobby ni session)
  *   /table/games/barmined[/:level] -> Bar Mined (démineur solo, 100 % local, tactile uniquement)
+ *   /table/games/snakeshots[/:mode] -> Snake & Shots (snake solo, tactile, classement du bar)
  *
  * Si aucun hostname n'est connu (URL ni localStorage), on force /table/setup.
  */
@@ -36,6 +37,7 @@ import BlackjackGamePage from './games/blackjack/pages/BlackjackGamePage';
 import FlapLobbyPage from './games/flappybar/pages/FlapLobbyPage';
 import InvLobbyPage from './games/barinvaders/pages/InvLobbyPage';
 import MinedLobbyPage from './games/barmined/pages/MinedLobbyPage';
+import SnakeLobbyPage from './games/snakeshots/pages/SnakeLobbyPage';
 import RetroLoader from './components/ui/RetroLoader';
 import { useHostname } from './hooks/useHostname';
 import { useSansZoom } from '../hooks/useSansZoom';
@@ -49,6 +51,8 @@ const InvGamePage = lazy(() => import('./games/barinvaders/pages/InvGamePage'));
 const SoliGamePage = lazy(() => import('./games/solibar/pages/SoliGamePage'));
 // Bar Mined (démineur solo) : la page de partie est chargée à la demande
 const MinedGamePage = lazy(() => import('./games/barmined/pages/MinedGamePage'));
+// Snake & Shots (snake solo) : la page de partie (moteur + canevas) est chargée à la demande
+const SnakeGamePage = lazy(() => import('./games/snakeshots/pages/SnakeGamePage'));
 
 function LazyFallback() {
   return (
@@ -151,6 +155,15 @@ export default function TablesApp() {
           element={
             <Suspense fallback={<LazyFallback />}>
               <MinedGamePage />
+            </Suspense>
+          }
+        />
+        <Route path="games/snakeshots" element={<SnakeLobbyPage />} />
+        <Route
+          path="games/snakeshots/:mode"
+          element={
+            <Suspense fallback={<LazyFallback />}>
+              <SnakeGamePage />
             </Suspense>
           }
         />

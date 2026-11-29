@@ -63,6 +63,8 @@ function getRouteKind(pathname: string): RouteKind {
   if (pathname.startsWith('/table/games/solibar')) return 'fullscreen';
   // Bar Mined : la page de partie revient seule au choix du niveau après 5 min sans entrée
   if (pathname.startsWith('/table/games/barmined/')) return 'fullscreen';
+  // Snake & Shots : la page de partie revient seule au choix du mode après 5 min sans entrée
+  if (pathname.startsWith('/table/games/snakeshots/')) return 'fullscreen';
   if (pathname.startsWith('/table/setup')) return 'setup';
   return 'sub';
 }
