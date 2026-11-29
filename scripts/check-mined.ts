@@ -1,8 +1,8 @@
 /**
- * Vérification du moteur de Shooter Sweeper (démineur), sans navigateur.
+ * Vérification du moteur de Bar Mined (démineur), sans navigateur.
  * Branché dans `npm run lint`, à côté des autres check-*.
  *
- *   npx tsx scripts/check-sweeper.ts
+ *   npx tsx scripts/check-mined.ts
  *
  * Contrôle, sur des milliers de parties tirées au hasard (graine fixe) :
  *   - le nombre exact de shots, et les compteurs de voisinage ;
@@ -22,8 +22,8 @@ import {
   toggleFlag,
   chord,
   type Board,
-} from '../frontend/src/tables/games/shootersweeper/lib/sweeperEngine.js';
-import { LEVELS, LEVEL_ORDER } from '../frontend/src/tables/games/shootersweeper/lib/levels.js';
+} from '../frontend/src/tables/games/barmined/lib/minedEngine.js';
+import { LEVELS, LEVEL_ORDER } from '../frontend/src/tables/games/barmined/lib/levels.js';
 
 const SEED = 20261129;
 const GAMES_PER_LEVEL = 2000;
@@ -43,7 +43,7 @@ let checks = 0;
 function assert(cond: boolean, msg: string): void {
   checks += 1;
   if (!cond) {
-    console.error(`[check-sweeper] ECHEC : ${msg}`);
+    console.error(`[check-mined] ECHEC : ${msg}`);
     process.exit(1);
   }
 }
@@ -147,4 +147,4 @@ for (const id of LEVEL_ORDER) {
   assert(done, 'aucune position d\'accord trouvée');
 }
 
-console.log(`[check-sweeper] OK : ${checks} vérifications, ${GAMES_PER_LEVEL * LEVEL_ORDER.length} parties en ${Date.now() - start} ms (graine ${SEED})`);
+console.log(`[check-mined] OK : ${checks} vérifications, ${GAMES_PER_LEVEL * LEVEL_ORDER.length} parties en ${Date.now() - start} ms (graine ${SEED})`);

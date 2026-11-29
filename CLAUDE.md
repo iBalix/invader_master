@@ -287,7 +287,7 @@ URLs locales :
 - `.cursor/rules/invader-start.mdc` : commande `/invader-start` (lance back+front)
 - `docs/setup-bar-agent.md` : installation agent Windows comptoir
 - `docs/agent-windows-tables-setup.md` : config bornes tactiles
-- `docs/shooter-sweeper.md` : démineur solo des tables (100 % local, sans session serveur)
+- `docs/bar-mined.md` : démineur solo des tables (tactile uniquement, 100 % local, sans session serveur)
 - `docs/supabase-schema.sql` + `docs/migration-NNN-*.sql` : schéma BDD
 
 ---

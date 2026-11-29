@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
-  <!-- Shooter Sweeper : jaquette 16:9 (format des cartes du catalogue des tables).
+  <!-- Bar Mined : jaquette 16:9 (format des cartes du catalogue des tables).
        Source vectorielle ; cover.jpg en est le rendu 1280x720. -->
   <defs>
     <style>.px{font-family:'Press Start 2P',monospace} .bb{font-family:'Bebas Neue','Arial Narrow',sans-serif}</style>
@@ -147,14 +147,12 @@
     <rect x="462" y="542" width="50" height="50" rx="6" fill="url(#tile)"/><path d="M465 589 V545 H509" fill="none" stroke="#A664FF" stroke-opacity=".55" stroke-width="3"/>
     <rect x="518" y="542" width="50" height="50" rx="6" fill="url(#tile)"/><path d="M521 589 V545 H565" fill="none" stroke="#A664FF" stroke-opacity=".55" stroke-width="3"/>
     <rect x="574" y="542" width="50" height="50" rx="6" fill="url(#tile)"/><path d="M577 589 V545 H621" fill="none" stroke="#A664FF" stroke-opacity=".55" stroke-width="3"/>
-    <!-- curseur borne -->
-    <rect x="514" y="202" width="58" height="58" rx="8" fill="none" stroke="#33E2FF" stroke-width="4" filter="url(#glow)"/>
   </g>
 
   <!-- titre -->
   <g text-anchor="middle">
-    <text x="955" y="250" font-size="74" class="px" fill="url(#title)" filter="url(#bigglow)">SHOOTER</text>
-    <text x="955" y="350" font-size="74" class="px" fill="url(#title2)" filter="url(#bigglow)">SWEEPER</text>
+    <text x="955" y="250" font-size="92" class="px" fill="url(#title)" filter="url(#bigglow)">BAR</text>
+    <text x="955" y="360" font-size="92" class="px" fill="url(#title2)" filter="url(#bigglow)">MINED</text>
     <text x="955" y="420" font-size="40" class="bb" letter-spacing="7" fill="#FFE955">LE DÉMINEUR DU COMPTOIR</text>
     <g transform="translate(955 492)">
       <rect x="-190" y="-30" width="380" height="50" rx="25" fill="#070512" stroke="#5ED9A1" stroke-width="2.5"/>

@@ -13,7 +13,7 @@
  *   /table/menu         -> carte (commande)
  *   /table/games        -> liste jeux
  *   /table/play         -> partie quiz/battle jouee depuis la borne
- *   /table/games/shootersweeper[/:level] -> Shooter Sweeper (demineur solo, 100 % local)
+ *   /table/games/barmined[/:level] -> Bar Mined (démineur solo, 100 % local, tactile uniquement)
  *
  * Si aucun hostname n'est connu (URL ni localStorage), on force /table/setup.
  */
@@ -34,7 +34,7 @@ import BlackjackLobbyPage from './games/blackjack/pages/BlackjackLobbyPage';
 import BlackjackGamePage from './games/blackjack/pages/BlackjackGamePage';
 import FlapLobbyPage from './games/flappybar/pages/FlapLobbyPage';
 import InvLobbyPage from './games/barinvaders/pages/InvLobbyPage';
-import SweeperLobbyPage from './games/shootersweeper/pages/SweeperLobbyPage';
+import MinedLobbyPage from './games/barmined/pages/MinedLobbyPage';
 import RetroLoader from './components/ui/RetroLoader';
 import { useHostname } from './hooks/useHostname';
 import { useSansZoom } from '../hooks/useSansZoom';
@@ -44,8 +44,8 @@ import { useSansZoom } from '../hooks/useSansZoom';
 const FlapGamePage = lazy(() => import('./games/flappybar/pages/FlapGamePage'));
 // Bar Invaders : la page de partie embarque la sim et le moteur de rendu, chargée à la demande
 const InvGamePage = lazy(() => import('./games/barinvaders/pages/InvGamePage'));
-// Shooter Sweeper (démineur solo) : la page de partie est chargée à la demande
-const SweeperGamePage = lazy(() => import('./games/shootersweeper/pages/SweeperGamePage'));
+// Bar Mined (démineur solo) : la page de partie est chargée à la demande
+const MinedGamePage = lazy(() => import('./games/barmined/pages/MinedGamePage'));
 
 function LazyFallback() {
   return (
@@ -134,12 +134,12 @@ export default function TablesApp() {
             </Suspense>
           }
         />
-        <Route path="games/shootersweeper" element={<SweeperLobbyPage />} />
+        <Route path="games/barmined" element={<MinedLobbyPage />} />
         <Route
-          path="games/shootersweeper/:level"
+          path="games/barmined/:level"
           element={
             <Suspense fallback={<LazyFallback />}>
-              <SweeperGamePage />
+              <MinedGamePage />
             </Suspense>
           }
         />

@@ -1,5 +1,5 @@
 /**
- * Les trois niveaux de Shooter Sweeper, nommés comme les verres du bar.
+ * Les trois niveaux de Bar Mined, nommés comme les verres du bar.
  * Dimensions et densités du Démineur classique (débutant, intermédiaire,
  * expert) : un joueur habitué retrouve ses repères, et ses temps restent
  * comparables à ceux qu'il connaît.

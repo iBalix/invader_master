@@ -79,4 +79,4 @@ Configurer les variables d'environnement (Supabase, `VITE_BACKEND_URL` pour le f
 
 Écrans du bar : au lancement d'une session quiz/battle, le backend envoie PROJO sur `/screen/PROJO` et BAR01/BAR02 sur `/screen/BAR` via l'agent SRV1, puis les ramène à leur écran par défaut à l'arrêt (`FRONTEND_PUBLIC_URL` optionnel, `SCREENS_AUTOSWITCH=0` pour couper). Le retour au défaut exige la version à jour de `agent/scripts/url_edge_server.ps1` sur SRV1 (`git pull`).
 
-Jeux maison des tables tactiles : `frontend/src/tables/games/`. Le démineur solo **Shooter Sweeper** (commandes, mise en service, tests) est décrit dans `docs/shooter-sweeper.md`.
+Jeux maison des tables tactiles : `frontend/src/tables/games/`. Le démineur solo **Bar Mined** (règles, mise en service, tests) est décrit dans `docs/bar-mined.md`.

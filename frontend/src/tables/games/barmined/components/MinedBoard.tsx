@@ -1,20 +1,19 @@
 /**
- * Grille de Shooter Sweeper, en DOM (pas de canvas) : rendu purement
- * événementiel, rien ne bouge tant que personne ne joue.
+ * Grille de Bar Mined, en DOM (pas de canvas) : rendu purement événementiel,
+ * rien ne bouge tant que personne ne joue.
  *
  *   - une case = un <div> mémoïsé qui ne reçoit que son code d'affichage
- *     (cf. viewCode) et l'état du curseur : un coup ne redessine que les
- *     cases qui changent ;
+ *     (cf. viewCode) : un coup ne redessine que les cases qui changent ;
  *   - UN seul jeu d'écouteurs pointeur sur la grille (délégation), pas un par
  *     case ;
  *   - taille de case recalculée par ResizeObserver (au montage et au
  *     redimensionnement seulement) pour remplir l'espace en 16:9 comme en 4:3.
  *
- * Pointeur :
- *   - souris : clic gauche = creuser, clic droit = drapeau ;
- *   - tactile / stylet : toucher = creuser, appui long (380 ms) = drapeau ;
- *   - en mode drapeau (bouton du bandeau), les deux gestes sont inversés.
- * Toucher un chiffre déjà ouvert fait un « accord » (cf. sweeperEngine).
+ * Tactile uniquement (décision du 29/11/2026) : toucher = creuser, appui long
+ * (380 ms) = drapeau ; en mode drapeau (bouton du bandeau), les deux gestes
+ * sont inversés. Toucher un chiffre déjà ouvert fait un « accord » (cf.
+ * minedEngine). Pas de clavier ni de manette. Une souris (poste de dev) fait
+ * les mêmes gestes avec le bouton gauche, sans clic droit.
  */
 
 import { memo, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
@@ -26,41 +25,34 @@ import {
   VIEW_WRONG_FLAG,
   viewCode,
   type Board,
-} from '../lib/sweeperEngine';
-import { FlagIcon, ShotIcon } from './SweeperIcons';
+} from '../lib/minedEngine';
+import { FlagIcon, ShotIcon } from './MinedIcons';
 
 const LONG_PRESS_MS = 380;
 const MOVE_TOLERANCE_PX = 14;
 const MAX_CELL_PX = 110;
 
-interface CellProps {
-  i: number;
-  v: number;
-  focused: boolean;
-}
-
-const Cell = memo(function Cell({ i, v, focused }: CellProps) {
-  let cls = 'ss-cell';
+const Cell = memo(function Cell({ i, v }: { i: number; v: number }) {
+  let cls = 'bm-cell';
   let content: ReactNode = null;
   if (v === VIEW_HIDDEN) {
-    cls += ' ss-hidden';
+    cls += ' bm-hidden';
   } else if (v === VIEW_FLAG) {
-    cls += ' ss-hidden';
-    content = <FlagIcon className="ss-icon" />;
+    cls += ' bm-hidden';
+    content = <FlagIcon className="bm-icon" />;
   } else if (v === VIEW_WRONG_FLAG) {
-    cls += ' ss-open ss-wrong';
-    content = <FlagIcon className="ss-icon" />;
+    cls += ' bm-open bm-wrong';
+    content = <FlagIcon className="bm-icon" />;
   } else if (v === VIEW_MINE) {
-    cls += ' ss-open';
-    content = <ShotIcon className="ss-icon" />;
+    cls += ' bm-open';
+    content = <ShotIcon className="bm-icon" />;
   } else if (v === VIEW_EXPLODED) {
-    cls += ' ss-open ss-exploded';
-    content = <ShotIcon className="ss-icon" exploded />;
+    cls += ' bm-open bm-exploded';
+    content = <ShotIcon className="bm-icon" exploded />;
   } else {
-    cls += ` ss-open ss-n${v}`;
+    cls += ` bm-open bm-n${v}`;
     content = v > 0 ? v : null;
   }
-  if (focused) cls += ' ss-focus';
   return (
     <div className={cls} data-i={i}>
       {content}
@@ -70,14 +62,10 @@ const Cell = memo(function Cell({ i, v, focused }: CellProps) {
 
 interface Props {
   board: Board;
-  cursor: number;
-  showCursor: boolean;
   /** mode drapeau : toucher pose un drapeau, appui long creuse */
   flagMode: boolean;
-  onPrimary: (i: number) => void;
-  onSecondary: (i: number) => void;
-  /** premier geste : déblocage de l'audio */
-  onGesture?: () => void;
+  onDig: (i: number) => void;
+  onFlag: (i: number) => void;
 }
 
 interface Press {
@@ -115,7 +103,7 @@ function cellIndex(
   return y * cols + x;
 }
 
-export default function SweeperBoard({ board, cursor, showCursor, flagMode, onPrimary, onSecondary, onGesture }: Props) {
+export default function MinedBoard({ board, flagMode, onDig, onFlag }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const press = useRef<Press | null>(null);
   const [cellPx, setCellPx] = useState(32);
@@ -141,13 +129,13 @@ export default function SweeperBoard({ board, cursor, showCursor, flagMode, onPr
     return () => ro.disconnect();
   }, [cols, rows]);
 
-  // le relâchement d'un appui en cours ne doit jamais survivre au démontage
+  // un appui long en cours ne doit jamais survivre au démontage
   useEffect(() => () => {
     if (press.current) window.clearTimeout(press.current.timer);
   }, []);
 
-  const primary = (i: number) => (flagMode ? onSecondary(i) : onPrimary(i));
-  const secondary = (i: number) => (flagMode ? onPrimary(i) : onSecondary(i));
+  const tap = (i: number) => (flagMode ? onFlag(i) : onDig(i));
+  const hold = (i: number) => (flagMode ? onDig(i) : onFlag(i));
 
   function cancelPress() {
     if (press.current) window.clearTimeout(press.current.timer);
@@ -155,19 +143,14 @@ export default function SweeperBoard({ board, cursor, showCursor, flagMode, onPr
   }
 
   function onPointerDown(e: ReactPointerEvent<HTMLDivElement>) {
-    onGesture?.();
+    if (e.button !== 0) return;
     const i = cellIndex(e, cols, rows, cellPx, gap);
     if (i < 0) return;
-    if (e.pointerType === 'mouse') {
-      if (e.button === 2) secondary(i);
-      else if (e.button === 0) primary(i);
-      return;
-    }
     cancelPress();
     const timer = window.setTimeout(() => {
       press.current = null;
       if (typeof navigator !== 'undefined' && 'vibrate' in navigator) navigator.vibrate?.(25);
-      secondary(i);
+      hold(i);
     }, LONG_PRESS_MS);
     press.current = { pointerId: e.pointerId, i, x: e.clientX, y: e.clientY, timer };
   }
@@ -182,29 +165,30 @@ export default function SweeperBoard({ board, cursor, showCursor, flagMode, onPr
     const p = press.current;
     if (!p || p.pointerId !== e.pointerId) return;
     cancelPress();
-    primary(p.i);
+    tap(p.i);
   }
 
   const cells: ReactNode[] = new Array(cols * rows);
   for (let i = 0; i < cols * rows; i += 1) {
-    cells[i] = <Cell key={i} i={i} v={viewCode(board, i)} focused={showCursor && i === cursor} />;
+    cells[i] = <Cell key={i} i={i} v={viewCode(board, i)} />;
   }
 
   return (
     <div ref={wrapRef} className="flex h-full w-full items-center justify-center">
       <div
-        className={`ss-grid ss-frame ${board.status === 'lost' ? 'ss-shake' : ''}`}
+        className={`bm-grid bm-frame ${board.status === 'lost' ? 'bm-shake' : ''}`}
         style={{
           gridTemplateColumns: `repeat(${cols}, ${cellPx}px)`,
           gridAutoRows: `${cellPx}px`,
           gap,
-          ['--ss-cell' as string]: `${cellPx}px`,
+          ['--bm-cell' as string]: `${cellPx}px`,
         }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={cancelPress}
         onPointerLeave={cancelPress}
+        // l'appui long déclenche le menu contextuel sur tactile : on le coupe
         onContextMenu={(e) => e.preventDefault()}
       >
         {cells}

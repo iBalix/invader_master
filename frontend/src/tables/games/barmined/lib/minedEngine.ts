@@ -1,5 +1,5 @@
 /**
- * Moteur de Shooter Sweeper : le Démineur, en fonctions pures.
+ * Moteur de Bar Mined : le Démineur, en fonctions pures.
  *
  * Aucune dépendance à React ni au DOM. Chaque action renvoie un NOUVEAU
  * plateau (ou le même objet si rien n'a changé, ce qui laisse React sauter le

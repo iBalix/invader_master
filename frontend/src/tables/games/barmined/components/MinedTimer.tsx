@@ -13,7 +13,7 @@ interface Props {
   endedAt: number | null;
 }
 
-export default function SweeperTimer({ startedAt, endedAt }: Props) {
+export default function MinedTimer({ startedAt, endedAt }: Props) {
   const [, setTick] = useState(0);
 
   useEffect(() => {
@@ -24,5 +24,5 @@ export default function SweeperTimer({ startedAt, endedAt }: Props) {
 
   const elapsed = startedAt === null ? 0 : (endedAt ?? performance.now()) - startedAt;
   const seconds = Math.min(999, Math.floor(elapsed / 1000));
-  return <span className="ss-led">{String(seconds).padStart(3, '0')}</span>;
+  return <span className="bm-led">{String(seconds).padStart(3, '0')}</span>;
 }

@@ -1,5 +1,5 @@
 /**
- * Icônes vectorielles légères de Shooter Sweeper (SVG inline, aucun fichier) :
+ * Icônes vectorielles légères de Bar Mined (SVG inline, aucun fichier) :
  *   - le SHOT piégé : un verre à shot rempli, mèche allumée (la « mine ») ;
  *   - le DRAPEAU : une pique à cocktail avec son fanion.
  * Dessinées sur une grille 32x32 à traits nets pour rester lisibles de 28 à

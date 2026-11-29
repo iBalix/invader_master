@@ -1,5 +1,5 @@
 /**
- * Sons de Shooter Sweeper, synthétisés en WebAudio (aucun fichier à charger).
+ * Sons de Bar Mined, synthétisés en WebAudio (aucun fichier à charger).
  *
  * Bips de borne courts et discrets : dix tables jouent côte à côte, le volume
  * maître reste bas. Chaque son est un oscillateur ou un bruit de quelques
@@ -8,11 +8,11 @@
  * (politique d'autoplay de Chrome).
  */
 
-export type SweeperCue = 'move' | 'reveal' | 'cascade' | 'flag' | 'unflag' | 'boom' | 'win';
+export type MinedCue = 'reveal' | 'cascade' | 'flag' | 'unflag' | 'boom' | 'win';
 
-export interface SweeperSfx {
+export interface MinedSfx {
   unlock(): void;
-  play(cue: SweeperCue): void;
+  play(cue: MinedCue): void;
   setMuted(muted: boolean): void;
   dispose(): void;
 }
@@ -27,7 +27,7 @@ function audioCtor(): AudioCtor | null {
 
 const MASTER_GAIN = 0.32;
 
-export function createSweeperSfx(): SweeperSfx {
+export function createMinedSfx(): MinedSfx {
   let ctx: AudioContext | null = null;
   let master: GainNode | null = null;
   let noise: AudioBuffer | null = null;
@@ -90,9 +90,6 @@ export function createSweeperSfx(): SweeperSfx {
     play(cue) {
       if (muted || !ensure()) return;
       switch (cue) {
-        case 'move':
-          tone(1400, 0.025, 'square', 0.04);
-          break;
         case 'reveal':
           tone(880, 0.05, 'square', 0.12, 0, 660);
           break;

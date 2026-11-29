@@ -9,7 +9,7 @@
 
 import type { LevelId } from './levels';
 
-const KEY = 'shootersweeper:best:v1';
+const KEY = 'barmined:best:v1';
 
 type BestTimes = Partial<Record<LevelId, number>>;
 

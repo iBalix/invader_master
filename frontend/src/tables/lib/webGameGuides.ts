@@ -23,7 +23,6 @@ import {
   Crosshair,
   Eye,
   Flag,
-  Gamepad2,
   Hand,
   Layers,
   Pointer,
@@ -148,24 +147,24 @@ const INVADERS: WebGameGuide = {
   live: 'barinvaders',
 };
 
-const SWEEPER: WebGameGuide = {
+const MINED: WebGameGuide = {
   accent: '#FF2BD6',
   facts: [
-    { icon: Users, key: 'table.webgame.sweeper.fact.players' },
-    { icon: Layers, key: 'table.webgame.sweeper.fact.levels' },
-    { icon: Trophy, key: 'table.webgame.sweeper.fact.records' },
+    { icon: Users, key: 'table.webgame.mined.fact.players' },
+    { icon: Layers, key: 'table.webgame.mined.fact.levels' },
+    { icon: Trophy, key: 'table.webgame.mined.fact.records' },
   ],
   steps: [
-    { icon: Layers, key: 'table.webgame.sweeper.step.level' },
-    { icon: Shovel, key: 'table.webgame.sweeper.step.dig' },
-    { icon: Flag, key: 'table.webgame.sweeper.step.flag' },
-    { icon: Gamepad2, key: 'table.webgame.sweeper.step.pad' },
+    { icon: Layers, key: 'table.webgame.mined.step.level' },
+    { icon: Shovel, key: 'table.webgame.mined.step.dig' },
+    { icon: Flag, key: 'table.webgame.mined.step.flag' },
+    { icon: Hand, key: 'table.webgame.mined.step.mode' },
   ],
   rules: [
-    'table.webgame.sweeper.rule.first',
-    'table.webgame.sweeper.rule.numbers',
-    'table.webgame.sweeper.rule.chord',
-    'table.webgame.sweeper.rule.end',
+    'table.webgame.mined.rule.first',
+    'table.webgame.mined.rule.numbers',
+    'table.webgame.mined.rule.chord',
+    'table.webgame.mined.rule.end',
   ],
   // jeu solo : pas de lobby réseau à interroger
   live: null,
@@ -189,7 +188,7 @@ const GUIDES: Record<string, WebGameGuide> = {
   '/table/games/blackjack': BLACKJACK,
   '/table/games/flappybar': FLAPPY,
   '/table/games/barinvaders': INVADERS,
-  '/table/games/shootersweeper': SWEEPER,
+  '/table/games/barmined': MINED,
 };
 
 export function webGameGuide(gameUrl: string | null | undefined): WebGameGuide {
