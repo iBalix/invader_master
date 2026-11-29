@@ -18,10 +18,19 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { RotateCcw } from 'lucide-react';
 import SoliCard, { MOVE_MS } from './SoliCard';
-import { pickable, type PileRef, type SoliState } from '../lib/soliRules';
+import { fullDeck, pickable, type PileRef, type SoliState } from '../lib/soliRules';
 import { computeLayout, dropZones, overlap, placeCards, type SoliLayout } from '../lib/soliLayout';
 import { cursorRect, type Cursor } from '../lib/soliCursor';
 import { BACK_CSS } from '../art/SoliCardFace';
+
+/**
+ * Ordre de rendu FIXE des 52 cartes (celui du jeu neuf), indépendant des piles.
+ * Si l'ordre des éléments suivait les piles, une carte qui change de pile
+ * changerait de place dans la liste : React déplacerait son nœud DOM, et un
+ * nœud déplacé perd sa transition CSS (la carte « téléporte »). L'empilement
+ * à l'écran est porté par z-index, pas par l'ordre du DOM.
+ */
+const RENDER_ORDER = fullDeck();
 
 /** image du dos, déclarée une fois sur le tapis et lue par les 52 cartes */
 const BOARD_STYLE = { ['--soli-back' as string]: BACK_CSS };
@@ -268,7 +277,9 @@ export default function SoliBoard({
 
   const cards = [];
   if (layout && placements) {
-    for (const [id, p] of placements) {
+    for (const id of RENDER_ORDER) {
+      const p = placements.get(id);
+      if (!p) continue;
       const stacked = phase === 'stacked';
       cards.push(
         <SoliCard
