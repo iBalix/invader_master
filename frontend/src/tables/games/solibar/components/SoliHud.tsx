@@ -1,8 +1,9 @@
 /**
  * Barre du haut, dans la DA des tables (ArcadeButton, comme les lobbys), en
- * grille à trois colonnes (1fr | auto | 1fr) : le centre est au milieu de
- * l'écran quelle que soit la largeur des boutons de chaque côté.
- *   à gauche  Indice (3 par partie, violet) et Nouvelle donne (magenta),
+ * grille à trois colonnes (auto | 1fr | auto) : le logo et les compteurs se
+ * répartissent à espaces égaux entre les boutons de gauche et Quitter, sans
+ * grand vide d'un côté.
+ *   à gauche  Indice (illimité, +5 coups chacun, violet) et Nouvelle partie (magenta),
  *             deux boutons de même taille ;
  *   au centre le logo et les compteurs : coups (ce qui compte pour le
  *             classement), temps, record du bar ;
@@ -29,8 +30,8 @@ interface Props {
   /** record du bar (le moins de coups), null si personne */
   barBest: { pseudo: string; score: number } | null;
   clockRef: RefObject<HTMLElement>;
-  /** indices restants pour cette partie */
-  hintsLeft: number;
+  /** pénalité d'un indice, en coups */
+  hintCost: number;
   canHint: boolean;
   quitArmed: boolean;
   newArmed: boolean;
@@ -41,7 +42,7 @@ interface Props {
 
 export default function SoliHud(props: Props) {
   const t = useT();
-  const { moves, barBest, clockRef, hintsLeft } = props;
+  const { moves, barBest, clockRef, hintCost } = props;
   return (
     <header className="soli-hud" data-soli-ui>
       <div className="soli-hud-side soli-hud-pair">
@@ -56,19 +57,19 @@ export default function SoliHud(props: Props) {
           onClick={props.onHint}
         >
           <span className="soli-btn-label">{t('table.soli.hint', 'Indice')}</span>
-          <span className="soli-count">{hintsLeft}</span>
+          <span className="soli-count">+{hintCost}</span>
         </ArcadeButton>
         <ArcadeButton
           variant={props.newArmed ? 'danger' : 'accent'}
           size="lg"
           fullWidth
           className="soli-pair-btn"
-          aria-label={t('table.soli.new', 'Nouvelle donne')}
+          aria-label={t('table.soli.new', 'Nouvelle partie')}
           icon={<RefreshCw className="h-6 w-6" />}
           onClick={props.onNew}
         >
           <span className={props.newArmed ? undefined : 'soli-btn-label'}>
-            {props.newArmed ? t('table.soli.newConfirm', 'Confirmer ?') : t('table.soli.new', 'Nouvelle donne')}
+            {props.newArmed ? t('table.soli.newConfirm', 'Confirmer ?') : t('table.soli.new', 'Nouvelle partie')}
           </span>
         </ArcadeButton>
       </div>

@@ -45,7 +45,8 @@
 
 .soli-hud {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  /* boutons | logo et compteurs répartis sur toute la largeur restante | Quitter */
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: clamp(8px, 1.2vw, 22px);
   height: clamp(62px, 9.5vh, 100px);
@@ -65,7 +66,7 @@
 .soli-hud-pair {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  width: min(100%, clamp(150px, 26vw, 440px));
+  width: clamp(150px, 26vw, 440px);
 }
 
 /* conteneur du libellé d'ArcadeButton : centré verticalement sur l'icône */
@@ -98,7 +99,8 @@
 .soli-hud-center {
   display: flex;
   align-items: center;
-  justify-content: center;
+  /* espaces égaux entre boutons, logo, compteurs et Quitter : plus de grand vide */
+  justify-content: space-evenly;
   gap: clamp(10px, 1.8vw, 36px);
   min-width: 0;
 }

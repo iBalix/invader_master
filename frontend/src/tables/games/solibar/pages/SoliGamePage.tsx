@@ -16,7 +16,8 @@
  *   - pioche d'une carte à la fois, pas d'annulation ;
  *   - aucun coup automatique au toucher : le joueur glisse la carte, ou la
  *     touche puis touche sa destination ;
- *   - « Indice » : montre un coup possible sans le jouer, 3 fois par partie ;
+ *   - « Indice » : montre un coup possible sans le jouer ; illimité, mais
+ *     chaque indice coûte 5 coups (pénalité inscrite au journal) ;
  *   - la toute fin, quand plus aucune carte n'est cachée, se range seule ;
  *   - plus aucun coup possible (même en faisant défiler la pioche) : la partie
  *     est annoncée bloquée et une nouvelle donne part automatiquement.
@@ -54,6 +55,8 @@ import {
   pickable,
   randomSeed,
   samePile,
+  HINT_COST,
+  HINT_ENTRY,
   type CardId,
   type Hint,
   type PileRef,
@@ -67,8 +70,6 @@ const EXIT_PATH = '/table/games';
 const IDLE_MS = 5 * 60_000;
 const CONFIRM_MS = 3000;
 const AUTO_STEP_MS = 110;
-/** nombre d'indices par partie */
-const HINTS_PER_GAME = 3;
 /** durée d'affichage d'un indice (3 pulsations) */
 const HINT_MS = 2600;
 
@@ -126,7 +127,6 @@ export default function SoliGamePage() {
   const [dealKey, setDealKey] = useState(0);
   const [held, setHeld] = useState<Held | null>(null);
   const [autoRunning, setAutoRunning] = useState(false);
-  const [hintsLeft, setHintsLeft] = useState(HINTS_PER_GAME);
   const [hint, setHint] = useState<Hint | null>(null);
   const [result, setResult] = useState<SoliResult | null>(null);
   const [barBest, setBarBest] = useState<{ pseudo: string; score: number } | null>(null);
@@ -164,7 +164,6 @@ export default function SoliGamePage() {
     setHeld(null);
     setResult(null);
     setAutoRunning(false);
-    setHintsLeft(HINTS_PER_GAME);
     setHint(null);
     unlockedCard.current = undefined;
     startedAt.current = null;
@@ -215,6 +214,7 @@ export default function SoliGamePage() {
     if (prev === state) return;
     if (prev.seed !== state.seed || state.moves === 0) return;
     if (state.won) return; // le son de victoire part avec l'écran de fin
+    if (game.log[game.log.length - 1] === HINT_ENTRY) return; // l'indice a son propre son
     if (foundationCount(state) > foundationCount(prev)) sfx.current?.play('foundation');
     else if (hiddenCount(state) < hiddenCount(prev)) sfx.current?.play('flip');
     else if (state.stock.length !== prev.stock.length) sfx.current?.play('draw');
@@ -234,9 +234,11 @@ export default function SoliGamePage() {
     return () => window.clearTimeout(t);
   }, [state.won, state.moves, result, deal, game.log, reduced]);
 
-  // ----- un indice s'efface au coup suivant (ou après HINT_MS)
+  // ----- un indice s'efface au coup suivant (ou après HINT_MS) ; la pénalité
+  // de l'indice change aussi l'état, elle ne doit pas l'effacer aussitôt
   useEffect(() => {
-    setHint(null);
+    if (game.log[game.log.length - 1] !== HINT_ENTRY) setHint(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
   useEffect(() => () => window.clearTimeout(hintTimer.current), []);
 
@@ -272,9 +274,12 @@ export default function SoliGamePage() {
     if (armQuit(inProgress)) navigate(EXIT_PATH);
   };
 
-  const canHint = deal !== null && !state.won && !autoRunning && !stuck && hintsLeft > 0;
+  const canHint = deal !== null && !state.won && !autoRunning && !stuck;
 
-  /** « Indice » : montre un coup possible (sans le jouer), 3 fois par partie */
+  /**
+   * « Indice » : montre un coup possible sans le jouer. Illimité, mais chaque
+   * indice coûte HINT_COST coups (inscrit au journal : le serveur le recompte).
+   */
   const showHint = () => {
     if (!canHint) {
       sfx.current?.play('error');
@@ -291,7 +296,7 @@ export default function SoliGamePage() {
     }
     setHeld(null);
     setHint(h);
-    setHintsLeft((n) => n - 1);
+    game.chargeHint();
     sfx.current?.play('pick');
     window.clearTimeout(hintTimer.current);
     hintTimer.current = window.setTimeout(() => setHint(null), HINT_MS);
@@ -370,7 +375,7 @@ export default function SoliGamePage() {
         moves={state.moves}
         barBest={barBest}
         clockRef={clockRef}
-        hintsLeft={hintsLeft}
+        hintCost={HINT_COST}
         canHint={canHint}
         quitArmed={quitArmed}
         newArmed={newArmed}

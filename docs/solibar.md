@@ -24,16 +24,16 @@ seul un Roi peut aller sur une colonne vide.
 | --- | --- |
 | Pioche | Une carte à la fois, sans option. |
 | Pas d'annulation | Un coup joué est joué. |
-| Indice | **3 par partie**, compteur sur le bouton. Montre un coup utile **sans le jouer** : la carte à jouer pulse en jaune, sa destination en cyan (ou le talon s'il faut piocher). À la toute fin, quand plus aucune carte n'est cachée et que la pioche est vide, les cartes montent seules aux fondations : il n'y a plus rien à jouer. |
+| Indice | **Illimité, mais chaque indice coûte 5 coups** (« +5 » sur le bouton). La pénalité est inscrite au journal de la partie : le serveur la recompte au rejeu, elle ne peut pas être contournée. Montre un coup utile **sans le jouer** : la carte à jouer pulse en jaune, sa destination en cyan (ou le talon s'il faut piocher). À la toute fin, quand plus aucune carte n'est cachée et que la pioche est vide, les cartes montent seules aux fondations : il n'y a plus rien à jouer. |
 | Partie bloquée | Quand plus aucun coup utile n'existe, même en faisant défiler toute la pioche, un écran « Plus aucun coup possible » l'annonce, puis une **nouvelle donne part automatiquement** au bout de 6 s (ou tout de suite avec le bouton). Une partie bloquée n'entre pas au classement. |
-| Coups | Chaque pioche, recyclage ou déplacement compte pour un coup (la montée automatique de la fin aussi). |
+| Coups | Chaque pioche, recyclage ou déplacement compte pour un coup (la montée automatique de la fin aussi), et chaque indice en ajoute 5. |
 | Classement | À la fin d'une partie gagnée, le joueur entre son pseudo. Il entre au **classement du bar, au nombre de coups : le moins de coups gagne, le temps ne compte pas** (il est affiché en information). Un pseudo n'y figure qu'une fois, avec sa meilleure partie. À égalité de coups, le plus ancien passe devant. |
-| Garde-fous | « Quitter » et « Nouvelle donne » demandent un second appui si une partie est entamée (le bouton passe au rouge : « Confirmer ? »). Après 5 min sans aucun geste, retour à la veille. |
+| Garde-fous | « Quitter » et « Nouvelle partie » demandent un second appui si une partie est entamée (le bouton passe au rouge : « Confirmer ? »). Après 5 min sans aucun geste, retour à la veille. |
 
-La barre du haut affiche **Indice** (violet) et **Nouvelle donne** (magenta) à
-gauche, deux boutons de même taille. Au milieu de l'écran : le logo, les
-coups, le temps et le record du bar (nombre de coups et pseudo). **Quitter**
-est à droite.
+La barre du haut affiche **Indice** (violet) et **Nouvelle partie** (magenta) à
+gauche, deux boutons de même taille, et **Quitter** à droite. Entre les deux, le
+logo, les coups, le temps et le record du bar (nombre de coups et pseudo) sont
+répartis à espaces égaux sur toute la largeur.
 
 **Coup « utile »** (indice et détection de blocage, `findHint` / `isStuck`
 dans `soliRules.ts`), par ordre de priorité :
@@ -168,12 +168,13 @@ fin).
    - pseudo saisi, puis envoi au serveur vérifié : graine, ticket, pseudo et
      journal de 112 coups ;
    - classement affiché avec la ligne du joueur et son rang ;
-   - ordre des boutons Indice | Nouvelle donne | Quitter, les deux premiers de
+   - ordre des boutons Indice | Nouvelle partie | Quitter, les deux premiers de
      même taille ;
-   - centre de la barre exactement au milieu de l'écran, contenu des boutons
-     centré, en 16:9 et en 4:3 ;
-   - Indice : la carte et sa destination s'allument, aucun coup n'est joué,
-     le compteur passe de 3 à 0 puis le bouton se désactive ;
+   - barre du haut sans grand vide : blocs répartis à espaces égaux, contenu
+     des boutons centré, en 16:9 et en 4:3 ;
+   - Indice : la carte et sa destination s'allument, aucune carte ne bouge,
+     et le compteur de coups prend +5 à chaque indice (5, puis 10) ;
+   - rejeu serveur : deux indices dans le journal = +10 coups recomptés ;
    - partie bloquée rejouée au toucher (44 coups) : écran « Plus aucun coup
      possible », puis nouvelle donne automatique ;
    - retournement de la pioche vérifié image par image, sur des pioches

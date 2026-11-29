@@ -38,12 +38,12 @@ export default function SoliStuckScreen({ onNewDeal }: Props) {
         <p className="soli-end-hint">
           {t(
             'table.soli.stuck.body',
-            'Aucune carte ne peut plus avancer, même en faisant défiler toute la pioche. Cette donne était bloquée : on en redistribue une.',
+            'Aucune carte ne peut plus avancer, même en faisant défiler toute la pioche. Cette partie était bloquée : on en relance une.',
           )}
         </p>
         <div className="soli-stuck-count">{Math.max(0, left)}</div>
         <ArcadeButton variant="accent" size="lg" icon={<RefreshCw className="h-6 w-6" />} onClick={onNewDeal}>
-          {t('table.soli.stuck.now', 'Nouvelle donne maintenant')}
+          {t('table.soli.stuck.now', 'Nouvelle partie maintenant')}
         </ArcadeButton>
       </div>
     </div>

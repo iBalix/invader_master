@@ -344,6 +344,7 @@ export function timeBonus(seconds: number): number {
  * serveur ne croit pas le nombre de coups annoncé par la dalle, il le
  * recompte. Une entrée par coup :
  *   'D'               pioche (ou recyclage du talon)
+ *   'H'               indice demandé : pénalité de HINT_COST coups
  *   '<src>.<i>><dst>' déplacement : 'w' défausse, 'f0'..'f3' fondation,
  *                     't0'..'t6' colonne ; <i> = index dans la pile source
  *                     (utile pour une colonne, 0 sinon)
@@ -372,10 +373,20 @@ export function encodeMove(from: PileRef, idx: number, to: PileRef): LogEntry {
 }
 
 export const DRAW_ENTRY: LogEntry = 'D';
+export const HINT_ENTRY: LogEntry = 'H';
+/** un indice coûte 5 coups au compteur (règle du bar) */
+export const HINT_COST = 5;
+
+/** indice demandé : le compteur de coups prend la pénalité, rien d'autre ne bouge */
+export function chargeHint(state: SoliState): SoliState | null {
+  if (state.won) return null;
+  return { ...state, moves: state.moves + HINT_COST };
+}
 
 /** applique une entrée du journal ; null si elle est illisible ou illégale */
 export function applyEntry(state: SoliState, entry: LogEntry): SoliState | null {
   if (entry === DRAW_ENTRY) return draw(state);
+  if (entry === HINT_ENTRY) return chargeHint(state);
   const m = /^([wft][0-6]?)\.(\d{1,2})>([ft][0-6])$/.exec(entry);
   if (!m) return null;
   const from = parsePile(m[1]);

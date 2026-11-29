@@ -172,7 +172,7 @@ export default function SoliEndScreen({ result, reduced, onReplay, onQuit, onSav
             )}
             {!ranked && (
               <div className="soli-end-note">
-                {t('table.soli.end.unranked', 'Partie donnée hors ligne : elle ne compte pas pour le classement.')}
+                {t('table.soli.end.unranked', 'Partie lancée hors ligne : elle ne compte pas pour le classement.')}
               </div>
             )}
             <BarRecordsPanel

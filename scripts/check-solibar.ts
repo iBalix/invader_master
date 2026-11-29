@@ -22,6 +22,8 @@
 
 import {
   DRAW_ENTRY,
+  HINT_COST,
+  HINT_ENTRY,
   applyEntry,
   bestTarget,
   encodeMove,
@@ -293,6 +295,10 @@ console.log('5. journal et rejeu');
     check(!!cut && !cut.won, `donne ${seed} : journal tronqué = partie non gagnée`);
   }
   check(checked === 5, 'cinq parties gagnées rejouées');
+  // indice : la pénalité est inscrite au journal et recomptée par le serveur
+  const withHints = replay(3, 1, [HINT_ENTRY, DRAW_ENTRY, HINT_ENTRY]);
+  check(!!withHints && withHints.moves === 1 + 2 * HINT_COST, `deux indices = +${2 * HINT_COST} coups au rejeu`);
+  check(HINT_COST === 5, 'un indice coûte 5 coups');
   const d = deal(3, 1);
   check(applyEntry(d, 't9.0>t1') === null, 'entrée hors tapis refusée');
   check(applyEntry(d, 'n\'importe quoi') === null, 'entrée illisible refusée');
