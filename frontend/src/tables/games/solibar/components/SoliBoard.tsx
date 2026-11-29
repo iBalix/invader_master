@@ -1,5 +1,5 @@
 /**
- * Le tapis : emplacements vides, 52 cartes, curseur clavier, glisser-déposer.
+ * Le tapis : emplacements vides, 52 cartes, glisser-déposer (jeu tactile).
  *
  * Coût maîtrisé pour les mini-PC des tables :
  *   - la géométrie n'est recalculée qu'au redimensionnement (ResizeObserver) ;
@@ -20,7 +20,6 @@ import { RotateCcw } from 'lucide-react';
 import SoliCard, { MOVE_MS } from './SoliCard';
 import { fullDeck, pickable, type PileRef, type SoliState } from '../lib/soliRules';
 import { computeLayout, dropZones, overlap, placeCards, type SoliLayout } from '../lib/soliLayout';
-import { cursorRect, type Cursor } from '../lib/soliCursor';
 import { BACK_CSS } from '../art/SoliCardFace';
 
 /**
@@ -45,7 +44,6 @@ interface Props {
   /** change à chaque nouvelle donne : rejoue la distribution */
   dealKey: number;
   reduced: boolean;
-  cursor: Cursor | null;
   held: Held | null;
   /** appui bref sur une carte visible ; false = refusé (la carte tremble) */
   onTapCard: (pile: PileRef, idx: number) => boolean;
@@ -54,7 +52,7 @@ interface Props {
   onTapStock: () => void;
   /** carte(s) lâchée(s) sur une pile ; false = refusé (retour à la place d'origine) */
   onDrop: (from: PileRef, idx: number, to: PileRef) => boolean;
-  /** premier geste du joueur (déblocage audio, masquage du curseur clavier) */
+  /** premier geste du joueur (déblocage audio) */
   onPointer: () => void;
 }
 
@@ -90,7 +88,6 @@ export default function SoliBoard({
   state,
   dealKey,
   reduced,
-  cursor,
   held,
   onTapCard,
   onTapStock,
@@ -298,7 +295,6 @@ export default function SoliBoard({
     }
   }
 
-  const cur = layout && cursor ? cursorRect(state, layout, cursor) : null;
   const slotStyle = layout ? { width: layout.cardW, height: layout.cardH } : undefined;
   const recycle = state.stock.length === 0 && state.waste.length > 0;
 
@@ -354,12 +350,6 @@ export default function SoliBoard({
         </>
       )}
       {cards}
-      {cur && (
-        <div
-          className={held ? 'soli-cursor soli-cursor-held' : 'soli-cursor'}
-          style={{ width: cur.w, height: cur.h, transform: `translate(${cur.x}px, ${cur.y}px)` }}
-        />
-      )}
     </div>
   );
 }

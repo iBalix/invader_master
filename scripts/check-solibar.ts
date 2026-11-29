@@ -11,7 +11,7 @@
  * 3. Bot glouton sur 300 donnes : aucune carte perdue ni dupliquée après
  *    chaque coup, score jamais négatif, et des victoires (le moteur sait
  *    terminer une partie). La fin automatique est vérifiée au passage.
- * 4. Curseur : jamais hors du tapis, quel que soit l'enchaînement de touches.
+ * 4. Géométrie : les 52 cartes tiennent dans l'écran, en 16:9 comme en 4:3.
  * 5. Journal (validation serveur des records) : une partie gagnée par le bot,
  *    encodée puis rejouée, retombe sur le même état et le même nombre de
  *    coups ; un journal trafiqué, tronqué ou illisible est refusé.
@@ -35,7 +35,6 @@ import {
   type PileRef,
   type SoliState,
 } from '../frontend/src/tables/games/solibar/lib/soliRules.js';
-import { START_CURSOR, clampCursor, cursorRect, moveCursor, type Dir } from '../frontend/src/tables/games/solibar/lib/soliCursor.js';
 import { computeLayout, placeCards } from '../frontend/src/tables/games/solibar/lib/soliLayout.js';
 
 let failures = 0;
@@ -218,29 +217,16 @@ console.log('3. bot glouton (300 donnes)');
   check(wins > 0, 'le moteur mène des parties jusqu\'à la victoire');
 }
 
-// ---------------------------------------------------------------- 4. curseur
-console.log('4. curseur et géométrie');
+// ---------------------------------------------------------------- 4. géométrie
+console.log('4. géométrie');
 {
-  const s = deal(7, 3);
-  const dirs: Dir[] = ['up', 'down', 'left', 'right'];
-  const rnd = (() => {
-    let x = 99;
-    return () => ((x = (x * 1103515245 + 12345) >>> 0) / 4294967296);
-  })();
+  const s = deal(7, 1);
   for (const [w, h] of [
     [1920, 990],
     [1024, 698],
     [1280, 920],
   ]) {
     const layout = computeLayout(w, h);
-    let c = START_CURSOR;
-    let ok = true;
-    for (let i = 0; i < 2000; i += 1) {
-      c = clampCursor(s, moveCursor(s, c, dirs[Math.floor(rnd() * 4)]));
-      const r = cursorRect(s, layout, c);
-      if (r.x < 0 || r.y < 0 || r.x + r.w > w || r.y + r.h > h) ok = false;
-    }
-    check(ok, `curseur dans l'écran (${w}x${h})`);
     let inside = true;
     for (const p of placeCards(s, layout).values()) {
       if (p.x < 0 || p.y < 0 || p.x + layout.cardW > w || p.y + layout.cardH > h) inside = false;

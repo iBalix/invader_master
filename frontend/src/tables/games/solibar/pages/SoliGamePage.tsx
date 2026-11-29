@@ -9,6 +9,9 @@
  *   - à la fin d'une partie gagnée, il rejoue le journal des coups et inscrit
  *     le pseudo au classement du bar, au NOMBRE DE COUPS (le moins gagne).
  *
+ * Jeu TACTILE uniquement (décision du bar, comme Bar Invaders) : ni clavier
+ * ni joystick. La souris marche aussi, ce qui sert en développement.
+ *
  * Règles du bar :
  *   - pioche d'une carte à la fois, pas d'annulation ;
  *   - aucun coup automatique au toucher : le joueur glisse la carte, ou la
@@ -34,11 +37,10 @@ import { useInactivity } from '../../../hooks/useInactivity';
 import { usePerfMode } from '../../../hooks/usePerfMode';
 import RetroLoader from '../../../components/ui/RetroLoader';
 import SoliBoard, { type Held } from '../components/SoliBoard';
-import SoliHud, { SoliLegend } from '../components/SoliHud';
+import SoliHud from '../components/SoliHud';
 import SoliEndScreen, { type SoliResult } from '../components/SoliEndScreen';
 import { createSoliSfx, type SoliSfx } from '../audio/soliSfx';
 import { useSoliGame } from '../hooks/useSoliGame';
-import { useSoliInput, type SoliAction } from '../hooks/useSoliInput';
 import {
   canAutoComplete,
   canMove,
@@ -49,7 +51,6 @@ import {
   type PileRef,
   type SoliState,
 } from '../lib/soliRules';
-import { START_CURSOR, clampCursor, cursorTarget, moveCursor, type Cursor } from '../lib/soliCursor';
 import { formatClock } from '../lib/soliFormat';
 import { soliApi } from '../lib/soliApi';
 import '../soli.css';
@@ -113,8 +114,6 @@ export default function SoliGamePage() {
 
   const [deal, setDeal] = useState<Deal | null>(null);
   const [dealKey, setDealKey] = useState(0);
-  const [cursor, setCursor] = useState<Cursor>(START_CURSOR);
-  const [usingKeys, setUsingKeys] = useState(false);
   const [held, setHeld] = useState<Held | null>(null);
   const [autoRunning, setAutoRunning] = useState(false);
   const [collectsLeft, setCollectsLeft] = useState(COLLECTS_PER_GAME);
@@ -152,7 +151,6 @@ export default function SoliGamePage() {
     setResult(null);
     setAutoRunning(false);
     setCollectsLeft(COLLECTS_PER_GAME);
-    setCursor(START_CURSOR);
     startedAt.current = null;
     if (clockRef.current) clockRef.current.textContent = '0:00';
     const apply = (d: Deal) => {
@@ -193,13 +191,12 @@ export default function SoliGamePage() {
     return () => window.clearInterval(id);
   }, [inProgress, state.moves]);
 
-  // ----- sons et suivi du curseur à chaque nouvel état
+  // ----- sons à chaque nouvel état
   const prevState = useRef(state);
   useEffect(() => {
     const prev = prevState.current;
     prevState.current = state;
     if (prev === state) return;
-    setCursor((c) => clampCursor(state, c));
     if (prev.seed !== state.seed || state.moves === 0) return;
     if (state.won) return; // le son de victoire part avec l'écran de fin
     if (foundationCount(state) > foundationCount(prev)) sfx.current?.play('foundation');
@@ -327,66 +324,8 @@ export default function SoliGamePage() {
     return true;
   };
 
-  /** Entrée / bouton A : prendre la carte visée, ou poser ce qu'on tient */
-  const select = () => {
-    const { pile, idx } = cursorTarget(cursor);
-    if (pile.kind === 'stock') {
-      tapStock();
-      return;
-    }
-    if (!held) {
-      pick(pile, idx);
-      return;
-    }
-    // reposer sur sa propre pile = lâcher
-    if (samePile(pile, held.pile)) {
-      setHeld(null);
-      return;
-    }
-    if (!putOn(pile)) sfx.current?.play('error');
-  };
-
-  const onAction = (action: SoliAction) => {
-    sfx.current?.unlock();
-    setUsingKeys(true);
-    if (result) {
-      if (action === 'new') startNew();
-      else if (action === 'cancel') navigate(EXIT_PATH);
-      return;
-    }
-    if (!deal) return;
-    switch (action) {
-      case 'up':
-      case 'down':
-      case 'left':
-      case 'right':
-        setCursor((c) => moveCursor(state, c, action));
-        break;
-      case 'select':
-        select();
-        break;
-      case 'cancel':
-        if (held) setHeld(null);
-        else requestQuit();
-        break;
-      case 'draw':
-        tapStock();
-        break;
-      case 'auto':
-        collect();
-        break;
-      case 'new':
-        requestNew();
-        break;
-    }
-  };
-
-  useSoliInput(onAction);
-
-  const onPointer = useCallback(() => {
-    sfx.current?.unlock();
-    setUsingKeys(false);
-  }, []);
+  // premier geste : débloque l'audio (politique d'autoplay du navigateur)
+  const onPointer = useCallback(() => sfx.current?.unlock(), []);
 
   return (
     <div className={reduced ? 'soli-page soli-reduced' : 'soli-page'} onPointerDownCapture={onPointer}>
@@ -407,7 +346,6 @@ export default function SoliGamePage() {
           state={state}
           dealKey={dealKey}
           reduced={reduced}
-          cursor={usingKeys ? cursor : null}
           held={held}
           onTapCard={tapCard}
           onTapStock={tapStock}
@@ -420,7 +358,6 @@ export default function SoliGamePage() {
           <RetroLoader />
         </div>
       )}
-      {usingKeys && deal && <SoliLegend collectsLeft={collectsLeft} />}
       {result && (
         <SoliEndScreen
           result={result}

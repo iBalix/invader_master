@@ -12,7 +12,9 @@
  * seules (classe soli-btn-label masquée) : tout tient sur une ligne.
  *
  * Quitter et Nouvelle donne demandent un second appui quand une partie est
- * entamée (même garde-fou que le bouton Quitter de Bar Invaders).
+ * entamée (même garde-fou que le bouton Quitter de Bar Invaders) : le bouton
+ * passe au rouge et affiche « Confirmer ? », libellé court qui tient dans le
+ * bouton même sur un écran 4:3.
  */
 
 import type { RefObject } from 'react';
@@ -64,7 +66,7 @@ export default function SoliHud(props: Props) {
           onClick={props.onNew}
         >
           <span className={props.newArmed ? undefined : 'soli-btn-label'}>
-            {props.newArmed ? t('table.soli.newConfirm', 'Encore pour redonner') : t('table.soli.new', 'Nouvelle donne')}
+            {props.newArmed ? t('table.soli.newConfirm', 'Confirmer ?') : t('table.soli.new', 'Nouvelle donne')}
           </span>
         </ArcadeButton>
       </div>
@@ -96,33 +98,10 @@ export default function SoliHud(props: Props) {
           onClick={props.onQuit}
         >
           <span className={props.quitArmed ? undefined : 'soli-btn-label'}>
-            {props.quitArmed ? t('table.soli.quitConfirm', 'Encore pour quitter') : t('table.soli.quit', 'Quitter')}
+            {props.quitArmed ? t('table.soli.quitConfirm', 'Confirmer ?') : t('table.soli.quit', 'Quitter')}
           </span>
         </ArcadeButton>
       </div>
     </header>
-  );
-}
-
-/** rappel des touches, affiché dès qu'on joue au clavier ou au joystick */
-export function SoliLegend({ collectsLeft }: { collectsLeft: number }) {
-  const t = useT();
-  const items: Array<[string, string]> = [
-    ['← → ↑ ↓', t('table.soli.key.move', 'Curseur')],
-    ['ENTRÉE / A', t('table.soli.key.select', 'Prendre / poser')],
-    ['ÉCHAP / B', t('table.soli.key.cancel', 'Lâcher')],
-    ['TAB / Y', t('table.soli.key.draw', 'Piocher')],
-    ['F / SELECT', `${t('table.soli.key.collect', 'Ranger')} (${collectsLeft})`],
-    ['N / START', t('table.soli.key.new', 'Nouvelle donne')],
-  ];
-  return (
-    <footer className="soli-legend" data-soli-ui>
-      {items.map(([k, label]) => (
-        <span key={k}>
-          <kbd>{k}</kbd>
-          {label}
-        </span>
-      ))}
-    </footer>
   );
 }

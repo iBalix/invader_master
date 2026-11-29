@@ -22,7 +22,6 @@ import {
   Coins,
   Crosshair,
   Eye,
-  Gamepad2,
   Hand,
   Layers,
   MousePointerClick,
@@ -161,7 +160,6 @@ const SOLIBAR: WebGameGuide = {
   steps: [
     { icon: MousePointerClick, key: 'table.webgame.soli.step.tap' },
     { icon: Pointer, key: 'table.webgame.soli.step.drag' },
-    { icon: Gamepad2, key: 'table.webgame.soli.step.pad' },
     { icon: Sparkles, key: 'table.webgame.soli.step.collect' },
   ],
   rules: [

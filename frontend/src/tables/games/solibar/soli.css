@@ -69,6 +69,7 @@
 
 .soli-pair-btn {
   min-width: 0;
+  overflow: hidden;
   height: clamp(52px, 6.5vh, 68px);
   padding-top: 0 !important;
   padding-bottom: 0 !important;
@@ -141,6 +142,13 @@
   color: var(--soli-muted);
 }
 
+/* un libellé trop long pour son bouton est coupé proprement, jamais débordant */
+.soli-hud button span:not(.soli-count) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* compteur d'utilisations restantes (Ranger) */
 .soli-count {
   display: inline-grid;
@@ -160,30 +168,6 @@
   .soli-logo {
     display: none;
   }
-}
-
-/* légende des touches, affichée dès qu'on joue au clavier ou au joystick */
-.soli-legend {
-  flex-shrink: 0;
-  display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 6px 22px;
-  padding: 8px 12px;
-  font-size: clamp(12px, 1.6vh, 17px);
-  color: var(--soli-soft);
-  background: #0f0a24;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.soli-legend kbd {
-  font-family: var(--soli-pixel);
-  font-size: 0.65em;
-  padding: 3px 7px;
-  margin-right: 7px;
-  border-radius: 6px;
-  border: 1px solid rgba(51, 226, 255, 0.5);
-  color: var(--soli-cyan);
 }
 
 .soli-loading {
@@ -381,30 +365,6 @@
 
 .soli-reduced .soli-lift {
   animation: none !important;
-}
-
-/* curseur clavier / joystick */
-.soli-cursor {
-  position: absolute;
-  left: 0;
-  top: 0;
-  z-index: 2000;
-  pointer-events: none;
-  border-radius: 12px;
-  outline: 4px solid var(--soli-cyan);
-  outline-offset: 5px;
-  transition:
-    transform 150ms var(--soli-ease),
-    width 150ms var(--soli-ease),
-    height 150ms var(--soli-ease);
-}
-
-.soli-cursor-held {
-  outline-color: var(--soli-yellow);
-}
-
-.soli-reduced .soli-cursor {
-  transition: none;
 }
 
 /* ---- fin de partie ------------------------------------------------------- */

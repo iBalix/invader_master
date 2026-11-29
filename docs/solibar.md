@@ -2,9 +2,10 @@
 
 Cinquième jeu maison des tables tactiles, après les échecs, le blackjack,
 Flappy Bar et Bar Invaders. C'est le Solitaire classique (Klondike), aux
-couleurs du bar avec une touche pixel. Il se joue **seul, sur sa dalle**, au
-doigt, à la souris, au clavier ou au joystick. Un **classement du bar au
-nombre de coups** pousse les clients à faire mieux que les autres.
+couleurs du bar avec une touche pixel. Il se joue **seul, sur sa dalle, au
+toucher uniquement** (pas de clavier ni de joystick, comme Bar Invaders). Un
+**classement du bar au nombre de coups** pousse les clients à faire mieux que
+les autres.
 
 - Route : `/table/games/solibar` (plein écran, sans lobby)
 - Code front : `frontend/src/tables/games/solibar/`
@@ -26,15 +27,15 @@ seul un Roi peut aller sur une colonne vide.
 | Ranger | Envoie d'un coup aux fondations tout ce qui peut y aller. **3 utilisations par partie**, le compteur est affiché sur le bouton. Exception : quand plus aucune carte n'est cachée et que la pioche est vide, la fin se range toute seule, gratuitement, parce qu'il n'y a plus rien à jouer. |
 | Coups | Chaque pioche, recyclage ou déplacement compte pour un coup, y compris ceux joués par Ranger. |
 | Classement | À la fin d'une partie gagnée, le joueur entre son pseudo. Il entre au **classement du bar, au nombre de coups : le moins de coups gagne, le temps ne compte pas** (il est affiché en information). Un pseudo n'y figure qu'une fois, avec sa meilleure partie. À égalité de coups, le plus ancien passe devant. |
-| Garde-fous | « Quitter » et « Nouvelle donne » demandent un second appui si une partie est entamée. Après 5 min sans aucun geste, retour à la veille. |
+| Garde-fous | « Quitter » et « Nouvelle donne » demandent un second appui si une partie est entamée (le bouton passe au rouge : « Confirmer ? »). Après 5 min sans aucun geste, retour à la veille. |
 
 La barre du haut affiche, de gauche à droite : **Ranger** et **Nouvelle donne**,
 puis le logo, les coups, le temps et le record du bar (nombre de coups et
 pseudo), et enfin **Quitter**, à droite.
 
-## Contrôles
+## Contrôles (tactile uniquement)
 
-**Tactile / souris** : aucun coup automatique, c'est le joueur qui déplace.
+Aucun coup automatique : c'est le joueur qui déplace.
 
 - **Toucher une carte, puis sa destination** : la carte (ou la pile qu'elle
   entraîne) se soulève, encadrée de jaune. On touche ensuite la colonne ou la
@@ -45,26 +46,8 @@ pseudo), et enfin **Quitter**, à droite.
   la renvoie à sa place.
 - **Toucher le talon** : piocher, ou recycler la défausse quand le talon est vide.
 
-**Clavier / joystick de borne / manette**
-
-Le mapping reprend celui des autres jeux : flèches, ZQSD et WASD comme Bar
-Invaders, Espace pour l'action comme Flappy Bar. S'y ajoutent les touches que
-MAME attribue par défaut aux boutons d'une borne, puisque c'est ce qu'envoie
-un encodeur de borne. Le curseur et la légende des touches s'affichent dès la
-première touche, et disparaissent au premier toucher de l'écran.
-
-| Action | Clavier | Borne (MAME) | Manette |
-| --- | --- | --- | --- |
-| Déplacer le curseur | Flèches, ZQSD, WASD | Joystick | Croix, stick gauche (répétition si maintenu) |
-| Prendre / poser | Entrée, Espace | Bouton 1 (Ctrl gauche) | A |
-| Lâcher la sélection, puis Quitter (2 appuis) | Échap | Bouton 2 (Alt gauche) | B |
-| Piocher | Tab, T | Bouton 4 (Maj gauche) | Y |
-| Ranger (3 fois par partie) | F | | Select |
-| Nouvelle donne (2 appuis si partie entamée) | N, R | Start J1 (1) | Start |
-
-Au clavier non plus, pas de coup automatique : Entrée sur la carte qu'on tient
-la repose. Le pseudo de fin de partie se tape au clavier (clavier tactile du
-système sur les dalles). Un joueur au joystick seul peut « Passer ».
+La souris marche aussi (utile en développement). Le pseudo de fin de partie
+se tape avec le clavier tactile du système de la dalle.
 
 ## Le classement, et pourquoi on ne peut pas tricher
 
@@ -128,9 +111,10 @@ fin).
   retournée une fois.
 - Rendu **événementiel** : aucune boucle d'animation permanente. Les cartes
   sont mémoïsées : un coup ne redessine que celles qui bougent. Le glisser
-  déplace directement les nœuds DOM, sans aucun rendu React. La manette n'est
-  interrogée que si une manette est branchée. Le chrono écrit son texte dans
-  le DOM une fois par seconde.
+  déplace directement les nœuds DOM, sans aucun rendu React. Les 52 cartes
+  gardent un ordre fixe dans la page (l'empilement passe par `z-index`) : une
+  carte qui change de pile ne « téléporte » jamais. Le chrono écrit son texte
+  dans le DOM une fois par seconde.
 - Plein écran adaptatif : la taille des cartes se calcule à partir de la place
   disponible, en 16:9 comme en 4:3. Une colonne trop longue se resserre. Sous
   1280 px de large, la barre du haut passe en icônes seules.
@@ -144,7 +128,7 @@ fin).
    - Règles unitaires : fondations, colonnes, Roi sur colonne vide,
      retournement, pioche et recyclage, victoire, fin automatique.
    - Bot glouton sur 300 donnes : aucune carte perdue ni dupliquée.
-   - Curseur et cartes toujours dans l'écran en 16:9 et en 4:3.
+   - Cartes toujours dans l'écran en 16:9 et en 4:3.
    - **Journal** : 5 parties gagnées, encodées puis rejouées, retombent sur le
      même état et le même nombre de coups. Un journal trafiqué, tronqué, ou
      rejoué sur une autre graine est refusé.
@@ -163,8 +147,10 @@ fin).
    - pseudo saisi, puis envoi au serveur vérifié : graine, ticket, pseudo et
      journal de 112 coups ;
    - classement affiché avec la ligne du joueur et son rang ;
-   - ordre des boutons Ranger | Nouvelle donne | Quitter ;
-   - retournement de la pioche vérifié image par image (de gauche à droite) ;
+   - ordre des boutons Ranger | Nouvelle donne | Quitter, Ranger et Nouvelle
+     donne de taille identique ;
+   - retournement de la pioche vérifié image par image, sur des pioches
+     successives (de gauche à droite à chaque carte) ;
    - aucune erreur JavaScript.
 5. **Coût au repos**, partie en cours, 10 s sans toucher : **≈ 0,2 % de CPU**
    (un recalcul de style par seconde, celui du chrono).
@@ -172,7 +158,7 @@ fin).
    passent.
 
 **Pas encore testé :**
-- sur une vraie dalle, avec un vrai joystick de borne ;
+- sur une vraie dalle (toucher réel, clavier tactile du système pour le pseudo) ;
 - l'écriture réelle dans `game_records` : je n'ai pas eu accès à la base
   depuis mon environnement. À vérifier sur staging : gagner une partie,
   entrer un pseudo, voir la ligne apparaître.
