@@ -2,8 +2,12 @@
  * Soli Bar : le Solitaire (Klondike) de l'Invader Bar, en solo sur la dalle.
  *
  * Route : /table/games/solibar (plein écran, cf. TableLayout). Pas de lobby
- * ni de session serveur, contrairement aux jeux en réseau (échecs, blackjack,
- * Flappy Bar, Bar Invaders) : tout tourne dans la page, rien ne part en base.
+ * ni de session : la partie se joue entièrement dans la page. Le serveur
+ * n'intervient que deux fois (cf. backend/src/games/solibar/soliFlow.ts) :
+ *   - au début, il fournit une donne signée (graine + ticket) ; injoignable,
+ *     la dalle donne elle-même et la partie est simplement hors classement ;
+ *   - à la fin d'une partie gagnée, il rejoue le journal des coups et inscrit
+ *     le pseudo au classement du bar, au NOMBRE DE COUPS (le moins gagne).
  *
  * Règles du bar :
  *   - pioche d'une carte à la fois, pas d'annulation ;
@@ -13,7 +17,7 @@
  *     Seule la toute fin, quand plus aucune carte n'est cachée, se range seule.
  *
  * Paramètres d'URL (tests, recette) :
- *   ?seed=12345   rejoue une donne précise
+ *   ?seed=12345   rejoue une donne précise (hors classement)
  *   ?perf=lite    force le mode réduit (cf. usePerfMode)
  *
  * Coût au repos : nul. Le chrono écrit son texte une fois par seconde
@@ -24,13 +28,14 @@
  * sans aucun geste (le plein écran coupe la veille normale des tables).
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useInactivity } from '../../../hooks/useInactivity';
 import { usePerfMode } from '../../../hooks/usePerfMode';
+import RetroLoader from '../../../components/ui/RetroLoader';
 import SoliBoard, { type Held } from '../components/SoliBoard';
 import SoliHud, { SoliLegend } from '../components/SoliHud';
-import SoliWinOverlay, { type SoliResult } from '../components/SoliWinOverlay';
+import SoliEndScreen, { type SoliResult } from '../components/SoliEndScreen';
 import { createSoliSfx, type SoliSfx } from '../audio/soliSfx';
 import { useSoliGame } from '../hooks/useSoliGame';
 import { useSoliInput, type SoliAction } from '../hooks/useSoliInput';
@@ -41,24 +46,30 @@ import {
   pickable,
   randomSeed,
   samePile,
-  timeBonus,
   type PileRef,
   type SoliState,
 } from '../lib/soliRules';
 import { START_CURSOR, clampCursor, cursorTarget, moveCursor, type Cursor } from '../lib/soliCursor';
-import { formatClock, readRecord, submitRecord } from '../lib/soliRecord';
+import { formatClock } from '../lib/soliFormat';
+import { soliApi } from '../lib/soliApi';
 import '../soli.css';
 
 const EXIT_PATH = '/table/games';
 const IDLE_MS = 5 * 60_000;
 const CONFIRM_MS = 3000;
-const AUTO_STEP_MS = 90;
+const AUTO_STEP_MS = 110;
 /** nombre d'utilisations de « Ranger » par partie */
 const COLLECTS_PER_GAME = 3;
 
-function readSeed(param: string | null): number {
+interface Deal {
+  seed: number;
+  /** null : donne locale, hors classement */
+  ticket: string | null;
+}
+
+function seedParam(param: string | null): number | null {
   const n = Number(param);
-  return param && Number.isFinite(n) ? n >>> 0 : randomSeed();
+  return param && Number.isFinite(n) ? n >>> 0 : null;
 }
 
 /** second appui requis dans les 3 s ; renvoie true quand l'action doit partir */
@@ -94,10 +105,13 @@ export default function SoliGamePage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const { reduced } = usePerfMode();
+  const fixedSeed = seedParam(params.get('seed'));
 
-  const game = useSoliGame(useMemo(() => readSeed(params.get('seed')), [params]));
+  // graine provisoire : la vraie donne arrive du serveur avant le premier rendu du tapis
+  const game = useSoliGame(fixedSeed ?? 0);
   const { state } = game;
 
+  const [deal, setDeal] = useState<Deal | null>(null);
   const [dealKey, setDealKey] = useState(0);
   const [cursor, setCursor] = useState<Cursor>(START_CURSOR);
   const [usingKeys, setUsingKeys] = useState(false);
@@ -105,13 +119,14 @@ export default function SoliGamePage() {
   const [autoRunning, setAutoRunning] = useState(false);
   const [collectsLeft, setCollectsLeft] = useState(COLLECTS_PER_GAME);
   const [result, setResult] = useState<SoliResult | null>(null);
-  const [best, setBest] = useState(() => readRecord()?.score ?? null);
+  const [barBest, setBarBest] = useState<{ pseudo: string; score: number } | null>(null);
   const [quitArmed, armQuit] = useArmed();
   const [newArmed, armNew] = useArmed();
 
   const sfx = useRef<SoliSfx | null>(null);
   const clockRef = useRef<HTMLElement>(null);
   const startedAt = useRef<number | null>(null);
+  const dealRequest = useRef(0);
 
   useEffect(() => {
     sfx.current = createSoliSfx();
@@ -120,7 +135,49 @@ export default function SoliGamePage() {
 
   useInactivity({ timeoutMs: IDLE_MS, onIdle: () => navigate('/table/screensaver', { replace: true }) });
 
-  const inProgress = state.moves > 0 && !state.won;
+  const refreshBarBest = useCallback(() => {
+    soliApi
+      .best()
+      .then(setBarBest)
+      .catch(() => undefined);
+  }, []);
+
+  useEffect(refreshBarBest, [refreshBarBest]);
+
+  // ----- donne : signée par le serveur, sinon locale (hors classement)
+  const startNew = useCallback(() => {
+    const req = ++dealRequest.current;
+    setDeal(null);
+    setHeld(null);
+    setResult(null);
+    setAutoRunning(false);
+    setCollectsLeft(COLLECTS_PER_GAME);
+    setCursor(START_CURSOR);
+    startedAt.current = null;
+    if (clockRef.current) clockRef.current.textContent = '0:00';
+    const apply = (d: Deal) => {
+      if (req !== dealRequest.current) return;
+      game.newGame(d.seed);
+      setDeal(d);
+      setDealKey((k) => k + 1);
+    };
+    if (fixedSeed !== null) {
+      apply({ seed: fixedSeed, ticket: null });
+      return;
+    }
+    soliApi
+      .deal()
+      .then((d) => apply(d))
+      .catch(() => apply({ seed: randomSeed(), ticket: null }));
+  }, [game, fixedSeed]);
+
+  useEffect(() => {
+    startNew();
+    // une seule donne au montage
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const inProgress = deal !== null && state.moves > 0 && !state.won;
 
   // ----- chrono : démarre au premier coup, texte écrit directement dans le DOM
   useEffect(() => {
@@ -144,28 +201,27 @@ export default function SoliGamePage() {
     if (prev === state) return;
     setCursor((c) => clampCursor(state, c));
     if (prev.seed !== state.seed || state.moves === 0) return;
-    if (state.won) return; // le son de victoire part avec l'écran de résultat
+    if (state.won) return; // le son de victoire part avec l'écran de fin
     if (foundationCount(state) > foundationCount(prev)) sfx.current?.play('foundation');
     else if (hiddenCount(state) < hiddenCount(prev)) sfx.current?.play('flip');
     else if (state.stock.length !== prev.stock.length) sfx.current?.play('draw');
     else sfx.current?.play('drop');
   }, [state]);
 
-  // ----- victoire
+  // ----- victoire : écran de fin (après la dernière carte posée)
   useEffect(() => {
-    if (!state.won || result) return;
+    if (!state.won || result || !deal) return undefined;
     const seconds = startedAt.current !== null ? Math.floor((performance.now() - startedAt.current) / 1000) : 0;
-    const bonus = timeBonus(seconds);
-    const total = state.score + bonus;
-    const record = submitRecord({ score: total, seconds, moves: state.moves, at: new Date().toISOString() });
-    if (record) setBest(total);
-    setResult({ score: state.score, bonus, total, seconds, moves: state.moves, record });
     setHeld(null);
     setAutoRunning(false);
-    sfx.current?.play('win');
-  }, [state.won, state.score, state.moves, result]);
+    const t = window.setTimeout(() => {
+      setResult({ moves: state.moves, seconds, seed: deal.seed, ticket: deal.ticket, log: game.log });
+      sfx.current?.play('win');
+    }, reduced ? 0 : 700);
+    return () => window.clearTimeout(t);
+  }, [state.won, state.moves, result, deal, game.log, reduced]);
 
-  // ----- rangement : un coup vers les fondations toutes les 90 ms.
+  // ----- rangement : un coup vers les fondations toutes les 110 ms.
   // Gratuit et automatique seulement pour la toute fin (plus rien de caché,
   // talon et défausse vides) : il n'y a alors plus rien à jouer.
   useEffect(() => {
@@ -185,18 +241,6 @@ export default function SoliGamePage() {
 
   // ----- actions
 
-  const startNew = useCallback(() => {
-    game.newGame(randomSeed());
-    setDealKey((k) => k + 1);
-    setHeld(null);
-    setResult(null);
-    setAutoRunning(false);
-    setCollectsLeft(COLLECTS_PER_GAME);
-    setCursor(START_CURSOR);
-    startedAt.current = null;
-    if (clockRef.current) clockRef.current.textContent = '0:00';
-  }, [game]);
-
   const requestNew = () => {
     if (armNew(inProgress)) startNew();
   };
@@ -205,7 +249,8 @@ export default function SoliGamePage() {
     if (armQuit(inProgress)) navigate(EXIT_PATH);
   };
 
-  const canCollect = !state.won && !autoRunning && collectsLeft > 0 && nextFoundationMove(state) !== null;
+  const canCollect =
+    deal !== null && !state.won && !autoRunning && collectsLeft > 0 && nextFoundationMove(state) !== null;
 
   /** « Ranger » : consomme une des 3 utilisations de la partie */
   const collect = () => {
@@ -305,10 +350,11 @@ export default function SoliGamePage() {
     sfx.current?.unlock();
     setUsingKeys(true);
     if (result) {
-      if (action === 'select' || action === 'new') startNew();
+      if (action === 'new') startNew();
       else if (action === 'cancel') navigate(EXIT_PATH);
       return;
     }
+    if (!deal) return;
     switch (action) {
       case 'up':
       case 'down':
@@ -345,9 +391,8 @@ export default function SoliGamePage() {
   return (
     <div className={reduced ? 'soli-page soli-reduced' : 'soli-page'} onPointerDownCapture={onPointer}>
       <SoliHud
-        score={state.score}
         moves={state.moves}
-        best={best}
+        barBest={barBest}
         clockRef={clockRef}
         collectsLeft={collectsLeft}
         canCollect={canCollect}
@@ -357,21 +402,33 @@ export default function SoliGamePage() {
         onNew={requestNew}
         onCollect={collect}
       />
-      <SoliBoard
-        state={state}
-        dealKey={dealKey}
-        reduced={reduced}
-        cursor={usingKeys ? cursor : null}
-        held={held}
-        onTapCard={tapCard}
-        onTapStock={tapStock}
-        onTapSlot={tapSlot}
-        onDrop={drop}
-        onPointer={onPointer}
-      />
-      {usingKeys && <SoliLegend collectsLeft={collectsLeft} />}
+      {deal ? (
+        <SoliBoard
+          state={state}
+          dealKey={dealKey}
+          reduced={reduced}
+          cursor={usingKeys ? cursor : null}
+          held={held}
+          onTapCard={tapCard}
+          onTapStock={tapStock}
+          onTapSlot={tapSlot}
+          onDrop={drop}
+          onPointer={onPointer}
+        />
+      ) : (
+        <div className="soli-loading">
+          <RetroLoader />
+        </div>
+      )}
+      {usingKeys && deal && <SoliLegend collectsLeft={collectsLeft} />}
       {result && (
-        <SoliWinOverlay result={result} reduced={reduced} onReplay={startNew} onQuit={() => navigate(EXIT_PATH)} />
+        <SoliEndScreen
+          result={result}
+          reduced={reduced}
+          onReplay={startNew}
+          onQuit={() => navigate(EXIT_PATH)}
+          onSaved={refreshBarBest}
+        />
       )}
     </div>
   );

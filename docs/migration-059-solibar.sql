@@ -3,12 +3,13 @@
 -- PREREQUIS : migration 058 (colonne games.staging_only).
 --
 -- CONTEXTE :
---   Cinquieme jeu web des tables tactiles, mais le premier SANS reseau : un
---   Klondike joue seul sur sa dalle (frontend/src/tables/games/solibar/). Pas
---   de lobby, pas de session : aucun nouveau mode dans game_sessions, aucune
---   table a creer, aucune policy RLS a poser. Le record est garde par la
---   dalle (localStorage). Seule l'entree catalogue est necessaire pour que le
---   jeu apparaisse dans le lanceur.
+--   Cinquieme jeu web des tables tactiles, le premier en solo : un Klondike
+--   joue seul sur sa dalle (frontend/src/tables/games/solibar/). Pas de lobby
+--   ni de session : aucun nouveau mode dans game_sessions. Le classement du
+--   bar (au nombre de coups, le moins gagne) reutilise game_records (migration
+--   051, mode 'solibar', unite 'coups') : rien a creer, la colonne mode n'a
+--   pas de contrainte et la policy service_role est deja posee. Seule l'entree
+--   catalogue est necessaire pour que le jeu apparaisse dans le lanceur.
 --
 -- VISIBILITE : "staging uniquement" (active = false, staging_only = true, cf.
 --   migration 058) : le jeu n'apparait que sur les tables de staging, pas au
@@ -28,8 +29,8 @@ INSERT INTO public.games
 SELECT
   'Soli Bar', 'Soli Bar',
   'Le solitaire du comptoir', 'The bar counter solitaire',
-  'Le Solitaire classique (Klondike) en pixel art : monte les quatre couleurs de l''As au Roi. Touche une carte puis sa place, ou fais-la glisser ; le joystick marche aussi. Pioche d''une carte, pas de retour en arrière, bouton Ranger 3 fois par partie, record de la table.',
-  'Classic Solitaire (Klondike) in pixel art: build the four suits from Ace to King. Tap a card then its spot, or drag it; the joystick works too. Draw one card, no going back, Collect button 3 times per game, table record.',
+  'Le Solitaire classique (Klondike) aux couleurs du bar : monte les quatre couleurs de l''As au Roi. Touche une carte puis sa place, ou fais-la glisser ; le joystick marche aussi. Pioche d''une carte, pas de retour en arrière, bouton Ranger 3 fois par partie. Classement du bar au nombre de coups : le moins de coups gagne.',
+  'Classic Solitaire (Klondike) in the bar''s colours: build the four suits from Ace to King. Tap a card then its spot, or drag it; the joystick works too. Draw one card, no going back, Collect button 3 times per game. Bar leaderboard by number of moves: fewest moves wins.',
   NULL, NULL, ARRAY['Table']::TEXT[], 14, 1, ARRAY['1']::TEXT[],
   'web', '/table/games/solibar', NULL, false, true
 WHERE NOT EXISTS (

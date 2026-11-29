@@ -1,12 +1,14 @@
 # Soli Bar : le Solitaire du comptoir
 
 Cinquième jeu maison des tables tactiles, après les échecs, le blackjack,
-Flappy Bar et Bar Invaders. C'est le Solitaire classique (Klondike), en pixel
-art. Il se joue **seul, sur sa dalle**, au doigt, à la souris, au clavier ou au
-joystick.
+Flappy Bar et Bar Invaders. C'est le Solitaire classique (Klondike), aux
+couleurs du bar avec une touche pixel. Il se joue **seul, sur sa dalle**, au
+doigt, à la souris, au clavier ou au joystick. Un **classement du bar au
+nombre de coups** pousse les clients à faire mieux que les autres.
 
 - Route : `/table/games/solibar` (plein écran, sans lobby)
-- Code : `frontend/src/tables/games/solibar/`
+- Code front : `frontend/src/tables/games/solibar/`
+- Code back : `backend/src/games/solibar/` et `backend/src/routes/solibarPublic.ts`
 - Catalogue : `docs/migration-059-solibar.sql`, jeu en **« staging uniquement »**
 - Vignette : `frontend/public/games/solibar/cover.png` (1280x720, 16:9 comme
   les vignettes du lanceur), source `cover.svg`
@@ -22,16 +24,20 @@ seul un Roi peut aller sur une colonne vide.
 | Pioche | Une carte à la fois, sans option. |
 | Pas d'annulation | Un coup joué est joué. |
 | Ranger | Envoie d'un coup aux fondations tout ce qui peut y aller. **3 utilisations par partie**, le compteur est affiché sur le bouton. Exception : quand plus aucune carte n'est cachée et que la pioche est vide, la fin se range toute seule, gratuitement, parce qu'il n'y a plus rien à jouer. |
-| Score | Barème du Solitaire de Windows (standard) : +5 défausse vers colonne, +10 vers fondation, +5 par carte retournée, −15 fondation vers colonne, −100 par recyclage de la pioche. Bonus de temps à la victoire : 700 000 / secondes, au-delà de 30 s. |
-| Record | Meilleur total de la dalle, gardé localement (`localStorage`). Il n'y a pas de record du bar : le jeu n'a pas de serveur. |
+| Coups | Chaque pioche, recyclage ou déplacement compte pour un coup, y compris ceux joués par Ranger. |
+| Classement | À la fin d'une partie gagnée, le joueur entre son pseudo. Il entre au **classement du bar, au nombre de coups : le moins de coups gagne, le temps ne compte pas** (il est affiché en information). Un pseudo n'y figure qu'une fois, avec sa meilleure partie. À égalité de coups, le plus ancien passe devant. |
 | Garde-fous | « Quitter » et « Nouvelle donne » demandent un second appui si une partie est entamée. Après 5 min sans aucun geste, retour à la veille. |
+
+La barre du haut affiche, de gauche à droite : **Ranger** et **Nouvelle donne**,
+puis le logo, les coups, le temps et le record du bar (nombre de coups et
+pseudo), et enfin **Quitter**, à droite.
 
 ## Contrôles
 
 **Tactile / souris** : aucun coup automatique, c'est le joueur qui déplace.
 
 - **Toucher une carte, puis sa destination** : la carte (ou la pile qu'elle
-  entraîne) se soulève, encadrée d'ambre. On touche ensuite la colonne ou la
+  entraîne) se soulève, encadrée de jaune. On touche ensuite la colonne ou la
   fondation visée, sur une carte ou sur un emplacement vide. Toucher à nouveau
   la carte soulevée la repose. Toucher une autre carte qui n'est pas une
   destination possible la saisit à la place.
@@ -57,91 +63,134 @@ première touche, et disparaissent au premier toucher de l'écran.
 | Nouvelle donne (2 appuis si partie entamée) | N, R | Start J1 (1) | Start |
 
 Au clavier non plus, pas de coup automatique : Entrée sur la carte qu'on tient
-la repose.
+la repose. Le pseudo de fin de partie se tape au clavier (clavier tactile du
+système sur les dalles). Un joueur au joystick seul peut « Passer ».
 
-## Choix techniques
+## Le classement, et pourquoi on ne peut pas tricher
 
-**Style** : pixel art, sans néon. Les cartes sont dessinées par le `CardGlyph`
-du blackjack, avec un thème propre (`art/soliTheme.tsx`) dérivé de son thème
-« pixel » : faces crème, coins carrés, police Press Start 2P. Le dos porte le
-logo du bar, un Invader en pixel art. Le tapis est un damier vert, les ombres
-sont dures, sans halo ni flou. Les déplacements avancent par à-coups
-(`steps()`), comme sur une console.
+Le jeu tourne entièrement sur la dalle ; le serveur n'intervient que deux fois,
+sans session ni état en base (`backend/src/games/solibar/soliFlow.ts`) :
 
-Le jeu suit les conventions des autres jeux maison : React + TypeScript sous
-`frontend/src/tables/games/<jeu>/`, avec les dossiers `lib/`, `hooks/`,
-`components/`, `pages/`, `audio/` et `art/`, une feuille `soli.css`, des textes
-i18n `table.soli.*` / `table.webgame.soli.*` surchargeables depuis le
-back-office, une page chargée à la demande (`lazy`), la pop-up de présentation
-(`webGameGuides.ts`) et le passage en plein écran (`TableLayout.tsx`).
+1. **Donne signée** (`POST /public/solibar/deal`) : le serveur tire la graine
+   du mélange et la signe (HMAC). Une dalle ne peut donc pas choisir une donne
+   facile. Le ticket vaut 6 h. La clé est dérivée de
+   `SUPABASE_SERVICE_ROLE_KEY` : aucune variable d'environnement à ajouter, et
+   une partie en cours survit à un redéploiement.
+2. **Record** (`POST /public/solibar/records`) : la dalle envoie la graine, le
+   ticket, son pseudo et le **journal de la partie** (un code court par coup).
+   Le serveur **rejoue la partie** avec la même copie des règles, exige une
+   victoire et **compte lui-même les coups** : le nombre annoncé par la dalle
+   n'est jamais cru. Un ticket n'enregistre qu'une partie.
+3. Lecture du classement : `GET /public/solibar/records?limit=10`.
 
-Il s'en écarte sur un point : **aucun backend**. Les quatre autres jeux sont
-multijoueurs (sessions, WebSocket, `game_sessions`). Un Solitaire n'en a pas
-besoin, donc rien de tout cela n'est créé : pas de route, pas de mode de
-session, pas de table, pas de RLS.
+Les règles (`soliRules.ts`) existent en deux copies identiques, front et back,
+comme les simulations de Flappy Bar et Bar Invaders : `scripts/check-flap-sim.js`
+(lancé par `npm run lint`) vérifie qu'elles ne divergent pas.
 
-**Légèreté** (mini-PC des tables, émulateurs) :
+Le classement réutilise la table commune `game_records` (migration 051, mode
+`solibar`, unité `coups`). `backend/src/games/records.ts` gagne une option
+`better: 'low'` (le plus petit score gagne). Les autres jeux gardent le
+comportement par défaut, inchangé. Le tableau affiché est le `BarRecordsPanel`
+des autres jeux, et la dalle se met à jour en direct (canal `solibar:records`).
 
-- Zéro nouvelle dépendance. Les cartes sont le dessin SVG du blackjack
-  (`CardGlyph`), réutilisé avec le thème de Soli Bar. Les sons sont
-  synthétisés en WebAudio (aucun fichier). Les confettis (carrés, façon
-  pixels) viennent de `canvas-confetti`, déjà utilisé par Flappy Bar.
-- Rendu **événementiel** : aucune boucle d'animation permanente. Les cartes se
-  déplacent par transitions CSS sur `transform`, gérées par le GPU. Les cartes
+Si le serveur est injoignable au moment de la donne, la dalle donne elle-même
+et la partie se joue normalement, mais **hors classement** (c'est indiqué à la
+fin).
+
+## Direction artistique et animations
+
+- **DA du bar** : palette des tables (violets profonds, magenta, cyan,
+  lavande), boutons `ArcadeButton` comme les lobbys, sans halo néon.
+- **Touche pixel** : logo, compteurs et index des cartes en Press Start 2P,
+  grille de pixels sur le tapis, dos des cartes avec l'Invader du bar en pixel
+  art, et figures « du comptoir » en pixel art : **Valet = pinte, Dame =
+  cocktail, Roi = couronne** (index V, D, R).
+- Cartes dessinées en SVG (`art/SoliCardFace.tsx`). Le « 10 » est compressé
+  pour tenir dans le coin.
+- Animations, toutes ponctuelles :
+  - les cartes glissent sur une courbe douce et se soulèvent pendant le trajet ;
+  - le retournement est un vrai pivot 3D, joué pendant le trajet : une carte
+    piochée **se retourne en glissant du talon vers la défausse, de gauche à
+    droite** ;
+  - la distribution part du talon en cascade ;
+  - une carte qui arrive sur une fondation fait un rebond avec un éclat cyan ;
+  - la carte saisie se soulève, la carte glissée s'incline sous le doigt, un
+    coup refusé fait trembler la carte ;
+  - l'écran de fin entre en rebond, avec des confettis.
+
+## Légèreté (mini-PC des tables, émulateurs)
+
+- Zéro nouvelle dépendance. Les sons sont synthétisés en WebAudio (aucun
+  fichier). Les confettis viennent de `canvas-confetti`, déjà utilisé par
+  Flappy Bar.
+- Le dos des cartes est **une seule image de fond** partagée par les 52 cartes.
+  La face d'une carte n'est dessinée qu'à partir du moment où elle a été
+  retournée une fois.
+- Rendu **événementiel** : aucune boucle d'animation permanente. Les cartes
   sont mémoïsées : un coup ne redessine que celles qui bougent. Le glisser
   déplace directement les nœuds DOM, sans aucun rendu React. La manette n'est
   interrogée que si une manette est branchée. Le chrono écrit son texte dans
   le DOM une fois par seconde.
 - Plein écran adaptatif : la taille des cartes se calcule à partir de la place
-  disponible (`soliLayout.ts`), en 16:9 comme en 4:3. Une colonne trop longue
-  se resserre. Sous 1280 px de large, la barre du haut passe en icônes seules.
-  Aucune barre de défilement.
+  disponible, en 16:9 comme en 4:3. Une colonne trop longue se resserre. Sous
+  1280 px de large, la barre du haut passe en icônes seules.
 - Mode réduit (`?perf=lite`, mini-PC faibles, `prefers-reduced-motion`) :
-  pas de trajets animés, pas de retournement, pas de confettis.
+  aucune animation, les cartes se posent net.
 
 ## Tests effectués
 
-1. **Règles** : `scripts/check-solibar.ts`, ajouté à `npm run lint`.
-   - Donne : 52 cartes distinctes, bonne répartition, même graine = même donne.
+1. **Règles** (`scripts/check-solibar.ts`, dans `npm run lint`) :
+   - Donne : 52 cartes distinctes, même graine = même donne.
    - Règles unitaires : fondations, colonnes, Roi sur colonne vide,
-     retournement, barème, plancher à 0, pioche et recyclage, victoire, fin
-     automatique.
-   - Bot glouton sur 300 donnes : aucune carte perdue ni dupliquée, score
-     jamais négatif, 24 victoires (le moteur va bien jusqu'au bout).
-   - Curseur et cartes toujours dans l'écran en 1920x990, 1024x698 et 1280x920.
-2. **Navigateur** (Chromium headless, Playwright), en 1920x1080 et 1024x768 :
-   - une partie entière gagnée **par de vrais taps, carte puis destination**
-     (graine 4, sans Ranger), puis fin automatique gratuite, écran de
-     victoire, record enregistré, Rejouer ;
-   - un toucher seul ne joue aucun coup : la carte se soulève, et un second
-     toucher dessus la repose ;
-   - Ranger : 3 utilisations, puis bouton désactivé (touche F comprise) ;
-   - plus de bouton Pioche 3 ni Annuler, et la touche U ne fait rien ;
-   - glisser refusé : la carte revient à sa place ;
-   - clavier : prendre, Entrée à nouveau pour lâcher, piocher, Quitter à double
-     appui ;
-   - manette simulée (API Gamepad) : A, B, Y, répétition du stick ;
-   - aucune erreur JavaScript, aucun défilement (`scrollWidth` = largeur de
-     l'écran).
-3. **Coût au repos**, partie en cours, 10 s sans toucher (CDP
-   `Performance.getMetrics`) : **≈ 0,2 % de CPU**, soit un recalcul de style
-   par seconde, celui du chrono.
-4. **Poids** : environ 10 Ko de JS gzip et 2 Ko de CSS gzip, chargés
-   seulement à l'ouverture du jeu ; vignette PNG de 8,5 Ko.
-5. `npm run lint` (tsc back et front + contrôles des jeux) et `vite build` passent.
+     retournement, pioche et recyclage, victoire, fin automatique.
+   - Bot glouton sur 300 donnes : aucune carte perdue ni dupliquée.
+   - Curseur et cartes toujours dans l'écran en 16:9 et en 4:3.
+   - **Journal** : 5 parties gagnées, encodées puis rejouées, retombent sur le
+     même état et le même nombre de coups. Un journal trafiqué, tronqué, ou
+     rejoué sur une autre graine est refusé.
+2. **Copies identiques** des règles front et back (`check-flap-sim.js`).
+3. **API du classement** (Express réel, base simulée injoignable) :
+   - ticket falsifié et graine changée : 400 ;
+   - partie non terminée et coup illégal injecté : 422 ;
+   - pseudo invalide : 400 ;
+   - partie valide : elle passe toutes les vérifications et atteint l'écriture
+     en base ;
+   - une base injoignable laisse le joueur **réessayer** avec le même ticket.
+4. **Navigateur** (Chromium, Playwright), serveur simulé, en 1920x1080 et
+   1024x768 :
+   - partie entière gagnée **au toucher, carte puis destination** (graine 4,
+     112 coups) ;
+   - pseudo saisi, puis envoi au serveur vérifié : graine, ticket, pseudo et
+     journal de 112 coups ;
+   - classement affiché avec la ligne du joueur et son rang ;
+   - ordre des boutons Ranger | Nouvelle donne | Quitter ;
+   - retournement de la pioche vérifié image par image (de gauche à droite) ;
+   - aucune erreur JavaScript.
+5. **Coût au repos**, partie en cours, 10 s sans toucher : **≈ 0,2 % de CPU**
+   (un recalcul de style par seconde, celui du chrono).
+6. `npm run lint` (contrôles des jeux + tsc back et front) et `vite build`
+   passent.
 
-**Pas encore testé :** sur une vraie dalle, avec un vrai joystick de borne, et
-la pop-up de présentation dans le lanceur. Elle demande le catalogue, donc la
-migration 059 appliquée. À vérifier sur staging.
+**Pas encore testé :**
+- sur une vraie dalle, avec un vrai joystick de borne ;
+- l'écriture réelle dans `game_records` : je n'ai pas eu accès à la base
+  depuis mon environnement. À vérifier sur staging : gagner une partie,
+  entrer un pseudo, voir la ligne apparaître.
 
 ## Mise en service
 
 1. Appliquer `docs/migration-059-solibar.sql` dans le SQL Editor Supabase. La
-   migration 058 doit être appliquée avant.
-2. Pousser `staging`. Le jeu apparaît alors **uniquement sur les tables de
-   staging**, catégorie « Jeux entre tables ».
+   migration 058 doit être appliquée avant. Le classement n'a besoin d'aucune
+   migration : il utilise `game_records`, qui existe déjà.
+2. Pousser `staging` : backend et frontend se redéploient. Le jeu apparaît
+   alors **uniquement sur les tables de staging**, catégorie « Jeux entre
+   tables ».
+   - Attention : staging partage la base de production. Un record enregistré
+     pendant les essais est un vrai record. Il se supprime dans Supabase :
+     table `game_records`, mode `solibar`.
 3. Une fois validé : pousser sur `main`, puis dans le back-office (fiche du
    jeu), décocher « staging uniquement » et cocher « actif ».
 
-Pour la recette, quelques paramètres d'URL : `?seed=4` rejoue une donne
-précise (elle se gagne sans Ranger) et `?perf=lite` force le mode réduit.
+Pour la recette : `?seed=4` rejoue une donne précise (elle se gagne sans
+Ranger, mais reste **hors classement**, puisqu'elle n'est pas signée par le
+serveur), et `?perf=lite` force le mode réduit.

@@ -21,6 +21,10 @@ import SoliCard, { MOVE_MS } from './SoliCard';
 import { pickable, type PileRef, type SoliState } from '../lib/soliRules';
 import { computeLayout, dropZones, overlap, placeCards, type SoliLayout } from '../lib/soliLayout';
 import { cursorRect, type Cursor } from '../lib/soliCursor';
+import { BACK_CSS } from '../art/SoliCardFace';
+
+/** image du dos, déclarée une fois sur le tapis et lue par les 52 cartes */
+const BOARD_STYLE = { ['--soli-back' as string]: BACK_CSS };
 
 export interface Held {
   pile: PileRef;
@@ -47,7 +51,7 @@ interface Props {
 
 type DealPhase = 'stacked' | 'dealing' | 'idle';
 
-const DEAL_STEP_MS = 24;
+const DEAL_STEP_MS = 34;
 const DRAG_THRESHOLD_PX = 10;
 
 interface DragState {
@@ -276,6 +280,7 @@ export default function SoliBoard({
           w={layout.cardW}
           faceUp={stacked ? false : p.faceUp}
           held={heldIds.has(id)}
+          onFoundation={!stacked && p.pile.kind === 'foundation'}
           delay={delays.get(id) ?? 0}
         />,
       );
@@ -289,6 +294,7 @@ export default function SoliBoard({
   return (
     <div
       ref={boxRef}
+      style={BOARD_STYLE}
       className={[
         'soli-board',
         reduced ? 'soli-reduced' : '',

@@ -1,11 +1,14 @@
 /**
- * Barre du haut : quitter, logo, compteurs, ranger (3 fois par partie),
- * nouvelle donne. Le chrono n'est PAS un état React : la page écrit le texte
- * directement dans le <b> via `clockRef`, une fois par seconde, sans
- * redessiner la barre ni le tapis.
+ * Barre du haut, dans la DA des tables (ArcadeButton, comme les lobbys) :
+ *   à gauche  Ranger (3 fois par partie) et Nouvelle donne ;
+ *   au centre le logo et les compteurs : coups (ce qui compte pour le
+ *             classement), temps, record du bar ;
+ *   à droite  Quitter.
  *
- * Sous 1280 px de large (borne 4:3), les boutons passent en icônes seules
- * (classe soli-btn-label masquée) : tout tient sur une ligne.
+ * Le chrono n'est PAS un état React : la page écrit le texte directement dans
+ * le <b> via `clockRef`, une fois par seconde, sans redessiner la barre ni le
+ * tapis. Sous 1280 px de large (borne 4:3), les boutons passent en icônes
+ * seules (classe soli-btn-label masquée) : tout tient sur une ligne.
  *
  * Quitter et Nouvelle donne demandent un second appui quand une partie est
  * entamée (même garde-fou que le bouton Quitter de Bar Invaders).
@@ -13,12 +16,13 @@
 
 import type { RefObject } from 'react';
 import { LogOut, RefreshCw, Sparkles } from 'lucide-react';
+import ArcadeButton from '../../../components/ui/ArcadeButton';
 import { useT } from '../../../i18n/useT';
 
 interface Props {
-  score: number;
   moves: number;
-  best: number | null;
+  /** record du bar (le moins de coups), null si personne */
+  barBest: { pseudo: string; score: number } | null;
   clockRef: RefObject<HTMLElement>;
   /** utilisations restantes de « Ranger » pour cette partie */
   collectsLeft: number;
@@ -32,66 +36,65 @@ interface Props {
 
 export default function SoliHud(props: Props) {
   const t = useT();
-  const { score, moves, best, clockRef, collectsLeft } = props;
+  const { moves, barBest, clockRef, collectsLeft } = props;
   return (
     <header className="soli-hud" data-soli-ui>
-      <button
-        type="button"
-        className={props.quitArmed ? 'soli-btn soli-btn-armed' : 'soli-btn'}
-        aria-label={t('table.soli.quit', 'Quitter')}
-        onClick={props.onQuit}
-      >
-        <LogOut />
-        <span className={props.quitArmed ? undefined : 'soli-btn-label'}>
-          {props.quitArmed ? t('table.soli.quitConfirm', 'Encore pour quitter') : t('table.soli.quit', 'Quitter')}
-        </span>
-      </button>
-
-      <div className="soli-logo">
-        SOLI <span>BAR</span>
+      <div className="soli-hud-side">
+        <ArcadeButton
+          variant="cyan"
+          size="lg"
+          aria-label={t('table.soli.collect', 'Ranger')}
+          disabled={!props.canCollect}
+          icon={<Sparkles className="h-6 w-6" />}
+          onClick={props.onCollect}
+        >
+          <span className="soli-btn-label">{t('table.soli.collect', 'Ranger')}</span>
+          <span className="soli-count">{collectsLeft}</span>
+        </ArcadeButton>
+        <ArcadeButton
+          variant={props.newArmed ? 'danger' : 'primary'}
+          size="lg"
+          aria-label={t('table.soli.new', 'Nouvelle donne')}
+          icon={<RefreshCw className="h-6 w-6" />}
+          onClick={props.onNew}
+        >
+          <span className={props.newArmed ? undefined : 'soli-btn-label'}>
+            {props.newArmed ? t('table.soli.newConfirm', 'Encore pour redonner') : t('table.soli.new', 'Nouvelle donne')}
+          </span>
+        </ArcadeButton>
       </div>
 
-      <div className="flex flex-1 items-center justify-center gap-[clamp(6px,1vw,18px)]">
-        <div className="soli-stat">
-          <b>{score}</b>
-          <small>{t('table.soli.score', 'Score')}</small>
+      <div className="soli-hud-center">
+        <div className="soli-logo">
+          SOLI <span>BAR</span>
+        </div>
+        <div className="soli-stat soli-stat-main">
+          <b>{moves}</b>
+          <small>{t('table.soli.moves', 'Coups')}</small>
         </div>
         <div className="soli-stat">
           <b ref={clockRef}>0:00</b>
           <small>{t('table.soli.time', 'Temps')}</small>
         </div>
         <div className="soli-stat">
-          <b>{moves}</b>
-          <small>{t('table.soli.moves', 'Coups')}</small>
-        </div>
-        <div className="soli-stat">
-          <b className="soli-stat-best">{best ?? '-'}</b>
-          <small>{t('table.soli.best', 'Record')}</small>
+          <b className="soli-stat-best">{barBest ? barBest.score : '-'}</b>
+          <small>{barBest ? barBest.pseudo : t('table.soli.barBest', 'Record du bar')}</small>
         </div>
       </div>
 
-      <button
-        type="button"
-        className="soli-btn"
-        aria-label={t('table.soli.collect', 'Ranger')}
-        disabled={!props.canCollect}
-        onClick={props.onCollect}
-      >
-        <Sparkles />
-        <span className="soli-btn-label">{t('table.soli.collect', 'Ranger')}</span>
-        <span className="soli-count">{collectsLeft}</span>
-      </button>
-      <button
-        type="button"
-        className={props.newArmed ? 'soli-btn soli-btn-armed' : 'soli-btn soli-btn-accent'}
-        aria-label={t('table.soli.new', 'Nouvelle donne')}
-        onClick={props.onNew}
-      >
-        <RefreshCw />
-        <span className={props.newArmed ? undefined : 'soli-btn-label'}>
-          {props.newArmed ? t('table.soli.newConfirm', 'Encore pour redonner') : t('table.soli.new', 'Nouvelle donne')}
-        </span>
-      </button>
+      <div className="soli-hud-side soli-hud-right">
+        <ArcadeButton
+          variant={props.quitArmed ? 'danger' : 'ghost'}
+          size="lg"
+          aria-label={t('table.soli.quit', 'Quitter')}
+          icon={<LogOut className="h-6 w-6" />}
+          onClick={props.onQuit}
+        >
+          <span className={props.quitArmed ? undefined : 'soli-btn-label'}>
+            {props.quitArmed ? t('table.soli.quitConfirm', 'Encore pour quitter') : t('table.soli.quit', 'Quitter')}
+          </span>
+        </ArcadeButton>
+      </div>
     </header>
   );
 }
