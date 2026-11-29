@@ -55,7 +55,6 @@ import {
   pickable,
   randomSeed,
   samePile,
-  HINT_COST,
   HINT_ENTRY,
   type CardId,
   type Hint,
@@ -278,7 +277,7 @@ export default function SoliGamePage() {
 
   /**
    * « Indice » : montre un coup possible sans le jouer. Illimité, mais chaque
-   * indice coûte HINT_COST coups (inscrit au journal : le serveur le recompte).
+   * indice coûte 5 coups (HINT_COST, inscrit au journal : le serveur le recompte).
    */
   const showHint = () => {
     if (!canHint) {
@@ -375,7 +374,6 @@ export default function SoliGamePage() {
         moves={state.moves}
         barBest={barBest}
         clockRef={clockRef}
-        hintCost={HINT_COST}
         canHint={canHint}
         quitArmed={quitArmed}
         newArmed={newArmed}

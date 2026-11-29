@@ -3,7 +3,8 @@
  * grille à trois colonnes (auto | 1fr | auto) : le logo et les compteurs se
  * répartissent à espaces égaux entre les boutons de gauche et Quitter, sans
  * grand vide d'un côté.
- *   à gauche  Indice (illimité, +5 coups chacun, violet) et Nouvelle partie (magenta),
+ *   à gauche  Indices (illimités, +5 coups chacun, expliqué dans les règles ;
+ *             violet) et Nouvelle partie (magenta),
  *             deux boutons de même taille ;
  *   au centre le logo et les compteurs : coups (ce qui compte pour le
  *             classement), temps, record du bar ;
@@ -30,8 +31,6 @@ interface Props {
   /** record du bar (le moins de coups), null si personne */
   barBest: { pseudo: string; score: number } | null;
   clockRef: RefObject<HTMLElement>;
-  /** pénalité d'un indice, en coups */
-  hintCost: number;
   canHint: boolean;
   quitArmed: boolean;
   newArmed: boolean;
@@ -42,7 +41,7 @@ interface Props {
 
 export default function SoliHud(props: Props) {
   const t = useT();
-  const { moves, barBest, clockRef, hintCost } = props;
+  const { moves, barBest, clockRef } = props;
   return (
     <header className="soli-hud" data-soli-ui>
       <div className="soli-hud-side soli-hud-pair">
@@ -51,13 +50,12 @@ export default function SoliHud(props: Props) {
           size="lg"
           fullWidth
           className="soli-pair-btn"
-          aria-label={t('table.soli.hint', 'Indice')}
+          aria-label={t('table.soli.hint', 'Indices')}
           disabled={!props.canHint}
           icon={<Lightbulb className="h-6 w-6" />}
           onClick={props.onHint}
         >
-          <span className="soli-btn-label">{t('table.soli.hint', 'Indice')}</span>
-          <span className="soli-count">+{hintCost}</span>
+          <span className="soli-btn-label">{t('table.soli.hint', 'Indices')}</span>
         </ArcadeButton>
         <ArcadeButton
           variant={props.newArmed ? 'danger' : 'accent'}
