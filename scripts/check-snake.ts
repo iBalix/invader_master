@@ -39,6 +39,8 @@ import {
   SHOT,
   UP,
   createGame,
+  logEntry,
+  replay,
   headCell,
   queueDir,
   resetGame,
@@ -120,7 +122,7 @@ function checkInvariants(g: SnakeGame, label: string): void {
 
 // ----------------------------------------------------------------- départ
 {
-  const g = createGame(false, mulberry32(1));
+  const g = createGame(false, 1);
   assert(g.cols === COLS && g.rows === ROWS, 'grille par défaut');
   assert(g.status === READY && g.length === RULES.startLength && g.dir === RIGHT, 'état initial');
   checkInvariants(g, 'initial');
@@ -131,7 +133,7 @@ function checkInvariants(g: SnakeGame, label: string): void {
 
 // ----------------------------------------------------------------- file des directions
 {
-  const g = createGame(false, mulberry32(2));
+  const g = createGame(false, 2);
   start(g);
   assert(queueDir(g, UP), 'haut accepté');
   assert(!queueDir(g, UP), 'doublon refusé');
@@ -151,14 +153,14 @@ function checkInvariants(g: SnakeGame, label: string): void {
   assert(g.status === PLAYING, 'double appui sans se mordre');
 
   // sans la file, gauche direct en marchant à droite serait un demi-tour
-  const g2 = createGame(false, mulberry32(3));
+  const g2 = createGame(false, 3);
   start(g2);
   assert(!queueDir(g2, LEFT), 'demi-tour direct refusé');
 }
 
 // ----------------------------------------------------------------- murs
 {
-  const g = createGame(false, mulberry32(4));
+  const g = createGame(false, 4);
   start(g);
   clearItems(g);
   let guard = 0;
@@ -172,7 +174,7 @@ function checkInvariants(g: SnakeGame, label: string): void {
   assert(hx === g.cols - 1, 'tête restée sur la dernière colonne');
   assert(!queueDir(g, UP), 'aucune commande après la fin');
 
-  const w = createGame(true, mulberry32(5));
+  const w = createGame(true, 5);
   start(w);
   clearItems(w);
   put(w, GLASS, cellOf(w, 0, 0));
@@ -187,7 +189,7 @@ function checkInvariants(g: SnakeGame, label: string): void {
 // ----------------------------------------------------------------- queue et morsure
 {
   // carré de 4 : la tête suit la queue au millimètre, c'est permis
-  const g = createGame(false, mulberry32(6));
+  const g = createGame(false, 6);
   start(g);
   clearItems(g);
   queueDir(g, DOWN);
@@ -209,7 +211,7 @@ function checkInvariants(g: SnakeGame, label: string): void {
   assert(g.status === PLAYING, 'suivre sa queue est permis');
 
   // même carré avec un anneau de plus : morsure
-  const b = createGame(false, mulberry32(7));
+  const b = createGame(false, 7);
   start(b);
   clearItems(b);
   b.grow = 1;
@@ -225,7 +227,7 @@ function checkInvariants(g: SnakeGame, label: string): void {
 
 // ----------------------------------------------------------------- verre, citron, shot
 {
-  const g = createGame(false, mulberry32(8));
+  const g = createGame(false, 8);
   start(g);
   clearItems(g);
   const [hx, hy] = xy(g, headCell(g));
@@ -253,7 +255,7 @@ function checkInvariants(g: SnakeGame, label: string): void {
   checkInvariants(g, 'après citron');
 
   // plancher : un serpent de 3 ne descend pas plus bas
-  const m = createGame(true, mulberry32(9));
+  const m = createGame(true, 9);
   start(m);
   clearItems(m);
   for (let i = 0; i < 3; i += 1) {
@@ -264,7 +266,7 @@ function checkInvariants(g: SnakeGame, label: string): void {
   assert(m.length === RULES.minLength, 'citron : plancher de 3 anneaux');
 
   // citron qui expire
-  const e = createGame(true, mulberry32(10));
+  const e = createGame(true, 10);
   start(e);
   clearItems(e);
   put(e, LEMON, cellOf(e, 0, 0), RULES.lemonTtlMs);
@@ -273,7 +275,7 @@ function checkInvariants(g: SnakeGame, label: string): void {
   assert(expired && e.itemCell[LEMON] === -1, 'citron : disparaît à la fin de sa durée');
 
   // shot : +50, happy hour ×2, puis fin
-  const s = createGame(true, mulberry32(11));
+  const s = createGame(true, 11);
   start(s);
   clearItems(s);
   const [sx, sy] = xy(s, headCell(s));
@@ -298,10 +300,16 @@ function checkInvariants(g: SnakeGame, label: string): void {
   let lemons = 0;
   let shots = 0;
   let maxLen = 0;
+  let replays = 0;
   for (let n = 0; n < RANDOM_GAMES; n += 1) {
-    const g = createGame(n % 2 === 1, rng);
+    const g = createGame(n % 2 === 1, Math.floor(rng() * 4294967296));
     const refs = [g.body, g.occ, g.queue, g.itemCell, g.itemTtl];
     for (let round = 0; round < 2; round += 1) {
+      const log: number[] = [];
+      const play = (d: Dir) => {
+        const entry = logEntry(g, d);
+        if (queueDir(g, d)) log.push(entry);
+      };
       start(g);
       let guard = 0;
       while (g.status === PLAYING && guard < 4000) {
@@ -326,9 +334,9 @@ function checkInvariants(g: SnakeGame, label: string): void {
               best = d;
             }
           }
-          if (best !== null && best !== g.dir) queueDir(g, best);
+          if (best !== null && best !== g.dir) play(best);
         } else {
-          queueDir(g, dirs[Math.floor(rng() * 4)]);
+          play(dirs[Math.floor(rng() * 4)]);
         }
         const ev = step(g);
         steps += 1;
@@ -339,7 +347,23 @@ function checkInvariants(g: SnakeGame, label: string): void {
         if (g.length > maxLen) maxLen = g.length;
         checkInvariants(g, `partie ${n}, pas ${guard}`);
       }
-      resetGame(g);
+      if (g.status === DEAD) {
+        // le serveur rejoue la partie à partir de la graine et du journal
+        const r = replay(g.wrap, g.seed, log);
+        assert(r !== null, `partie ${n} : rejeu refusé`);
+        assert(
+          r!.score === g.score && r!.steps === g.steps && r!.length === g.length && r!.glasses === g.glasses,
+          `partie ${n} : le rejeu ne retrouve pas le même score`,
+        );
+        replays += 1;
+        if (log.length > 0 && n % 10 === 0) {
+          // journal trafiqué : le serveur refuse ce qui sort des règles
+          assert(replay(g.wrap, g.seed, [...log, (g.steps + 5) * 4]) === null, 'virage après la fin refusé');
+          assert(replay(g.wrap, g.seed, [log[0] + 4 * 1_000_000]) === null || log.length === 0, 'virage hors partie refusé');
+          if (log.length >= 2) assert(replay(g.wrap, g.seed, [log[1], log[0]].concat(log.slice(2))) === null || log[0] === log[1], 'journal dans le désordre refusé');
+        }
+      }
+      resetGame(g, Math.floor(rng() * 4294967296));
       checkInvariants(g, `partie ${n} remise à zéro`);
       assert(g.status === READY && g.score === 0 && g.length === RULES.startLength, 'remise à zéro complète');
     }
@@ -347,8 +371,19 @@ function checkInvariants(g: SnakeGame, label: string): void {
     assert(same, 'zéro allocation : mêmes tableaux après deux parties');
   }
   assert(glasses > RANDOM_GAMES && lemons > 0 && shots > 0, 'les parties au hasard ont bien tout mangé');
+  assert(replays > RANDOM_GAMES, 'rejeux effectués');
+
+  // même graine = même partie ; graine différente = verres ailleurs
+  const a = createGame(false, 42);
+  const b = createGame(false, 42);
+  const c = createGame(false, 43);
+  assert(a.itemCell[GLASS] === b.itemCell[GLASS], 'même graine, même premier verre');
+  let differs = false;
+  for (let s2 = 44; s2 < 60 && !differs; s2 += 1) differs = createGame(false, s2).itemCell[GLASS] !== c.itemCell[GLASS];
+  assert(differs, 'des graines différentes placent les verres ailleurs');
+  assert(replay(false, 1, [-1]) === null && replay(false, 1, [1.5]) === null, 'entrées mal formées refusées');
   console.log(
     `[check-snake] OK : ${checks} vérifications, ${RANDOM_GAMES} parties x2 au hasard ` +
-      `(${steps} pas, ${glasses} verres, ${lemons} citrons, ${shots} shots, serpent max ${maxLen})`,
+      `(${steps} pas, ${glasses} verres, ${lemons} citrons, ${shots} shots, serpent max ${maxLen}, ${replays} rejeux serveur identiques)`,
   );
 }

@@ -11,10 +11,11 @@
 --   Jeu maison des tables tactiles, jeu SOLO : un Snake arcade à la sauce du
 --   bar (pintes à boire, citrons et shots bonus, deux modes Comptoir / Sans
 --   fond), jouable au TACTILE uniquement (ni clavier ni manette).
---   Il tourne entièrement dans le navigateur de la dalle : pas de session
---   serveur, pas de mode dans game_sessions, pas de record du bar (les
---   meilleurs scores restent dans le localStorage de la dalle). Cette
---   migration ne fait donc QUE l'ajouter au catalogue.
+--   Il tourne dans le navigateur de la dalle : pas de session serveur, pas de
+--   mode dans game_sessions. Le classement du bar passe par la table
+--   game_records existante (migration 051, colonne mode libre : modes
+--   'snakeshots-comptoir' et 'snakeshots-sansfond'), rien à créer pour lui.
+--   Cette migration ne fait donc QUE l'ajouter au catalogue.
 --
 -- VISIBILITE : inséré en « staging uniquement » (active = false,
 --   staging_only = true, cf. migration 058) : visible sur les tables de
@@ -39,8 +40,8 @@ INSERT INTO public.games
 SELECT
   'Snake & Shots', 'Snake & Shots',
   'Le serpent du comptoir', 'The bar counter snake',
-  'Le Snake de borne, version bar : bois les pintes pour grandir, attrape les citrons pour maigrir et les shots pour l''happy hour (points ×2), sans jamais te mordre la queue. Le serpent accélère à chaque pinte. Deux modes : Comptoir (bords mortels) et Sans fond (on traverse les bords). Se joue au doigt, avec une croix directionnelle.',
-  'The arcade Snake, bar style: drink pints to grow, grab lemons to shrink and shots for happy hour (points ×2), without ever biting your own tail. The snake speeds up with every pint. Two modes: Counter (deadly edges) and Bottomless (go through the edges). Touch only, with an on-screen D-pad.',
+  'Le Snake de borne, version bar : bois les pintes pour grandir, attrape les citrons pour maigrir et les shots pour l''happy hour (points ×2), sans jamais te mordre la queue, et grimpe au classement du bar. Le serpent accélère à chaque pinte. Deux modes : Comptoir (bords mortels) et Sans fond (on traverse les bords). Se joue au doigt, avec une croix directionnelle.',
+  'The arcade Snake, bar style: drink pints to grow, grab lemons to shrink and shots for happy hour (points ×2), without ever biting your own tail, and climb the bar ranking. The snake speeds up with every pint. Two modes: Counter (deadly edges) and Bottomless (go through the edges). Touch only, with an on-screen D-pad.',
   NULL, NULL, ARRAY['Table']::TEXT[], 16, 1, ARRAY['1']::TEXT[],
   'web', '/table/games/snakeshots', '/games/snakeshots/cover.jpg', false, true
 WHERE NOT EXISTS (

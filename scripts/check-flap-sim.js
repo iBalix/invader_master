@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Vérifie que les deux copies de chaque simulation partagée sont identiques
- * (Flappy Bar, Bar Invaders).
+ * (Flappy Bar, Bar Invaders, Snake & Shots).
  *
  * Railway construit backend/ et frontend/ depuis deux racines séparées : le
  * fichier ne peut pas être partagé par import, il est donc dupliqué. Le serveur
@@ -19,6 +19,13 @@ const SIMS = [
     copies: [
       path.join(ROOT, 'backend', 'src', 'games', 'flappybar', 'flapSim.ts'),
       path.join(ROOT, 'frontend', 'src', 'tables', 'games', 'flappybar', 'sim', 'flapSim.ts'),
+    ],
+  },
+  {
+    name: 'snakeEngine.ts',
+    copies: [
+      path.join(ROOT, 'backend', 'src', 'games', 'snakeshots', 'snakeEngine.ts'),
+      path.join(ROOT, 'frontend', 'src', 'tables', 'games', 'snakeshots', 'lib', 'snakeEngine.ts'),
     ],
   },
   {

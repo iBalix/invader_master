@@ -32,6 +32,7 @@ import { chessPublicRoutes } from './routes/chessPublic.js';
 import { blackjackPublicRoutes } from './routes/blackjackPublic.js';
 import { flappybarPublicRoutes } from './routes/flappybarPublic.js';
 import { barinvadersPublicRoutes } from './routes/barinvadersPublic.js';
+import { snakeshotsPublicRoutes } from './routes/snakeshotsPublic.js';
 import { tournamentPublicRoutes } from './routes/tournamentPublic.js';
 import { competitionTemplateRoutes } from './routes/competitionTemplates.js';
 import { gameSessionRoutes } from './routes/game.js';
@@ -81,6 +82,8 @@ const corsOrigins = process.env.CORS_ORIGINS
 // (jusqu'à plusieurs centaines de ko sur une longue partie). Parseur dédié
 // monté AVANT le global : une fois le corps lu, le parseur global le laisse passer.
 app.use('/public/barinvaders', express.json({ limit: '1mb' }));
+// journal des virages d'une longue partie de Snake & Shots
+app.use('/public/snakeshots', express.json({ limit: '1mb' }));
 app.use(express.json());
 
 app.use('/public/game', cors(), gamePublicRoutes);
@@ -88,6 +91,7 @@ app.use('/public/chess', cors(), chessPublicRoutes);
 app.use('/public/blackjack', cors(), blackjackPublicRoutes);
 app.use('/public/flappybar', cors(), flappybarPublicRoutes);
 app.use('/public/barinvaders', cors(), barinvadersPublicRoutes);
+app.use('/public/snakeshots', cors(), snakeshotsPublicRoutes);
 app.use('/public/tournament', cors(), tournamentPublicRoutes);
 app.use('/public', cors(), publicRoutes);
 app.use('/public/tables', cors(), tablesRoutes);

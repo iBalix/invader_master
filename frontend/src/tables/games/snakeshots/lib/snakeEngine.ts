@@ -2,6 +2,17 @@
  * Moteur pur de Snake & Shots (aucune dépendance au DOM, testé par
  * scripts/check-snake.ts).
  *
+ * DEUX COPIES IDENTIQUES : frontend/src/tables/games/snakeshots/lib/ (la
+ * partie) et backend/src/games/snakeshots/ (le serveur REJOUE la partie pour
+ * recompter le score avant de l'inscrire au classement du bar). Railway
+ * construit les deux depuis des racines séparées : le fichier est dupliqué,
+ * et scripts/check-flap-sim.js vérifie que les copies ne divergent pas.
+ * Modifier l'une = recopier l'autre.
+ *
+ * Déterministe : le hasard (placement des consommables) vient d'un
+ * générateur à graine (mulberry32) logé dans l'état. Même graine + mêmes
+ * virages aux mêmes pas = même partie, au point près.
+ *
  * Conçu pour ne RIEN allouer pendant la partie : l'état est créé une fois
  * (createGame), puis `step` et `queueDir` ne font que muter des tableaux typés
  * pré-alloués. Pas d'objet, de tableau ni de closure créés à chaque pas : le
@@ -87,7 +98,10 @@ export interface SnakeGame {
   readonly size: number;
   /** true : on traverse les bords (mode « Sans fond ») ; false : les bords tuent */
   readonly wrap: boolean;
-  readonly rng: () => number;
+  /** graine de la partie en cours (fournie par le serveur pour le classement) */
+  seed: number;
+  /** état du générateur pseudo-aléatoire */
+  rngState: number;
 
   readonly body: Int16Array;
   readonly occ: Uint8Array;
@@ -119,14 +133,20 @@ export interface SnakeGame {
   crashCell: number;
 }
 
-export function createGame(wrap: boolean, rng: () => number = Math.random, cols = COLS, rows = ROWS): SnakeGame {
+/** graine tirée au hasard (partie locale, hors classement) */
+export function randomSeed(): number {
+  return Math.floor(Math.random() * 4294967296) >>> 0;
+}
+
+export function createGame(wrap: boolean, seed: number = randomSeed(), cols = COLS, rows = ROWS): SnakeGame {
   const size = cols * rows;
   const g: SnakeGame = {
     cols,
     rows,
     size,
     wrap,
-    rng,
+    seed: seed >>> 0,
+    rngState: seed >>> 0,
     body: new Int16Array(size),
     occ: new Uint8Array(size),
     tail: 0,
@@ -152,8 +172,10 @@ export function createGame(wrap: boolean, rng: () => number = Math.random, cols 
   return g;
 }
 
-/** remet la partie à zéro SANS rien allouer (même tableaux) */
-export function resetGame(g: SnakeGame): void {
+/** remet la partie à zéro SANS rien allouer (même tableaux), avec une nouvelle graine si fournie */
+export function resetGame(g: SnakeGame, seed?: number): void {
+  if (seed !== undefined) g.seed = seed >>> 0;
+  g.rngState = g.seed;
   g.occ.fill(0);
   g.itemCell.fill(-1);
   g.itemTtl.fill(0);
@@ -369,7 +391,7 @@ function spawn(g: SnakeGame, kind: number): boolean {
   for (let k = 0; k < ITEM_KINDS; k += 1) if (g.itemCell[k] >= 0) used += 1;
   const free = g.size - used;
   if (free <= 0) return false;
-  let rank = Math.floor(g.rng() * free);
+  let rank = Math.floor(random(g) * free);
   if (rank >= free) rank = free - 1;
   for (let c = 0; c < g.size; c += 1) {
     if (g.occ[c] || c === g.itemCell[0] || c === g.itemCell[1] || c === g.itemCell[2]) continue;
@@ -380,4 +402,55 @@ function spawn(g: SnakeGame, kind: number): boolean {
     rank -= 1;
   }
   return false;
+}
+
+/** mulberry32 sur l'état de la partie : [0, 1), sans allocation */
+function random(g: SnakeGame): number {
+  g.rngState = (g.rngState + 0x6d2b79f5) >>> 0;
+  let t = g.rngState;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+// ---------------------------------------------------------------- journal et rejeu
+
+/**
+ * Journal d'une partie : un nombre par virage ACCEPTÉ par queueDir, codé
+ * `pas * 4 + direction`, où `pas` est g.steps au moment de l'appui. C'est
+ * tout ce qu'il faut pour rejouer la partie (le reste est déterministe).
+ */
+export function logEntry(g: SnakeGame, d: Dir): number {
+  return g.steps * 4 + d;
+}
+
+/** au-delà, la partie est refusée (≈ 9 h à vitesse maximale) */
+export const REPLAY_MAX_STEPS = 500_000;
+export const REPLAY_MAX_LOG = 100_000;
+
+/**
+ * Rejoue une partie à partir de sa graine et de son journal. Renvoie l'état
+ * final (partie terminée), ou null si le journal est incohérent : entrée mal
+ * formée ou dans le désordre, virage que le moteur refuse, virage après la
+ * fin, ou partie qui ne se termine pas.
+ */
+export function replay(wrap: boolean, seed: number, log: readonly number[]): SnakeGame | null {
+  if (log.length > REPLAY_MAX_LOG) return null;
+  const g = createGame(wrap, seed);
+  start(g);
+  let i = 0;
+  while (g.status === PLAYING) {
+    while (i < log.length) {
+      const e = log[i];
+      if (!Number.isSafeInteger(e) || e < 0) return null;
+      const at = Math.floor(e / 4);
+      if (at < g.steps) return null;
+      if (at > g.steps) break;
+      if (!queueDir(g, (e & 3) as Dir)) return null;
+      i += 1;
+    }
+    if (g.steps >= REPLAY_MAX_STEPS) return null;
+    step(g);
+  }
+  return i === log.length ? g : null;
 }
