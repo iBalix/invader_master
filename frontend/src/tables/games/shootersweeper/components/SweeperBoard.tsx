@@ -88,11 +88,31 @@ interface Press {
   timer: number;
 }
 
-function cellIndex(target: EventTarget | null): number {
-  const el = (target as HTMLElement | null)?.closest?.('[data-i]') as HTMLElement | null;
-  if (!el) return -1;
-  const i = Number(el.dataset.i);
-  return Number.isInteger(i) ? i : -1;
+/**
+ * Case visée par un pointeur. Un doigt qui tombe pile dans l'interstice entre
+ * deux cases (2 à 4 px) touche la grille et non une case : on retrouve alors
+ * la case la plus proche par le calcul, sinon le toucher serait perdu.
+ */
+function cellIndex(
+  e: ReactPointerEvent<HTMLDivElement>,
+  cols: number,
+  rows: number,
+  cellPx: number,
+  gap: number,
+): number {
+  const el = (e.target as HTMLElement | null)?.closest?.('[data-i]') as HTMLElement | null;
+  if (el) {
+    const i = Number(el.dataset.i);
+    return Number.isInteger(i) ? i : -1;
+  }
+  const grid = e.currentTarget;
+  const rect = grid.getBoundingClientRect();
+  const pad = grid.clientLeft + parseFloat(getComputedStyle(grid).paddingLeft || '0');
+  const step = cellPx + gap;
+  const x = Math.floor((e.clientX - rect.left - pad + gap / 2) / step);
+  const y = Math.floor((e.clientY - rect.top - pad + gap / 2) / step);
+  if (x < 0 || y < 0 || x >= cols || y >= rows) return -1;
+  return y * cols + x;
 }
 
 export default function SweeperBoard({ board, cursor, showCursor, flagMode, onPrimary, onSecondary, onGesture }: Props) {
@@ -136,7 +156,7 @@ export default function SweeperBoard({ board, cursor, showCursor, flagMode, onPr
 
   function onPointerDown(e: ReactPointerEvent<HTMLDivElement>) {
     onGesture?.();
-    const i = cellIndex(e.target);
+    const i = cellIndex(e, cols, rows, cellPx, gap);
     if (i < 0) return;
     if (e.pointerType === 'mouse') {
       if (e.button === 2) secondary(i);
