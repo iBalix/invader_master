@@ -1,4 +1,4 @@
--- Migration 059 : type de question « Vrai ou faux » (quiz / blindtest)
+-- Migration 060 : type de question « Vrai ou faux » (quiz / blindtest)
 --
 -- Nouveau type 'true_false' dans public.questions.type. Stockage :
 --   answers              = ['Vrai', 'Faux']  (toujours dans cet ordre)
