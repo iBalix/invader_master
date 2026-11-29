@@ -326,15 +326,15 @@ export async function joinInvSession(
  *    jeu après quelques secondes.
  * Pure (entrées + frame) : exportée pour être testée hors base.
  */
-export function replayGameOver(inputs: number[], frame: number): InvRoundResult {
+export function replayGameOver(inputs: number[], frame: number, recordScore = 0): InvRoundResult {
   const limit = Math.min(frame + INV_DEATH_TOLERANCE_FRAMES + 1, SIM.MAX_FRAMES);
-  const sim = simulate(inputs, limit);
+  const sim = simulate(inputs, limit, recordScore);
   if (sim.over) {
     return resultOf(sim, sim.overFrame, 'client', Math.abs(sim.overFrame - frame) > INV_DEATH_TOLERANCE_FRAMES);
   }
   // état exact au début de la frame déclarée (frames 0..frame-1 jouées)
   const at = Math.min(frame, SIM.MAX_FRAMES);
-  return resultOf(simulate(inputs, at), at, 'client', true);
+  return resultOf(simulate(inputs, at, recordScore), at, 'client', true);
 }
 
 /**
@@ -353,7 +353,7 @@ function resolveAlive(session: SessionRow, state: InvState, playerId: string): v
   const mark = invStore.markOf(session.id, round.index, playerId);
   const until = mark >= 0 ? Math.min(mark + 1, elapsedFrame) : 0;
   const inputs = invStore.inputsOf(session.id, round.index, playerId);
-  const sim = simulate(inputs, until);
+  const sim = simulate(inputs, until, round.recordScore ?? 0);
   const overFrame = sim.over ? sim.overFrame : until;
   const result = resultOf(sim, overFrame, 'server', false);
   round.results[playerId] = result;
@@ -571,6 +571,11 @@ export async function invPlayerAction(
   // aux dalles doit exister en base (propriété d'objet : TypeScript ne suit pas
   // une affectation faite dans la fermeture)
   const out: { started: InvRound | null } = { started: null };
+  // record du bar à battre, figé pour la manche (lu hors verrou de session)
+  let recordScore = 0;
+  if (action === 'start') {
+    recordScore = (await bestRecord(INV_RECORDS_MODE).catch(() => null))?.score ?? 0;
+  }
 
   const session = await withSession(sessionId, async (s) => {
     ensureInv(s);
@@ -598,6 +603,7 @@ export async function invPlayerAction(
           index: state.nextRoundIndex,
           startsAt,
           capAt: startsAt + config.roundCapMs,
+          recordScore,
           startedBy: player.id,
           participants,
           results: {},
@@ -669,6 +675,7 @@ export async function invPlayerAction(
         index: started.index,
         startsAt: started.startsAt,
         capAt: started.capAt,
+        recordScore: started.recordScore ?? 0,
         participants: started.participants,
       },
     });
@@ -752,7 +759,7 @@ export async function reportInvGameOver(
     // avant l'instant F (1,5 s de tolérance réseau + horloge)
     if (Date.now() + 1500 < round.startsAt + frameToMs(frame)) throw httpErr('error_inv_too_early', 400);
 
-    const result = replayGameOver(inputs, frame);
+    const result = replayGameOver(inputs, frame, round.recordScore ?? 0);
     if (result.mismatch) {
       console.warn(
         `[barinvaders] mismatch session=${session.id} player=${player.id} round=${round.index} ` +

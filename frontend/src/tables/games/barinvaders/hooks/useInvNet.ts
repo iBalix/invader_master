@@ -74,7 +74,7 @@ export function useInvNet({ sessionId, playerToken, enabled, bridge }: UseInvNet
       const current = bridge.store.getState().round;
       if (current && current.index >= round.index) return;
       bridge.store.setState({
-        round: { index: round.index, startsAt: round.startsAt, capAt: round.capAt, participants: round.participants },
+        round: { index: round.index, startsAt: round.startsAt, capAt: round.capAt, recordScore: round.recordScore ?? 0, participants: round.participants },
       });
     };
 

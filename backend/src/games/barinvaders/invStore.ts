@@ -158,6 +158,7 @@ export interface InvRoundInfo {
   index: number;
   startsAt: number;
   capAt: number;
+  recordScore: number;
   participants: string[];
 }
 
