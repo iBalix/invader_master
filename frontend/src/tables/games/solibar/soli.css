@@ -1,0 +1,621 @@
+/**
+ * Habillage de Soli Bar, dans la DA des tables du bar (palette `table` de
+ * tailwind.config.js : violets profonds, magenta, cyan, lavande), avec un
+ * côté pixel assumé (logo et compteurs en Press Start 2P, grille de pixels
+ * sur le tapis, figures et dos des cartes en pixel art), sans halo néon.
+ *
+ * Animations (toutes PONCTUELLES, aucune animation infinie : rien ne
+ * repeint l'écran quand personne ne joue) :
+ *   - trajet d'une carte : transform du conteneur, courbe douce ;
+ *   - en vol (data-fly) : la carte se soulève puis se repose ;
+ *   - retournement : vrai pivot 3D (.soli-flip), joué pendant le trajet,
+ *     donc une carte piochée se retourne en glissant vers la droite ;
+ *   - arrivée sur une fondation (data-pop) : rebond et éclat cyan ;
+ *   - carte saisie : soulevée, cadre jaune ; glissée : inclinée sous le doigt ;
+ *   - coup refusé : secousse ; écran de fin : entrée élastique.
+ * Mode réduit (.soli-reduced) : tout cela coupé, les cartes se posent net.
+ */
+
+.soli-page {
+  --soli-ink: #f5f2ff;
+  --soli-soft: #c9c3e8;
+  --soli-muted: #7e78a6;
+  --soli-magenta: #ff2bd6;
+  --soli-cyan: #33e2ff;
+  --soli-yellow: #ffe955;
+  --soli-violet: #7b2bff;
+  --soli-deep: #3b0a99;
+  --soli-pixel: 'Press Start 2P', 'Courier New', monospace;
+  --soli-ease: cubic-bezier(0.22, 0.9, 0.3, 1);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  touch-action: none;
+  color: var(--soli-ink);
+  background:
+    linear-gradient(rgba(123, 43, 255, 0.06) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(90deg, rgba(123, 43, 255, 0.06) 1px, transparent 1px) 0 0 / 24px 24px,
+    radial-gradient(ellipse 80% 70% at 50% 40%, #1e1245 0%, #120a24 55%, #0a0614 100%);
+}
+
+/* ---- barre du haut ------------------------------------------------------- */
+
+.soli-hud {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(8px, 1.2vw, 22px);
+  height: clamp(62px, 9.5vh, 100px);
+  padding: 0 clamp(10px, 1.6vw, 28px);
+  flex-shrink: 0;
+  background: linear-gradient(180deg, #0f0a24 0%, rgba(15, 10, 36, 0.86) 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.soli-hud-side {
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 0.8vw, 14px);
+}
+
+/* Ranger et Nouvelle donne : deux colonnes égales, boutons de même taille */
+.soli-hud-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  width: min(100%, clamp(150px, 26vw, 440px));
+}
+
+/* conteneur du libellé d'ArcadeButton : centré verticalement sur l'icône */
+.soli-pair-btn > span {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+/* contenu (icône + libellé + compteur) centré dans le bouton */
+.soli-pair-btn {
+  justify-content: center;
+}
+
+.soli-pair-btn {
+  min-width: 0;
+  overflow: hidden;
+  height: clamp(52px, 6.5vh, 68px);
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  padding-left: clamp(10px, 1vw, 20px) !important;
+  padding-right: clamp(10px, 1vw, 20px) !important;
+  white-space: nowrap;
+}
+
+.soli-hud-right {
+  justify-content: flex-end;
+}
+
+.soli-hud-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, 1.8vw, 36px);
+  min-width: 0;
+}
+
+.soli-logo {
+  font-family: var(--soli-pixel);
+  font-size: clamp(14px, 2.5vh, 26px);
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--soli-magenta);
+  text-shadow: 3px 3px 0 var(--soli-deep);
+}
+
+.soli-logo span {
+  color: var(--soli-ink);
+}
+
+.soli-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  min-width: clamp(56px, 6vw, 120px);
+  max-width: 180px;
+}
+
+.soli-stat b {
+  font-family: var(--soli-pixel);
+  font-size: clamp(11px, 1.8vh, 19px);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--soli-ink);
+}
+
+.soli-stat-main b {
+  font-size: clamp(14px, 2.4vh, 26px);
+  color: var(--soli-cyan);
+}
+
+.soli-stat-best {
+  color: var(--soli-yellow) !important;
+}
+
+.soli-stat small {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: 'Bebas Neue', 'Inter', sans-serif;
+  font-size: clamp(12px, 1.6vh, 18px);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--soli-muted);
+}
+
+/* un libellé trop long pour son bouton est coupé proprement, jamais débordant */
+.soli-hud button span:not(.soli-count) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* compteur d'utilisations restantes (Ranger) */
+.soli-count {
+  /* centré sur l'icône, pas sur la ligne de base du texte du bouton */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  vertical-align: middle;
+  line-height: 1;
+  /* Press Start 2P dessine ses chiffres un peu au-dessus du milieu de la ligne */
+  padding-top: 0.2em;
+  min-width: 1.8em;
+  height: 1.8em;
+  margin-left: 0.5em;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.3);
+  font-family: var(--soli-pixel);
+  font-size: 0.8em;
+}
+
+/* libellés masqués sur les écrans étroits (borne 4:3) : icônes seules */
+@media (max-width: 1279px) {
+  .soli-btn-label,
+  .soli-logo {
+    display: none;
+  }
+}
+
+.soli-loading {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ---- tapis ------------------------------------------------------------- */
+
+.soli-board {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  contain: strict;
+}
+
+.soli-slot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  border: 2px dashed rgba(201, 195, 232, 0.24);
+  background: rgba(255, 255, 255, 0.025);
+  color: rgba(201, 195, 232, 0.28);
+  font-family: var(--soli-pixel);
+}
+
+.soli-slot-label {
+  font-family: var(--soli-pixel);
+}
+
+.soli-slot-faint {
+  border-color: rgba(201, 195, 232, 0.12);
+  color: rgba(201, 195, 232, 0.12);
+  background: transparent;
+}
+
+.soli-slot-stock {
+  border-style: solid;
+  border-color: rgba(51, 226, 255, 0.45);
+  color: var(--soli-cyan);
+  cursor: pointer;
+}
+
+.soli-slot-stock[data-full] {
+  border-color: transparent;
+}
+
+/* ---- cartes ------------------------------------------------------------ */
+
+.soli-card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+  transition: transform 280ms var(--soli-ease);
+  cursor: pointer;
+}
+
+/* étage « soulèvement » : saisie, vol, rebond, secousse */
+.soli-lift {
+  width: 100%;
+  height: 100%;
+  border-radius: 9px;
+  perspective: 900px;
+  transition:
+    transform 170ms var(--soli-ease),
+    box-shadow 170ms var(--soli-ease);
+}
+
+/* étage « retournement » : les deux faces dos à dos */
+.soli-flip {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 340ms var(--soli-ease);
+}
+
+.soli-flip[data-down] {
+  transform: rotateY(-180deg);
+}
+
+.soli-side {
+  position: absolute;
+  inset: 0;
+  border-radius: 9px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.soli-back {
+  transform: rotateY(180deg);
+  background: var(--soli-back);
+}
+
+/* en vol (après un coup) : au-dessus du reste, soulevée pendant le trajet */
+.soli-card[data-fly] {
+  z-index: calc(600 + var(--z, 0)) !important;
+}
+
+.soli-card[data-fly] .soli-lift {
+  animation: soli-fly 280ms var(--soli-ease);
+}
+
+@keyframes soli-fly {
+  0% {
+    transform: none;
+    box-shadow: 0 0 0 rgba(0, 0, 0, 0);
+  }
+  45% {
+    transform: translateY(-10px) scale(1.07);
+    box-shadow: 0 18px 28px rgba(5, 2, 15, 0.55);
+  }
+  100% {
+    transform: none;
+    box-shadow: 0 0 0 rgba(0, 0, 0, 0);
+  }
+}
+
+/* arrivée sur une fondation : rebond et éclat cyan */
+.soli-card[data-pop] .soli-lift {
+  animation: soli-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes soli-pop {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(51, 226, 255, 0.7);
+  }
+  40% {
+    transform: scale(1.1);
+    box-shadow: 0 0 0 6px rgba(51, 226, 255, 0.45);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 12px rgba(51, 226, 255, 0);
+  }
+}
+
+/* carte saisie (toucher ou clavier) : soulevée, cadre jaune */
+.soli-held .soli-lift {
+  transform: translateY(-14px) scale(1.04);
+  box-shadow:
+    0 0 0 4px var(--soli-yellow),
+    0 20px 30px rgba(5, 2, 15, 0.55);
+}
+
+/* en main (glisser) : suit le doigt sans transition, légèrement inclinée */
+.soli-card[data-drag] {
+  z-index: calc(1000 + var(--z, 0)) !important;
+  transition: none;
+}
+
+.soli-card[data-drag] .soli-lift {
+  transform: scale(1.06) rotate(-2.5deg);
+  box-shadow: 0 22px 34px rgba(5, 2, 15, 0.6);
+}
+
+.soli-card[data-shake] .soli-lift {
+  animation: soli-shake 360ms ease-in-out;
+}
+
+@keyframes soli-shake {
+  15%,
+  55% {
+    transform: translateX(-8px) rotate(-1.5deg);
+  }
+  35%,
+  75% {
+    transform: translateX(8px) rotate(1.5deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+/* empilement initial sur le talon : instantané */
+.soli-nomove .soli-card,
+.soli-nomove .soli-flip {
+  transition: none;
+}
+
+.soli-reduced .soli-card,
+.soli-reduced .soli-flip,
+.soli-reduced .soli-lift {
+  transition-duration: 0ms !important;
+}
+
+.soli-reduced .soli-lift {
+  animation: none !important;
+}
+
+/* ---- indice : carte à jouer (jaune) puis destination (cyan), 3 pulsations */
+.soli-card[data-hint='src'] .soli-lift {
+  animation: soli-hint-src 820ms ease-in-out 3;
+}
+
+.soli-card[data-hint='dst'] .soli-lift {
+  animation: soli-hint-dst 820ms ease-in-out 3;
+  animation-delay: 180ms;
+}
+
+.soli-slot[data-hint='dst'] {
+  border-style: solid;
+  border-color: var(--soli-cyan);
+  animation: soli-hint-slot 820ms ease-in-out 3;
+  animation-delay: 180ms;
+}
+
+@keyframes soli-hint-src {
+  0%,
+  100% {
+    transform: none;
+    box-shadow: 0 0 0 0 rgba(255, 233, 85, 0);
+  }
+  50% {
+    transform: translateY(-10px);
+    box-shadow:
+      0 0 0 4px var(--soli-yellow),
+      0 16px 26px rgba(5, 2, 15, 0.5);
+  }
+}
+
+@keyframes soli-hint-dst {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(51, 226, 255, 0);
+  }
+  50% {
+    box-shadow: 0 0 0 5px var(--soli-cyan);
+  }
+}
+
+@keyframes soli-hint-slot {
+  0%,
+  100% {
+    background: rgba(51, 226, 255, 0.03);
+  }
+  50% {
+    background: rgba(51, 226, 255, 0.16);
+  }
+}
+
+.soli-reduced .soli-slot[data-hint] {
+  animation: none;
+  background: rgba(51, 226, 255, 0.16);
+}
+
+/* mode réduit : pas de pulsation, mais l'indice reste visible, cadre fixe */
+.soli-reduced .soli-card[data-hint='src'] .soli-lift {
+  box-shadow: 0 0 0 4px var(--soli-yellow);
+}
+
+.soli-reduced .soli-card[data-hint='dst'] .soli-lift {
+  box-shadow: 0 0 0 5px var(--soli-cyan);
+}
+
+/* ---- partie bloquée -------------------------------------------------------- */
+
+.soli-stuck-title {
+  white-space: normal !important;
+}
+
+.soli-stuck-count {
+  font-family: var(--soli-pixel);
+  font-size: clamp(28px, 6vh, 64px);
+  color: var(--soli-cyan);
+}
+
+/* ---- fin de partie ------------------------------------------------------- */
+
+.soli-end {
+  position: absolute;
+  inset: 0;
+  z-index: 3000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3vh 3vw;
+  background: rgba(7, 5, 18, 0.78);
+  animation: soli-fade 260ms ease-out;
+}
+
+.soli-end-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(12px, 2vh, 22px);
+  width: min(720px, 92vw);
+  max-height: 94vh;
+  padding: clamp(22px, 4vh, 44px) clamp(22px, 3.5vw, 52px);
+  border-radius: 28px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: linear-gradient(180deg, #1a1240 0%, #120a2a 100%);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+  animation: soli-pop-in 420ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.soli-end-panel-wide {
+  width: min(880px, 94vw);
+}
+
+.soli-end-title {
+  font-family: var(--soli-pixel);
+  white-space: nowrap;
+  font-size: clamp(18px, 3.6vh, 38px);
+  line-height: 1.3;
+  text-align: center;
+  color: var(--soli-magenta);
+  text-shadow: 4px 4px 0 var(--soli-deep);
+}
+
+.soli-end-stats {
+  display: flex;
+  gap: clamp(28px, 5vw, 72px);
+}
+
+.soli-end-stats div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.soli-end-stats b {
+  font-family: var(--soli-pixel);
+  font-size: clamp(20px, 4vh, 42px);
+  font-weight: 400;
+  color: var(--soli-cyan);
+}
+
+.soli-end-stats div + div b {
+  color: var(--soli-ink);
+}
+
+.soli-end-stats small {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(16px, 2.2vh, 24px);
+  letter-spacing: 0.08em;
+  color: var(--soli-muted);
+}
+
+.soli-end-hint {
+  margin: 0;
+  max-width: 34em;
+  text-align: center;
+  font-size: clamp(16px, 2.1vh, 22px);
+  color: var(--soli-soft);
+}
+
+.soli-end-input {
+  width: 100%;
+  height: clamp(60px, 7.5vh, 78px);
+  padding: 0 24px;
+  border-radius: 16px;
+  border: 2px solid rgba(255, 255, 255, 0.15);
+  background: rgba(0, 0, 0, 0.4);
+  color: var(--soli-ink);
+  font-size: clamp(20px, 2.6vh, 28px);
+  text-align: center;
+  outline: none;
+}
+
+.soli-end-input:focus {
+  border-color: rgba(51, 226, 255, 0.7);
+}
+
+.soli-end-note {
+  text-align: center;
+  font-size: clamp(14px, 1.9vh, 20px);
+  color: var(--soli-muted);
+}
+
+.soli-end-error {
+  width: 100%;
+  padding: 12px 18px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 59, 92, 0.45);
+  background: rgba(255, 59, 92, 0.1);
+  text-align: center;
+  font-size: clamp(15px, 2vh, 20px);
+  color: #ff9db0;
+}
+
+.soli-end-verdict {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: clamp(16px, 2.2vh, 24px);
+  font-weight: 700;
+  color: var(--soli-yellow);
+}
+
+.soli-end-board {
+  width: 100%;
+  min-height: 0;
+  flex: 1 1 auto;
+  max-height: 52vh;
+  overflow: hidden;
+}
+
+.soli-end-actions {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  width: 100%;
+}
+
+@keyframes soli-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes soli-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.92);
+  }
+}
+
+.soli-reduced .soli-end,
+.soli-reduced .soli-end-panel {
+  animation: none;
+}
