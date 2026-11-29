@@ -8,7 +8,7 @@
 
 
 import { useNavigate } from 'react-router-dom';
-import { Hand, MousePointerClick, Pointer, Trophy, type LucideIcon } from 'lucide-react';
+import { Gamepad2, Hand, Pointer, Trophy, type LucideIcon } from 'lucide-react';
 import BackButton from '../../../components/layout/BackButton';
 import HeaderBar from '../../../components/layout/HeaderBar';
 import { usePerfMode } from '../../../hooks/usePerfMode';
@@ -77,14 +77,14 @@ export default function SnakeLobbyPage() {
 
   const controls: { icon: LucideIcon; title: string; body: string }[] = [
     {
-      icon: Pointer,
-      title: t('table.snake.ctl.swipe.title', 'Glisser'),
-      body: t('table.snake.ctl.swipe.body', 'Glisse le doigt sur le plateau pour tourner, sans le lever pour enchaîner les virages.'),
+      icon: Gamepad2,
+      title: t('table.snake.ctl.pad.title', 'Croix'),
+      body: t('table.snake.ctl.pad.body', 'Appuie sur une flèche pour tourner. Laisse le doigt et fais-le glisser d\'une flèche à l\'autre.'),
     },
     {
-      icon: MousePointerClick,
-      title: t('table.snake.ctl.tap.title', 'Toucher'),
-      body: t('table.snake.ctl.tap.body', 'Touche à gauche, à droite, au-dessus ou au-dessous de la tête.'),
+      icon: Pointer,
+      title: t('table.snake.ctl.swipe.title', 'Glisser'),
+      body: t('table.snake.ctl.swipe.body', 'Tu peux aussi glisser le doigt sur le plateau pour tourner.'),
     },
     {
       icon: Hand,

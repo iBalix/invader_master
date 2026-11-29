@@ -141,3 +141,27 @@
 .ss-reduced .ss-frame {
   transition: none;
 }
+
+/* ---- croix directionnelle (même toucher que le pavé de Bar Invaders) ------- */
+
+.ss-pad {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.ss-key {
+  transition:
+    transform 70ms ease-out,
+    box-shadow 70ms ease-out,
+    background-color 70ms ease-out;
+}
+
+.ss-key[data-down='true'] {
+  transform: scale(0.94);
+}
+
+.ss-reduced .ss-key {
+  transition: none;
+}

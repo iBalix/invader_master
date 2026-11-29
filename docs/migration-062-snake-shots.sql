@@ -39,8 +39,8 @@ INSERT INTO public.games
 SELECT
   'Snake & Shots', 'Snake & Shots',
   'Le serpent du comptoir', 'The bar counter snake',
-  'Le Snake de borne, version bar : bois les pintes pour grandir, attrape les citrons pour maigrir et les shots pour l''happy hour (points ×2), sans jamais te mordre la queue. Le serpent accélère à chaque pinte. Deux modes : Comptoir (bords mortels) et Sans fond (on traverse les bords). Se joue au doigt : on glisse pour tourner.',
-  'The arcade Snake, bar style: drink pints to grow, grab lemons to shrink and shots for happy hour (points ×2), without ever biting your own tail. The snake speeds up with every pint. Two modes: Counter (deadly edges) and Bottomless (go through the edges). Touch only: swipe to turn.',
+  'Le Snake de borne, version bar : bois les pintes pour grandir, attrape les citrons pour maigrir et les shots pour l''happy hour (points ×2), sans jamais te mordre la queue. Le serpent accélère à chaque pinte. Deux modes : Comptoir (bords mortels) et Sans fond (on traverse les bords). Se joue au doigt, avec une croix directionnelle.',
+  'The arcade Snake, bar style: drink pints to grow, grab lemons to shrink and shots for happy hour (points ×2), without ever biting your own tail. The snake speeds up with every pint. Two modes: Counter (deadly edges) and Bottomless (go through the edges). Touch only, with an on-screen D-pad.',
   NULL, NULL, ARRAY['Table']::TEXT[], 16, 1, ARRAY['1']::TEXT[],
   'web', '/table/games/snakeshots', '/games/snakeshots/cover.jpg', false, true
 WHERE NOT EXISTS (

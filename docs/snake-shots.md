@@ -9,7 +9,7 @@ aux couleurs du bar : le serpent boit des **pintes** pour grandir, croque des
 **Tactile uniquement** : ni clavier ni manette, comme Bar Mined.
 
 ![Choix du mode](screenshots/snakeshots-lobby.jpg)
-![Partie en cours (happy hour)](screenshots/snakeshots-partie.jpg)
+![Partie en cours, croix directionnelle à droite](screenshots/snakeshots-partie.jpg)
 
 ## En bref
 
@@ -50,11 +50,19 @@ d'une dalle à l'autre), serpent de 4 anneaux au départ.
 
 | Geste | Action |
 |---|---|
-| **Glisser** sur le plateau | tourner (on enchaîne les virages sans lever le doigt) |
-| **Toucher** à gauche, à droite, au-dessus ou au-dessous de la tête | tourner de ce côté |
-| Glisser ou toucher au départ | lancer la partie |
+| **Croix directionnelle** (colonne de côté) | tourner ; on peut faire glisser le doigt d'une flèche à l'autre sans le relever |
+| **Glisser** sur le plateau | tourner aussi (en complément) |
+| Flèche ou glissé au départ | lancer la partie |
 | Bouton **Pause** du bandeau | pause ; toucher le plateau reprend |
+| Bouton **Croix à gauche / à droite** | change le côté de la croix (gardé par la dalle) |
 | Boutons du bandeau / du panneau de fin | rejouer, modes, son |
+
+La croix reprend le toucher du pavé de Bar Invaders : grosses touches néon,
+flèches en pixels, appui pris au contact du doigt. C'est le **quart** sous le
+doigt (haut / bas / gauche / droite autour du centre) qui décide, pas la
+touche exacte : on joue sans regarder ses mains. Le petit rond central est
+une zone morte. La croix est à droite par défaut (`snakeshots:padSide` dans
+le localStorage pour la mettre à gauche).
 
 Les boutons de la partie (Pause, Rejouer, Modes, son) réagissent à
 l'**appui** du doigt, pas au « clic » : juste après un glissé, Chrome avale
@@ -63,12 +71,11 @@ sur Pause serait ignoré (constaté en test). En pause, toucher n'importe où
 hors des boutons du panneau reprend la partie.
 
 Aucun écouteur clavier ni sondage de manette. Sur un poste de
-développement, la souris fait les mêmes gestes (clic = toucher, clic
-glissé = glisser).
+développement, la souris fait les mêmes gestes.
 
 **File des directions** : 2 virages au plus sont mis en attente entre deux
 pas. Un virage qui ferait faire demi-tour (ou qui répète le précédent) est
-refusé : deux glissés rapides « haut puis gauche » en allant à droite
+refusé : deux appuis rapides « haut puis gauche » en allant à droite
 enchaînent les deux virages au lieu de faire mordre le serpent.
 
 La pause se déclenche seule si l'onglet est masqué ou si la fenêtre perd le
@@ -113,6 +120,7 @@ frontend/src/tables/games/snakeshots/
 ├── lib/snakeEngine.ts       moteur pur (pas de jeu, file des directions, consommables)
 ├── lib/modes.ts             Comptoir / Sans fond
 ├── lib/bestScores.ts        records de la dalle (localStorage)
+├── components/DirPad.tsx    croix directionnelle tactile (façon Bar Invaders)
 ├── engine/snakeRunner.ts    boucle à pas fixe + rendu Canvas 2D
 ├── art/sprites.ts           icônes SVG pinte / citron / shot
 ├── audio/snakeSfx.ts        sons WebAudio
@@ -153,7 +161,10 @@ présentation dans `lib/webGameGuides.ts`, textes FR / EN dans
   (zéro allocation). ≈ 13 millions de vérifications, ~1,5 s.
 - Navigateur (Chromium headless, écran tactile émulé, serveur Vite local) :
   - lobby : toucher une carte lance le mode ;
-  - départ au glissé et au toucher, virages au glissé enchaîné ;
+  - croix : départ à l'appui d'une flèche, doigt glissé de « haut » à
+    « droite » sans le relever (la touche suivie s'allume), croix passée à
+    gauche et choix mémorisé ;
+  - départ et virages au glissé sur le plateau ;
   - pause par le bouton du bandeau juste après un glissé, reprise en
     touchant le plateau ou par « Reprendre » ;
   - fin au mur en mode Comptoir, panneau « Dernière tournée ! », « Rejouer »

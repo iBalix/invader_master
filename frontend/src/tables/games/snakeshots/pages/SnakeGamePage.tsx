@@ -5,10 +5,11 @@
  * bandeau en haut (retour, mode, logo, score, record, vitesse, pause,
  * rejouer, son), plateau au centre, légende des consommables en bas.
  *
- * TACTILE UNIQUEMENT (ni clavier ni manette, comme Bar Mined) : glisser sur
- * le plateau (on peut enchaîner les virages sans lever le doigt), ou toucher
- * d'un côté de la tête. Sur un poste de développement, la souris fait les
- * mêmes gestes (événements pointer).
+ * TACTILE UNIQUEMENT (ni clavier ni manette, comme Bar Mined) : une croix
+ * directionnelle façon Bar Invaders dans la colonne de côté (à droite par
+ * défaut, déplaçable à gauche, choix gardé par la dalle), et le glissé sur
+ * le plateau en complément. Sur un poste de développement, la souris fait
+ * les mêmes gestes (événements pointer).
  *
  * React ne se redessine que sur un ÉVÉNEMENT de jeu (verre bu, bonus, fin) :
  * le serpent lui-même est peint par SnakeRunner sur un canevas.
@@ -20,12 +21,13 @@
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Gauge, Pause, Play, RotateCcw, Trophy, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeft, ArrowLeftRight, Gauge, Pause, Play, RotateCcw, Trophy, Volume2, VolumeX } from 'lucide-react';
 import ArcadeButton from '../../../components/ui/ArcadeButton';
 import { usePerfMode } from '../../../hooks/usePerfMode';
 import { useT } from '../../../i18n/useT';
 import { spriteUrl } from '../art/sprites';
 import { createSnakeSfx, type SnakeSfx } from '../audio/snakeSfx';
+import DirPad from '../components/DirPad';
 import { SnakeRunner } from '../engine/snakeRunner';
 import { formatScore, getBestScore, submitScore } from '../lib/bestScores';
 import { isModeId, MODES, type Mode } from '../lib/modes';
@@ -47,7 +49,6 @@ import {
   SHOT,
   UP,
   createGame,
-  headCell,
   queueDir,
   resetGame,
   speedLevel,
@@ -68,6 +69,16 @@ const END_PANEL_ARM_MS = 600;
 const SWIPE_PX = 28;
 /** marge intérieure du cadre néon (px CSS), cf. .ss-frame */
 const FRAME_PAD = 10;
+/** côté de la croix directionnelle, gardé par la dalle */
+const PAD_SIDE_KEY = 'snakeshots:padSide';
+
+function readPadSide(): 'left' | 'right' {
+  try {
+    return window.localStorage.getItem(PAD_SIDE_KEY) === 'left' ? 'left' : 'right';
+  } catch {
+    return 'right';
+  }
+}
 
 type Phase = 'ready' | 'playing' | 'paused' | 'dead';
 
@@ -120,6 +131,17 @@ function SnakeShots({ mode }: { mode: Mode }) {
   const [panel, setPanel] = useState(false);
   const [boardSize, setBoardSize] = useState<{ width: number; height: number } | null>(null);
   const [muted, setMuted] = useState(search.get('mute') === '1');
+  const [padSide, setPadSide] = useState<'left' | 'right'>(readPadSide);
+  const switchPadSide = () =>
+    setPadSide((side) => {
+      const next = side === 'left' ? 'right' : 'left';
+      try {
+        window.localStorage.setItem(PAD_SIDE_KEY, next);
+      } catch {
+        // stockage interdit : le choix vaut pour cette partie seulement
+      }
+      return next;
+    });
   const panelArmedAt = useRef(0);
   const panelTimer = useRef<number | null>(null);
   const idleTimer = useRef<number | null>(null);
@@ -309,24 +331,7 @@ function SnakeShots({ mode }: { mode: Mode }) {
   };
 
   const onBoardUp = (e: PointerEvent<HTMLDivElement>) => {
-    const s = swipe.current;
-    if (!s || s.id !== e.pointerId) return;
-    swipe.current = null;
-    if (s.moved) return;
-    const p = phaseRef.current;
-    if (p === 'paused') {
-      resume();
-      return;
-    }
-    if (p === 'dead' || !boardRef.current) return;
-    // toucher / clic : direction donnée par la position par rapport à la tête
-    const rect = boardRef.current.getBoundingClientRect();
-    const head = headCell(game);
-    const hx = rect.left + ((head % game.cols) + 0.5) * (rect.width / game.cols);
-    const hy = rect.top + (Math.floor(head / game.cols) + 0.5) * (rect.height / game.rows);
-    const dx = e.clientX - hx;
-    const dy = e.clientY - hy;
-    onDir(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? RIGHT : LEFT) : dy > 0 ? DOWN : UP);
+    if (swipe.current?.id === e.pointerId) swipe.current = null;
   };
 
   const onBoardCancel = () => {
@@ -458,8 +463,9 @@ function SnakeShots({ mode }: { mode: Mode }) {
         </div>
       </header>
 
+      <div className={`mt-4 flex min-h-0 flex-1 gap-6 ${padSide === 'left' ? 'flex-row-reverse' : ''}`}>
       {/* ----- plateau */}
-      <main ref={mainRef} className="relative mt-4 flex min-h-0 flex-1 items-center justify-center">
+      <main ref={mainRef} className="relative flex min-h-0 min-w-0 flex-1 items-center justify-center">
         <div
           className={`ss-frame ${happy ? 'ss-happy' : ''} ${phase === 'dead' ? 'ss-dead ss-shake' : ''}`}
           style={{ visibility: boardSize ? 'visible' : 'hidden' }}
@@ -485,10 +491,10 @@ function SnakeShots({ mode }: { mode: Mode }) {
               <div className="ss-pop flex flex-col items-center gap-3 rounded-3xl border-2 border-table-cyan/70 bg-black/70 px-12 py-7 text-center">
                 <div className="ss-logo text-[30px] text-table-cyan">{t('table.snake.ready', 'Prêt ?')}</div>
                 <div className="text-[22px] text-table-ink-soft">
-                  {t('table.snake.readyHint', 'Glisse le doigt sur le plateau pour partir')}
+                  {t('table.snake.readyHint', 'Appuie sur une flèche de la croix pour partir')}
                 </div>
                 <div className="text-[18px] text-table-ink-muted">
-                  {t('table.snake.readyTap', 'ou touche à côté de la tête du serpent')}
+                  {t('table.snake.readySwipe', 'ou glisse le doigt sur le plateau')}
                 </div>
               </div>
             </div>
@@ -550,17 +556,29 @@ function SnakeShots({ mode }: { mode: Mode }) {
         </div>
       </main>
 
-      {/* ----- légende */}
-      <footer className="mt-3 flex shrink-0 items-center justify-center gap-8 whitespace-nowrap text-[18px] text-white/60 max-[1300px]:gap-5 max-[1300px]:text-[15px]">
-        {legend.map(({ kind, label }) => (
-          <span key={kind} className="flex items-center gap-2">
-            <img src={spriteUrl(kind)} alt="" className="h-7 w-7" />
-            {label}
-          </span>
-        ))}
-        <span className="text-white/40 max-[1300px]:hidden">·</span>
-        <span className="max-[1300px]:hidden">{t('table.snake.hint', 'Glisser ou toucher à côté de la tête pour tourner')}</span>
-      </footer>
+      {/* ----- colonne de côté : légende, côté de la croix, croix */}
+      <aside className="flex w-[440px] shrink-0 flex-col gap-4">
+        <div className="flex flex-col gap-2.5 rounded-2xl border border-white/10 bg-table-bg-elev/70 px-5 py-4">
+          {legend.map(({ kind, label }) => (
+            <span key={kind} className="flex items-center gap-3 text-[19px] text-table-ink-soft">
+              <img src={spriteUrl(kind)} alt="" className="h-9 w-9" />
+              {label}
+            </span>
+          ))}
+        </div>
+        <button
+          type="button"
+          onPointerDown={press(switchPadSide)}
+          className="flex h-[56px] items-center justify-center gap-2.5 self-center rounded-full border border-white/15 bg-table-bg-elev/85 px-6 font-display text-lg uppercase tracking-wider text-table-ink-soft active:scale-95"
+        >
+          <ArrowLeftRight className="h-5 w-5" />
+          {padSide === 'right' ? t('table.snake.padLeft', 'Croix à gauche') : t('table.snake.padRight', 'Croix à droite')}
+        </button>
+        <div className="mt-auto flex justify-center pb-2">
+          <DirPad color={mode.accent} onDir={onDir} disabled={phase === 'dead' || phase === 'paused'} />
+        </div>
+      </aside>
+      </div>
     </div>
   );
 }
