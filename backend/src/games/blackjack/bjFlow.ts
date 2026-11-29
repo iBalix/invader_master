@@ -607,11 +607,36 @@ function advanceTurn(session: SessionRow, state: BjState, config: BjConfig): voi
   startDealerPhase(session, state);
 }
 
-function beginActing(session: SessionRow, state: BjState, config: BjConfig): void {
+/**
+ * Ordre du tour de la manche : l'anneau du bar, mais le premier à parler
+ * tourne d'une manche à l'autre (le voisin de celui qui a ouvert la manche
+ * précédente, dans le sens de l'anneau).
+ */
+function roundOrder(state: BjState): string[] {
+  const ringKey = (s: BjSeat): [number, number] => [s.ringPos, s.joinedSeq];
+  const after = (a: [number, number], b: [number, number]): boolean =>
+    a[0] === b[0] ? a[1] > b[1] : a[0] > b[0];
   const seats = activeSeats(state).slice().sort((a, b) =>
     a.ringPos === b.ringPos ? a.joinedSeq - b.joinedSeq : a.ringPos - b.ringPos,
   );
-  state.order = seats.map((s) => s.playerId);
+  if (seats.length === 0) return [];
+
+  let start = 0;
+  // state.order contient encore l'ordre de la manche précédente
+  const prevStarter = state.order.length > 0 ? seatOf(state, state.order[0]) : null;
+  if (prevStarter) {
+    const prevKey = ringKey(prevStarter);
+    const idx = seats.findIndex((s) => after(ringKey(s), prevKey));
+    start = idx >= 0 ? idx : 0;
+  } else if (state.order.length > 0) {
+    // l'ouvreur précédent a quitté la table : rotation par numéro de manche
+    start = Math.max(0, state.roundIndex) % seats.length;
+  }
+  return [...seats.slice(start), ...seats.slice(0, start)].map((s) => s.playerId);
+}
+
+function beginActing(session: SessionRow, state: BjState, config: BjConfig): void {
+  state.order = roundOrder(state);
   state.turn = null;
   session.status = 'acting';
   markDirty(session);
