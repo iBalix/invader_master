@@ -1,0 +1,248 @@
+/**
+ * Soli Bar : contrôles des règles du Klondike et du curseur clavier.
+ *
+ *   npx tsx scripts/check-solibar.ts        (lancé aussi par `npm run lint`)
+ *
+ * 1. Donne : 52 cartes distinctes, 28 sur le tapis (1..7, une visible par
+ *    colonne), 24 au talon ; même graine = même donne.
+ * 2. Règles unitaires : fondation (As puis même couleur +1), colonne (alterné,
+ *    -1, Roi seul sur colonne vide), retournement automatique, barème,
+ *    pioche 1 / 3 et recyclage.
+ * 3. Bot glouton sur 300 donnes : aucune carte perdue ni dupliquée après
+ *    chaque coup, score jamais négatif, et des victoires (le moteur sait
+ *    terminer une partie). La fin automatique est vérifiée au passage.
+ * 4. Curseur : jamais hors du tapis, quel que soit l'enchaînement de touches.
+ */
+
+import {
+  bestTarget,
+  canAutoComplete,
+  canMove,
+  deal,
+  draw,
+  fullDeck,
+  move,
+  nextFoundationMove,
+  timeBonus,
+  type PileRef,
+  type SoliState,
+} from '../frontend/src/tables/games/solibar/lib/soliRules.js';
+import { START_CURSOR, clampCursor, cursorRect, moveCursor, type Dir } from '../frontend/src/tables/games/solibar/lib/soliCursor.js';
+import { computeLayout, placeCards } from '../frontend/src/tables/games/solibar/lib/soliLayout.js';
+
+let failures = 0;
+function check(cond: boolean, label: string): void {
+  if (!cond) {
+    failures += 1;
+    console.error(`  ECHEC  ${label}`);
+  }
+}
+
+function allCards(s: SoliState): string[] {
+  return [
+    ...s.stock,
+    ...s.waste,
+    ...s.foundations.flat(),
+    ...s.tableau.flatMap((c) => [...c.down, ...c.up]),
+  ];
+}
+
+function intact(s: SoliState): boolean {
+  const cards = allCards(s);
+  return cards.length === 52 && new Set(cards).size === 52;
+}
+
+const T = (index: number): PileRef => ({ kind: 'tableau', index });
+const F = (index: number): PileRef => ({ kind: 'foundation', index });
+const WASTE: PileRef = { kind: 'waste' };
+
+/** état fabriqué à la main pour les règles unitaires */
+function blank(): SoliState {
+  return {
+    stock: [],
+    waste: [],
+    foundations: [[], [], [], []],
+    tableau: Array.from({ length: 7 }, () => ({ down: [], up: [] })),
+    drawCount: 1,
+    score: 0,
+    moves: 0,
+    won: false,
+    seed: 0,
+  };
+}
+
+// ---------------------------------------------------------------- 1. donne
+console.log('1. donne');
+{
+  const s = deal(42, 1);
+  check(intact(s), '52 cartes distinctes');
+  check(s.stock.length === 24, 'talon de 24');
+  s.tableau.forEach((c, i) => {
+    check(c.down.length === i && c.up.length === 1, `colonne ${i} : ${i} cachées + 1 visible`);
+  });
+  check(JSON.stringify(deal(42, 1)) === JSON.stringify(s), 'même graine, même donne');
+  check(JSON.stringify(deal(43, 1)) !== JSON.stringify(s), 'graine différente, donne différente');
+  check(fullDeck().length === 52, 'jeu complet');
+}
+
+// ---------------------------------------------------------------- 2. règles
+console.log('2. règles unitaires');
+{
+  const s = blank();
+  s.waste = ['5h', 'As'];
+  s.tableau[0] = { down: ['2c'], up: ['6s'] };
+  s.tableau[1] = { down: [], up: [] };
+  s.tableau[2] = { down: [], up: ['Kd', 'Qc'] };
+
+  check(canMove(s, WASTE, 0, F(0)), 'As sur fondation vide');
+  const a = move(s, WASTE, 0, F(0))!;
+  check(a.score === 10, 'défausse -> fondation : +10');
+  check(!canMove(a, WASTE, 0, F(0)), '5 de cœur refusé sur As de pique');
+  check(canMove(a, WASTE, 0, T(0)), '5 rouge sur 6 noir');
+  const b = move(a, WASTE, 0, T(0))!;
+  check(b.score === 15, 'défausse -> colonne : +5');
+  check(!canMove(b, T(0), 0, T(1)), '6 refusé sur colonne vide');
+  check(canMove(b, T(2), 0, T(1)), 'Roi + Dame sur colonne vide');
+  check(!canMove(b, T(2), 1, T(0)), 'Dame refusée sur 5');
+
+  // retournement automatique : on vide la colonne 0 de ses visibles
+  const c0 = blank();
+  c0.tableau[0] = { down: ['2c'], up: ['6s'] };
+  c0.tableau[3] = { down: [], up: ['7h'] };
+  const c1 = move(c0, T(0), 0, T(3))!;
+  check(c1.tableau[0].down.length === 0 && c1.tableau[0].up[0] === '2c', 'carte cachée retournée');
+  check(c1.score === 5, 'retournement : +5');
+
+  // fondation -> colonne : -15, plancher à 0
+  const f0 = blank();
+  f0.foundations[0] = ['Ah', '2h'];
+  f0.tableau[0] = { down: [], up: ['3s'] };
+  const f1 = move(f0, F(0), 0, T(0))!;
+  check(f1.score === 0, 'fondation -> colonne : score plancher 0');
+
+  // pioche 1 / 3 et recyclage
+  const d = blank();
+  d.stock = ['2h', '3h', '4h', '5h'];
+  d.score = 150;
+  const d1 = draw(d)!;
+  check(d1.waste.join() === '5h' && d1.stock.length === 3, 'pioche 1 : la carte du dessus');
+  const d3 = draw({ ...d, drawCount: 3 })!;
+  check(d3.waste.join() === '5h,4h,3h' && d3.stock.length === 1, 'pioche 3 : trois cartes, dessus en dernier');
+  let r = d;
+  for (let i = 0; i < 4; i += 1) r = draw(r)!;
+  const rec = draw(r)!;
+  check(rec.stock.join() === d.stock.join() && rec.waste.length === 0, 'recyclage : talon reconstitué dans l\'ordre');
+  check(rec.score === 50, 'recyclage pioche 1 : -100');
+  check(draw(blank()) === null, 'talon et défausse vides : rien à piocher');
+
+  // victoire
+  const w = blank();
+  const ranks = ['A', '2', '3', '4', '5', '6', '7', '8', '9', 'T', 'J', 'Q', 'K'];
+  w.foundations = ['s', 'h', 'd', 'c'].map((suit) => ranks.map((rk) => rk + suit));
+  w.foundations[3].pop();
+  w.tableau[0] = { down: [], up: ['Kc'] };
+  check(canAutoComplete(w), 'fin automatique possible');
+  const ww = move(w, T(0), 0, F(3))!;
+  check(ww.won, 'victoire détectée');
+  check(move(ww, F(3), 0, T(0)) === null, 'plus aucun coup après la victoire');
+
+  // tap : la fondation passe avant la colonne
+  const tp = blank();
+  tp.waste = ['Ah'];
+  tp.tableau[0] = { down: [], up: ['2s'] };
+  const bt = bestTarget(tp, WASTE, 0);
+  check(bt?.kind === 'foundation', 'tap : As vers la fondation');
+  check(timeBonus(20) === 0 && timeBonus(100) === 7000, 'bonus de temps');
+}
+
+// ---------------------------------------------------------------- 3. bot
+console.log('3. bot glouton (300 donnes)');
+{
+  let wins = 0;
+  let broken = 0;
+  for (let seed = 1; seed <= 300; seed += 1) {
+    let s = deal(seed, 1);
+    let guard = 0;
+    let idleDraws = 0;
+    while (!s.won && guard < 3000) {
+      guard += 1;
+      const before = s;
+      const f = nextFoundationMove(s);
+      if (f) {
+        s = move(s, f.from, f.idx, f.to)!;
+      } else {
+        // colonne -> colonne qui découvre une carte, ou défausse -> colonne
+        let done = false;
+        for (let c = 0; c < 7 && !done; c += 1) {
+          const col = s.tableau[c];
+          if (col.up.length === 0 || col.down.length === 0) continue;
+          const to = bestTarget(s, T(c), 0);
+          if (to && to.kind === 'tableau') {
+            s = move(s, T(c), 0, to)!;
+            done = true;
+          }
+        }
+        if (!done && s.waste.length) {
+          const to = bestTarget(s, WASTE, 0);
+          if (to) {
+            s = move(s, WASTE, 0, to)!;
+            done = true;
+          }
+        }
+        if (!done) {
+          const n = draw(s);
+          if (!n || idleDraws > 2 * 52) break;
+          s = n;
+          idleDraws += 1;
+        } else {
+          idleDraws = 0;
+        }
+      }
+      if (!intact(s) || s.score < 0 || s === before) {
+        broken += 1;
+        break;
+      }
+    }
+    if (s.won) wins += 1;
+  }
+  console.log(`   ${wins} victoires / 300`);
+  check(broken === 0, 'aucun état incohérent');
+  check(wins > 0, 'le moteur mène des parties jusqu\'à la victoire');
+}
+
+// ---------------------------------------------------------------- 4. curseur
+console.log('4. curseur et géométrie');
+{
+  const s = deal(7, 3);
+  const dirs: Dir[] = ['up', 'down', 'left', 'right'];
+  const rnd = (() => {
+    let x = 99;
+    return () => ((x = (x * 1103515245 + 12345) >>> 0) / 4294967296);
+  })();
+  for (const [w, h] of [
+    [1920, 990],
+    [1024, 698],
+    [1280, 920],
+  ]) {
+    const layout = computeLayout(w, h);
+    let c = START_CURSOR;
+    let ok = true;
+    for (let i = 0; i < 2000; i += 1) {
+      c = clampCursor(s, moveCursor(s, c, dirs[Math.floor(rnd() * 4)]));
+      const r = cursorRect(s, layout, c);
+      if (r.x < 0 || r.y < 0 || r.x + r.w > w || r.y + r.h > h) ok = false;
+    }
+    check(ok, `curseur dans l'écran (${w}x${h})`);
+    let inside = true;
+    for (const p of placeCards(s, layout).values()) {
+      if (p.x < 0 || p.y < 0 || p.x + layout.cardW > w || p.y + layout.cardH > h) inside = false;
+    }
+    check(inside, `cartes dans l'écran (${w}x${h}), largeur carte ${layout.cardW}px`);
+  }
+}
+
+if (failures > 0) {
+  console.error(`\nSoli Bar : ${failures} contrôle(s) en échec`);
+  process.exit(1);
+}
+console.log('\nSoli Bar : tous les contrôles passent');
