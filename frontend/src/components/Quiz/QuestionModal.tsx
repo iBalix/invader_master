@@ -6,6 +6,7 @@ const DIFFICULTIES = ['Facile', 'Moyen', 'Difficile'] as const;
 
 const TYPES = [
   { value: 'qcm', label: 'QCM', hint: '4 réponses, une bonne' },
+  { value: 'true_false', label: 'Vrai ou faux', hint: 'Affirmation, Vrai ou Faux' },
   { value: 'estimation', label: 'Estimation', hint: 'Réponse chiffrée, points par écart' },
   { value: 'free_text', label: 'Réponse libre', hint: 'Champ libre, jugé par IA' },
 ] as const;
@@ -18,7 +19,7 @@ export interface EstimationTier {
 export interface QuestionData {
   id?: string;
   question: string;
-  type: 'qcm' | 'estimation' | 'free_text';
+  type: 'qcm' | 'true_false' | 'estimation' | 'free_text';
   points_override: number | null;
   difficulty: string[];
   answers: string[];
@@ -68,7 +69,9 @@ export default function QuestionModal({ initial, onSave, onClose, saving }: Prop
 
   useEffect(() => {
     if (initial) {
-      const ans = [...initial.answers];
+      // un Vrai ou faux stocke ['Vrai', 'Faux'] : on repart de 4 champs vides
+      // si l'animateur le repasse en QCM
+      const ans = initial.type === 'true_false' ? [] : [...initial.answers];
       while (ans.length < 4) ans.push('');
       setForm({ ...EMPTY, ...initial, type: initial.type ?? 'qcm', answers: ans });
     } else {
@@ -100,7 +103,9 @@ export default function QuestionModal({ initial, onSave, onClose, saving }: Prop
     form.difficulty.length > 0 &&
     (form.type === 'qcm'
       ? form.answers.length === 4 && form.answers.every((a) => a.trim() !== '')
-      : form.type === 'estimation'
+      : form.type === 'true_false'
+        ? form.correct_answer_index === 0 || form.correct_answer_index === 1
+        : form.type === 'estimation'
         ? form.expected_number !== null &&
           tiers.length > 0 &&
           tiers.every((t) => t.maxGap >= 0 && t.points >= 0)
@@ -111,7 +116,14 @@ export default function QuestionModal({ initial, onSave, onClose, saving }: Prop
     if (!valid) return;
     onSave({
       ...form,
-      answers: form.type === 'qcm' ? form.answers.filter((a) => a.trim()) : [],
+      answers:
+        form.type === 'qcm'
+          ? form.answers.filter((a) => a.trim())
+          : form.type === 'true_false'
+            ? ['Vrai', 'Faux']
+            : [],
+      correct_answer_index:
+        form.type === 'true_false' ? (form.correct_answer_index === 1 ? 1 : 0) : form.correct_answer_index,
       expected_answer: form.type === 'free_text' ? form.expected_answer : null,
       expected_number: form.type === 'estimation' ? form.expected_number : null,
       estimation_scoring:
@@ -147,12 +159,20 @@ export default function QuestionModal({ initial, onSave, onClose, saving }: Prop
           {/* Type de question */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">Type de question *</label>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
               {TYPES.map((t) => (
                 <button
                   key={t.value}
                   type="button"
-                  onClick={() => set('type', t.value)}
+                  onClick={() =>
+                    setForm((prev) => ({
+                      ...prev,
+                      type: t.value,
+                      // Vrai ou faux n'a que deux reponses : index 2/3 d'un QCM -> Vrai
+                      correct_answer_index:
+                        t.value === 'true_false' && prev.correct_answer_index > 1 ? 0 : prev.correct_answer_index,
+                    }))
+                  }
                   className={`rounded-lg border px-3 py-2 text-left transition ${
                     form.type === t.value
                       ? 'border-primary-500 bg-primary-50 ring-1 ring-primary-500'
@@ -237,6 +257,38 @@ export default function QuestionModal({ initial, onSave, onClose, saving }: Prop
                   </div>
                 ))}
               </div>
+            </div>
+          )}
+
+          {/* Vrai ou faux : choix de la bonne réponse */}
+          {form.type === 'true_false' && (
+            <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Bonne réponse * <span className="text-gray-400 font-normal">(la question est une affirmation)</span>
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                {(['Vrai', 'Faux'] as const).map((label, i) => (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => set('correct_answer_index', i)}
+                    className={`flex items-center justify-center gap-2 rounded-lg border-2 px-4 py-3 text-base font-bold transition ${
+                      form.correct_answer_index === i
+                        ? i === 0
+                          ? 'border-green-500 bg-green-50 text-green-700'
+                          : 'border-red-500 bg-red-50 text-red-700'
+                        : 'border-gray-300 bg-white text-gray-500 hover:border-gray-400'
+                    }`}
+                  >
+                    {form.correct_answer_index === i && <Check className="w-4 h-4" />}
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-2 text-xs text-gray-400">
+                Ex : « Freddie Mercury chante sur cet extrait. » Les joueurs voient deux boutons Vrai / Faux.
+                Le joker 50/50 n'est pas jouable sur ce type.
+              </p>
             </div>
           )}
 

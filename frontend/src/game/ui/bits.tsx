@@ -115,6 +115,11 @@ export const TYPE_LABELS: Record<string, string> = {
   free_text: 'Réponse libre',
 };
 
+/** libelle du type affiche en badge : un Vrai ou faux est un QCM marque trueFalse */
+export function typeLabel(q: { type: string; trueFalse?: boolean }): string {
+  return q.trueFalse ? 'Vrai ou faux' : (TYPE_LABELS[q.type] ?? q.type);
+}
+
 /**
  * Libelle de MEDIA, distinct du type : « vidéo », « image » ou « audio ».
  *

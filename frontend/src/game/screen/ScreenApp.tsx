@@ -23,7 +23,7 @@ import {
   SPECIAL_LABELS,
   TimerRing,
   mediaLabel,
-  TYPE_LABELS,
+  typeLabel,
   FullscreenVideo,
   MEDIA_ANNONCE,
 } from '../ui/bits';
@@ -904,7 +904,7 @@ function AnnounceProjo({ state, remaining }: { state: PublicState; remaining: nu
           {q.type === 'estimation' ? 'JUSQU\u2019À ' : ''}{q.points} POINT{q.points > 1 ? 'S' : ''}
         </span>
         <span className="rounded-full border border-white/15 bg-white/5 px-6 py-2 text-2xl text-white/70">
-          {TYPE_LABELS[q.type]}
+          {typeLabel(q)}
         </span>
         {media && !bandeau && (
           <span className="rounded-full border border-cyan-400/30 bg-cyan-400/10 px-6 py-2 text-2xl font-bold uppercase text-cyan-300">
@@ -1108,7 +1108,22 @@ function QuestionProjo({
             transition: 'opacity 700ms ease, transform 700ms cubic-bezier(0.3, 1.1, 0.4, 1)',
           }}
         >
-          {q.type === 'qcm' ? (
+          {q.type === 'qcm' && q.trueFalse ? (
+            // Vrai ou faux : deux grands panneaux vert / rouge, sans lettre
+            (q.answers ?? []).map((a, i) => (
+              <div
+                key={i}
+                className={`flex items-center justify-center gap-5 rounded-3xl border-4 text-center font-black uppercase ${
+                  i === 0
+                    ? 'border-emerald-400/60 bg-emerald-400/15 text-emerald-200'
+                    : 'border-rose-400/60 bg-rose-400/15 text-rose-200'
+                } ${hasImage || q.musicUrl ? 'px-8 py-8 text-6xl' : 'px-10 py-16 text-8xl'}`}
+              >
+                <span>{i === 0 ? '✅' : '❌'}</span>
+                {a}
+              </div>
+            ))
+          ) : q.type === 'qcm' ? (
             (q.answers ?? []).map((a, i) => (
               <div
                 key={i}
@@ -1338,7 +1353,7 @@ function RevealProjo({ state }: { state: PublicState }) {
             </span>
           )}
           <span className="rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-xl font-bold text-white/50">
-            {TYPE_LABELS[q.type]}
+            {typeLabel(q)}
           </span>
           {mediaLabel(q) && (
             <span className="rounded-full border border-cyan-400/30 bg-cyan-400/10 px-4 py-1.5 text-xl font-bold uppercase text-cyan-300">
@@ -1353,7 +1368,7 @@ function RevealProjo({ state }: { state: PublicState }) {
           {(q.answers ?? []).map((a, i) => (
             <LigneReponseProjo
               key={i}
-              lettre={String.fromCharCode(65 + i)}
+              lettre={q.trueFalse ? (i === 0 ? 'V' : 'F') : String.fromCharCode(65 + i)}
               texte={a}
               pourcent={reveal.percents?.[i] ?? 0}
               pourcentMax={Math.max(1, ...(reveal.percents ?? [0]))}

@@ -266,7 +266,9 @@ export async function createQuizSession(
   for (const link of (links ?? []) as unknown as Array<{ questions: Record<string, unknown> | null }>) {
     const q = link.questions;
     if (!q) continue;
-    const type = ((q.type as string) ?? 'qcm') as QuestionSnapshot['type'];
+    // Vrai ou faux : un QCM a deux reponses fixes (cf. QuestionSnapshot.trueFalse)
+    const trueFalse = q.type === 'true_false';
+    const type = (trueFalse ? 'qcm' : ((q.type as string) ?? 'qcm')) as QuestionSnapshot['type'];
     const rawDifficulty = q.difficulty;
     const difficulty = Array.isArray(rawDifficulty)
       ? ((rawDifficulty[0] as string) ?? 'Moyen')
@@ -285,7 +287,12 @@ export async function createQuizSession(
     // QCM : mélange des réponses figé pour la session
     let answers = (q.answers as string[]) ?? [];
     let correctIndex = (q.correct_answer_index as number) ?? 0;
-    if (type === 'qcm' && answers.length > 0) {
+    if (trueFalse) {
+      // ordre fixe, jamais melange : « Vrai » toujours a gauche. Les libelles
+      // sont imposes ici, la base ne fait foi que pour la bonne reponse.
+      correctIndex = correctIndex === 1 ? 1 : 0;
+      answers = ['Vrai', 'Faux'];
+    } else if (type === 'qcm' && answers.length > 0) {
       const correctAnswer = answers[correctIndex];
       answers = shuffle(answers);
       correctIndex = answers.indexOf(correctAnswer);
@@ -314,6 +321,7 @@ export async function createQuizSession(
         ? Number(q.expected_number)
         : null,
       estimationScoring: (q.estimation_scoring as QuestionSnapshot['estimationScoring']) ?? null,
+      ...(trueFalse ? { trueFalse: true } : {}),
     });
   }
 
@@ -1179,6 +1187,10 @@ export async function playJoker(
     }
     const q = currentQuestion(session);
     if ((type === 'fifty' || type === 'audience') && q?.type !== 'qcm') {
+      throw Object.assign(new Error('error_joker_type'), { httpStatus: 409 });
+    }
+    // sur un Vrai ou faux, retirer « 2 mauvaises reponses » donnerait la bonne
+    if (type === 'fifty' && q?.trueFalse) {
       throw Object.assign(new Error('error_joker_type'), { httpStatus: 409 });
     }
 
