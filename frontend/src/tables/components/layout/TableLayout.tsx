@@ -58,6 +58,8 @@ function getRouteKind(pathname: string): RouteKind {
   if (pathname.startsWith('/table/games/blackjack/')) return 'fullscreen';
   if (pathname.startsWith('/table/games/flappybar/')) return 'fullscreen';
   if (pathname.startsWith('/table/games/barinvaders/')) return 'fullscreen';
+  // Bar Mined : la page de partie revient seule au choix du niveau après 5 min sans entrée
+  if (pathname.startsWith('/table/games/barmined/')) return 'fullscreen';
   if (pathname.startsWith('/table/setup')) return 'setup';
   return 'sub';
 }
