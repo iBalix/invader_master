@@ -1,0 +1,402 @@
+/**
+ * Habillage de Soli Bar : tapis néon, emplacements, curseur clavier, cartes.
+ *
+ * Toutes les animations sont PONCTUELLES (trajet d'une carte, retournement,
+ * secousse d'un coup refusé) : aucune animation infinie, rien ne repeint
+ * l'écran quand personne ne joue. Les cartes ne portent pas de filtre
+ * (drop-shadow) : 52 filtres repeints à chaque coup coûtent cher sur les
+ * mini-PC des tables. Mode réduit (.soli-reduced) : pas de trajet ni de
+ * retournement animés.
+ */
+
+.soli-page {
+  --soli-accent: #ffb627;
+  --soli-cyan: #33e2ff;
+  --soli-magenta: #ff2bd6;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  touch-action: none;
+  color: #e8f4ff;
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 45%, rgba(18, 70, 60, 0.55), rgba(0, 0, 0, 0) 70%),
+    radial-gradient(120% 100% at 50% 0%, #141b36 0%, #0b0e1f 55%, #070912 100%);
+}
+
+/* ---- barre du haut ------------------------------------------------------- */
+
+.soli-hud {
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 1.2vw, 22px);
+  height: clamp(56px, 9vh, 96px);
+  padding: 0 clamp(10px, 1.6vw, 28px);
+  flex-shrink: 0;
+  border-bottom: 1px solid rgba(255, 182, 39, 0.28);
+  background: linear-gradient(180deg, rgba(5, 4, 11, 0.92), rgba(5, 4, 11, 0.55));
+}
+
+.soli-logo {
+  font-family: 'Bebas Neue', 'Press Start 2P', sans-serif;
+  font-size: clamp(26px, 4.4vh, 50px);
+  letter-spacing: 0.06em;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--soli-accent);
+  text-shadow:
+    0 0 6px rgba(255, 182, 39, 0.7),
+    0 0 22px rgba(255, 43, 214, 0.35);
+}
+
+.soli-logo span {
+  color: var(--soli-cyan);
+  text-shadow: 0 0 6px rgba(51, 226, 255, 0.7);
+}
+
+.soli-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: clamp(56px, 6vw, 110px);
+  line-height: 1.05;
+}
+
+.soli-stat b {
+  font-family: 'Press Start 2P', monospace;
+  font-size: clamp(12px, 2vh, 22px);
+  font-weight: 400;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+
+.soli-stat small {
+  font-size: clamp(10px, 1.4vh, 15px);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(232, 244, 255, 0.55);
+}
+
+.soli-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  height: clamp(40px, 6.4vh, 70px);
+  padding: 0 clamp(10px, 1.1vw, 22px);
+  border-radius: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  background: rgba(0, 0, 0, 0.35);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: clamp(13px, 2vh, 22px);
+  font-weight: 700;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: transform 120ms;
+}
+
+.soli-btn:active {
+  transform: scale(0.95);
+}
+
+.soli-btn:disabled {
+  opacity: 0.35;
+}
+
+.soli-btn svg {
+  width: 1.2em;
+  height: 1.2em;
+}
+
+.soli-btn-accent {
+  border-color: var(--soli-accent);
+  color: var(--soli-accent);
+  background: rgba(255, 182, 39, 0.1);
+}
+
+.soli-btn-armed {
+  border-color: #ff3d6e;
+  color: #ff3d6e;
+  background: rgba(255, 61, 110, 0.1);
+}
+
+.soli-seg {
+  display: inline-flex;
+  border-radius: 14px;
+  border: 2px solid rgba(51, 226, 255, 0.35);
+  overflow: hidden;
+}
+
+.soli-seg button {
+  height: clamp(36px, 6vh, 66px);
+  padding: 0 clamp(8px, 0.9vw, 18px);
+  font-size: clamp(12px, 1.8vh, 20px);
+  font-weight: 700;
+  text-transform: uppercase;
+  color: rgba(232, 244, 255, 0.6);
+}
+
+.soli-seg button[aria-pressed='true'] {
+  color: #05040b;
+  background: var(--soli-cyan);
+}
+
+/* libellés longs / courts : la barre tient en 4:3 (1024 px) comme en 16:9 */
+.soli-btn-short {
+  display: none;
+}
+
+@media (max-width: 1279px) {
+  .soli-btn-label {
+    display: none;
+  }
+  .soli-btn-short {
+    display: inline;
+  }
+  .soli-stat {
+    min-width: 48px;
+  }
+}
+
+/* légende des touches, affichée dès qu'on joue au clavier ou au joystick */
+.soli-legend {
+  flex-shrink: 0;
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  padding: 6px 12px;
+  font-size: clamp(11px, 1.5vh, 17px);
+  color: rgba(232, 244, 255, 0.65);
+  background: rgba(5, 4, 11, 0.6);
+}
+
+.soli-legend kbd {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 0.75em;
+  padding: 2px 6px;
+  margin-right: 5px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 182, 39, 0.55);
+  color: var(--soli-accent);
+}
+
+/* ---- tapis ------------------------------------------------------------- */
+
+.soli-board {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  contain: strict;
+}
+
+.soli-slot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  border: 2px dashed rgba(51, 226, 255, 0.35);
+  background: rgba(51, 226, 255, 0.04);
+  color: rgba(51, 226, 255, 0.45);
+}
+
+.soli-slot-label {
+  font-family: 'Bebas Neue', sans-serif;
+}
+
+.soli-slot-faint {
+  border-color: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.12);
+  background: transparent;
+}
+
+.soli-slot-stock[data-full] {
+  border-color: transparent;
+}
+
+.soli-slot-stock {
+  border-style: solid;
+  border-color: rgba(255, 182, 39, 0.45);
+  color: var(--soli-accent);
+  cursor: pointer;
+}
+
+.soli-card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 9px;
+  will-change: transform;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  cursor: pointer;
+}
+
+.soli-face {
+  width: 100%;
+  height: 100%;
+}
+
+.soli-flip {
+  animation: soli-flip 200ms ease-out;
+}
+
+@keyframes soli-flip {
+  from {
+    transform: scaleX(0.05);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* carte saisie au clavier : soulignée d'un halo ambre */
+.soli-held .soli-face {
+  border-radius: 9px;
+  box-shadow:
+    0 0 0 3px var(--soli-accent),
+    0 0 18px rgba(255, 182, 39, 0.65);
+}
+
+/* en vol (après un coup) : au-dessus du reste, dans l'ordre de la pile */
+.soli-card[data-fly] {
+  z-index: calc(600 + var(--z, 0)) !important;
+}
+
+/* en main (glisser) : suit le doigt sans transition */
+.soli-card[data-drag] {
+  z-index: calc(1000 + var(--z, 0)) !important;
+  transition: none;
+}
+
+.soli-card[data-drag] .soli-face {
+  border-radius: 9px;
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.55);
+}
+
+.soli-card[data-shake] .soli-face {
+  animation: soli-shake 340ms ease-in-out;
+}
+
+@keyframes soli-shake {
+  20%,
+  60% {
+    transform: translateX(-7px);
+  }
+  40%,
+  80% {
+    transform: translateX(7px);
+  }
+}
+
+/* empilement initial sur le talon : instantané */
+.soli-nomove .soli-card {
+  transition: none;
+}
+
+.soli-reduced .soli-card {
+  transition-duration: 0ms;
+}
+
+.soli-reduced .soli-flip {
+  animation: none;
+}
+
+/* curseur clavier / joystick */
+.soli-cursor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2000;
+  pointer-events: none;
+  border-radius: 12px;
+  outline: 4px solid var(--soli-cyan);
+  outline-offset: 4px;
+  box-shadow: 0 0 22px rgba(51, 226, 255, 0.55);
+  transition:
+    transform 120ms ease-out,
+    width 120ms ease-out,
+    height 120ms ease-out;
+}
+
+.soli-cursor-held {
+  outline-color: var(--soli-accent);
+  box-shadow: 0 0 22px rgba(255, 182, 39, 0.6);
+}
+
+.soli-reduced .soli-cursor {
+  transition: none;
+  box-shadow: none;
+}
+
+/* ---- victoire ------------------------------------------------------------ */
+
+.soli-win {
+  position: absolute;
+  inset: 0;
+  z-index: 3000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(5, 4, 11, 0.78);
+  animation: soli-fade 300ms ease-out;
+}
+
+.soli-win-panel {
+  min-width: min(640px, 90vw);
+  padding: clamp(20px, 4vh, 44px) clamp(24px, 4vw, 56px);
+  border-radius: 24px;
+  text-align: center;
+  background: linear-gradient(160deg, #1a0f2e 0%, #07040f 60%, #12061f 100%);
+  box-shadow:
+    0 0 0 2px rgba(255, 182, 39, 0.7),
+    0 0 40px rgba(255, 182, 39, 0.3),
+    0 0 80px rgba(255, 43, 214, 0.18);
+}
+
+.soli-win-title {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(44px, 9vh, 104px);
+  line-height: 1;
+  color: var(--soli-accent);
+  text-shadow: 0 0 14px rgba(255, 182, 39, 0.7);
+}
+
+.soli-win-grid {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 6px 36px;
+  margin: clamp(14px, 3vh, 30px) auto;
+  width: max-content;
+  font-size: clamp(16px, 2.6vh, 28px);
+  text-align: left;
+}
+
+.soli-win-grid dd {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 0.8em;
+  text-align: right;
+  align-self: center;
+}
+
+.soli-win-record {
+  margin-bottom: 18px;
+  font-size: clamp(16px, 2.6vh, 28px);
+  font-weight: 700;
+  color: var(--soli-cyan);
+}
+
+@keyframes soli-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.soli-reduced .soli-win,
+.soli-page.soli-reduced .soli-win {
+  animation: none;
+}
