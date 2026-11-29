@@ -1,7 +1,7 @@
 # Bar Mined — le démineur du comptoir
 
-Cinquième jeu maison des tables tactiles, après les échecs, le blackjack,
-Flappy Bar et Bar Invaders. C'est un **Démineur** classique habillé aux
+Sixième jeu maison des tables tactiles, après les échecs, le blackjack,
+Flappy Bar, Bar Invaders et Soli Bar. C'est un **Démineur** classique habillé aux
 couleurs du bar : les mines sont des **shots piégés**, les drapeaux des
 **piques à cocktail**, et les niveaux portent des noms de verres.
 
@@ -20,7 +20,7 @@ couleurs du bar : les mines sont des **shots piégés**, les drapeaux des
 | Serveur | aucun : le jeu tourne entièrement dans le navigateur de la dalle |
 | Records | meilleur temps par niveau, **propre à chaque dalle** (localStorage) |
 | Jaquette | `frontend/public/games/barmined/cover.jpg` (1280×720, 16:9 comme les cartes du catalogue) ; source vectorielle `cover.svg` à côté |
-| Catalogue | `docs/migration-059-bar-mined.sql` (jeu « staging uniquement » au départ) |
+| Catalogue | `docs/migration-061-bar-mined.sql` (jeu « staging uniquement » au départ) |
 
 ## Niveaux
 
@@ -84,7 +84,7 @@ frontend/src/tables/games/barmined/
 ├── pages/                   MinedLobbyPage (choix du niveau), MinedGamePage
 └── mined.css                tuiles, chiffres néon
 frontend/public/games/barmined/cover.{svg,jpg}
-docs/migration-059-bar-mined.sql
+docs/migration-061-bar-mined.sql
 scripts/check-mined.ts       vérification du moteur (branchée dans npm run lint)
 ```
 
@@ -96,7 +96,7 @@ présentation dans `lib/webGameGuides.ts`, textes FR / EN dans
 
 ## Mise en service
 
-1. Appliquer `docs/migration-059-bar-mined.sql` dans le SQL Editor
+1. Appliquer `docs/migration-061-bar-mined.sql` dans le SQL Editor
    Supabase. Le jeu apparaît alors dans « Jeux entre tables » **sur staging
    uniquement** (`active = false`, `staging_only = true`).
 2. Valider sur une table de staging.

@@ -40,6 +40,8 @@ function publicQuestion(session: SessionRow): Record<string, unknown> | null {
     // et les reponses, elles, restent cachees jusqu'a 'question' (un habitue
     // de l'onglet reseau lirait la question pendant l'extrait sinon).
     videoYoutube: q.videoYoutube,
+    // connu des l'annonce : badge « Vrai ou faux » et 50/50 grise avant la question
+    ...(q.trueFalse ? { trueFalse: true } : {}),
   };
   const visible =
     session.mode === 'battle' ? BATTLE_QUESTION_VISIBLE_STATUSES : QUESTION_VISIBLE_STATUSES;
@@ -263,6 +265,7 @@ export function buildGmState(
     snap
       ? {
           type: snap.type,
+          trueFalse: snap.trueFalse ?? false,
           question: snap.question,
           answers: snap.answers,
           correctIndex: snap.correctIndex,
@@ -305,6 +308,7 @@ export function buildGmState(
       questions: session.question_order.map((qq, i) => ({
         index: i,
         type: qq.type,
+        trueFalse: qq.trueFalse ?? false,
         question: qq.question,
         difficulty: qq.difficulty,
         points: qq.points,

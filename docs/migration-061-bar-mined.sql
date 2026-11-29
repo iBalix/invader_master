@@ -1,11 +1,12 @@
--- Migration 059 : Bar Mined (démineur solo) dans le catalogue des jeux
+-- Migration 061 : Bar Mined (démineur solo) dans le catalogue des jeux
 --
 -- PREREQUIS : migrations 053/054 (catalogue renommé sans _v2 : games,
 --   game_images, game_categories, game_category_games) et 058
 --   (colonne games.staging_only).
 --
 -- CONTEXTE :
---   Cinquième jeu maison des tables tactiles, et premier jeu SOLO : un
+--   Sixième jeu maison des tables tactiles, et deuxième jeu SOLO après
+--   Soli Bar (migration 059) : un
 --   Démineur à la sauce du bar (les mines sont des shots piégés, trois
 --   niveaux Demi / Pinte / Girafe), jouable au TACTILE uniquement. Il tourne
 --   entièrement dans le navigateur
@@ -38,7 +39,7 @@ SELECT
   'Le démineur du comptoir', 'The bar counter minesweeper',
   'Le Démineur, version bar : débusque tous les shots piégés sans en avaler un seul. Trois verres au choix (Demi 9×9, Pinte 16×16, Girafe 30×16), premier coup toujours sûr, record de la table par niveau. Se joue au doigt : toucher pour creuser, appui long pour le drapeau.',
   'Minesweeper, bar style: find every trapped shot without downing a single one. Three glasses to choose from (Half 9×9, Pint 16×16, Tower 30×16), first move always safe, table record for each level. Touch only: tap to dig, long press to flag.',
-  NULL, NULL, ARRAY['Table']::TEXT[], 14, 1, ARRAY['1']::TEXT[],
+  NULL, NULL, ARRAY['Table']::TEXT[], 15, 1, ARRAY['1']::TEXT[],
   'web', '/table/games/barmined', '/games/barmined/cover.jpg', false, true
 WHERE NOT EXISTS (
   SELECT 1 FROM public.games WHERE game_type = 'web' AND game_url = '/table/games/barmined'
