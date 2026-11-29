@@ -32,8 +32,8 @@ import {
   Spade,
   Swords,
   Timer,
+  Sparkles,
   Trophy,
-  Undo2,
   User,
   Users,
   Zap,
@@ -162,7 +162,7 @@ const SOLIBAR: WebGameGuide = {
     { icon: MousePointerClick, key: 'table.webgame.soli.step.tap' },
     { icon: Pointer, key: 'table.webgame.soli.step.drag' },
     { icon: Gamepad2, key: 'table.webgame.soli.step.pad' },
-    { icon: Undo2, key: 'table.webgame.soli.step.undo' },
+    { icon: Sparkles, key: 'table.webgame.soli.step.collect' },
   ],
   rules: [
     'table.webgame.soli.rule.goal',

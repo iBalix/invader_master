@@ -5,9 +5,15 @@
  * ni de session serveur, contrairement aux jeux en réseau (échecs, blackjack,
  * Flappy Bar, Bar Invaders) : tout tourne dans la page, rien ne part en base.
  *
+ * Règles du bar :
+ *   - pioche d'une carte à la fois, pas d'annulation ;
+ *   - aucun coup automatique au toucher : le joueur glisse la carte, ou la
+ *     touche puis touche sa destination ;
+ *   - « Ranger » (tout ce qui peut monter aux fondations) : 3 fois par partie.
+ *     Seule la toute fin, quand plus aucune carte n'est cachée, se range seule.
+ *
  * Paramètres d'URL (tests, recette) :
  *   ?seed=12345   rejoue une donne précise
- *   ?draw=3       démarre en pioche 3
  *   ?perf=lite    force le mode réduit (cf. usePerfMode)
  *
  * Coût au repos : nul. Le chrono écrit son texte une fois par seconde
@@ -29,7 +35,6 @@ import { createSoliSfx, type SoliSfx } from '../audio/soliSfx';
 import { useSoliGame } from '../hooks/useSoliGame';
 import { useSoliInput, type SoliAction } from '../hooks/useSoliInput';
 import {
-  bestTarget,
   canAutoComplete,
   canMove,
   nextFoundationMove,
@@ -37,7 +42,6 @@ import {
   randomSeed,
   samePile,
   timeBonus,
-  type DrawCount,
   type PileRef,
   type SoliState,
 } from '../lib/soliRules';
@@ -49,16 +53,8 @@ const EXIT_PATH = '/table/games';
 const IDLE_MS = 5 * 60_000;
 const CONFIRM_MS = 3000;
 const AUTO_STEP_MS = 90;
-const DRAW_PREF_KEY = 'solibar.draw';
-
-function readDrawPref(param: string | null): DrawCount {
-  if (param === '1' || param === '3') return Number(param) as DrawCount;
-  try {
-    return window.localStorage.getItem(DRAW_PREF_KEY) === '3' ? 3 : 1;
-  } catch {
-    return 1;
-  }
-}
+/** nombre d'utilisations de « Ranger » par partie */
+const COLLECTS_PER_GAME = 3;
 
 function readSeed(param: string | null): number {
   const n = Number(param);
@@ -99,8 +95,7 @@ export default function SoliGamePage() {
   const [params] = useSearchParams();
   const { reduced } = usePerfMode();
 
-  const [drawPref, setDrawPref] = useState<DrawCount>(() => readDrawPref(params.get('draw')));
-  const game = useSoliGame(useMemo(() => readSeed(params.get('seed')), [params]), drawPref);
+  const game = useSoliGame(useMemo(() => readSeed(params.get('seed')), [params]));
   const { state } = game;
 
   const [dealKey, setDealKey] = useState(0);
@@ -108,6 +103,7 @@ export default function SoliGamePage() {
   const [usingKeys, setUsingKeys] = useState(false);
   const [held, setHeld] = useState<Held | null>(null);
   const [autoRunning, setAutoRunning] = useState(false);
+  const [collectsLeft, setCollectsLeft] = useState(COLLECTS_PER_GAME);
   const [result, setResult] = useState<SoliResult | null>(null);
   const [best, setBest] = useState(() => readRecord()?.score ?? null);
   const [quitArmed, armQuit] = useArmed();
@@ -169,14 +165,11 @@ export default function SoliGamePage() {
     sfx.current?.play('win');
   }, [state.won, state.score, state.moves, result]);
 
-  // ----- rangement automatique : un coup vers les fondations toutes les 90 ms
-  // lancé tout seul quand plus rien n'est caché, une fois : annuler pendant
-  // le rangement ne doit pas le relancer en boucle
-  const couldAuto = useRef(false);
+  // ----- rangement : un coup vers les fondations toutes les 90 ms.
+  // Gratuit et automatique seulement pour la toute fin (plus rien de caché,
+  // talon et défausse vides) : il n'y a alors plus rien à jouer.
   useEffect(() => {
-    const can = canAutoComplete(state);
-    if (can && !couldAuto.current) setAutoRunning(true);
-    couldAuto.current = can;
+    if (canAutoComplete(state)) setAutoRunning(true);
   }, [state]);
 
   useEffect(() => {
@@ -192,19 +185,17 @@ export default function SoliGamePage() {
 
   // ----- actions
 
-  const startNew = useCallback(
-    (draw: DrawCount = drawPref) => {
-      game.newGame(randomSeed(), draw);
-      setDealKey((k) => k + 1);
-      setHeld(null);
-      setResult(null);
-      setAutoRunning(false);
-      setCursor(START_CURSOR);
-      startedAt.current = null;
-      if (clockRef.current) clockRef.current.textContent = '0:00';
-    },
-    [game, drawPref],
-  );
+  const startNew = useCallback(() => {
+    game.newGame(randomSeed());
+    setDealKey((k) => k + 1);
+    setHeld(null);
+    setResult(null);
+    setAutoRunning(false);
+    setCollectsLeft(COLLECTS_PER_GAME);
+    setCursor(START_CURSOR);
+    startedAt.current = null;
+    if (clockRef.current) clockRef.current.textContent = '0:00';
+  }, [game]);
 
   const requestNew = () => {
     if (armNew(inProgress)) startNew();
@@ -214,26 +205,65 @@ export default function SoliGamePage() {
     if (armQuit(inProgress)) navigate(EXIT_PATH);
   };
 
-  const changeDrawPref = (d: DrawCount) => {
-    setDrawPref(d);
-    try {
-      window.localStorage.setItem(DRAW_PREF_KEY, String(d));
-    } catch {
-      // préférence non conservée, sans conséquence
+  const canCollect = !state.won && !autoRunning && collectsLeft > 0 && nextFoundationMove(state) !== null;
+
+  /** « Ranger » : consomme une des 3 utilisations de la partie */
+  const collect = () => {
+    if (!canCollect) {
+      sfx.current?.play('error');
+      return;
     }
-    // partie pas encore entamée : on redonne tout de suite dans le bon mode
-    if (state.moves === 0 && d !== state.drawCount) startNew(d);
+    setHeld(null);
+    setCollectsLeft((n) => n - 1);
+    setAutoRunning(true);
   };
 
-  const tapCard = (pile: PileRef, idx: number): boolean => {
-    setHeld(null);
-    const to = bestTarget(state, pile, idx);
-    if (!to) {
+  /** saisir une carte (elle se soulève) */
+  const pick = (pile: PileRef, idx: number): boolean => {
+    if (pickable(state, pile, idx).length === 0) {
       sfx.current?.play('error');
+      setHeld(null);
       return false;
     }
-    game.moveCards(pile, idx, to);
+    setHeld({ pile, idx });
+    sfx.current?.play('pick');
     return true;
+  };
+
+  /** poser ce qu'on tient sur `to` ; false = refusé */
+  const putOn = (to: PileRef): boolean => {
+    if (!held) return false;
+    if (!canMove(state, held.pile, held.idx, to)) return false;
+    game.moveCards(held.pile, held.idx, to);
+    setHeld(null);
+    return true;
+  };
+
+  /**
+   * Toucher une carte : la saisir, ou, si on tient déjà quelque chose, la
+   * désigner comme destination. Toucher la carte tenue la repose. Toucher une
+   * autre carte qui n'est pas une destination valable la saisit à la place.
+   */
+  const tapCard = (pile: PileRef, idx: number): boolean => {
+    if (!held) return pick(pile, idx);
+    if (samePile(pile, held.pile)) {
+      setHeld(null);
+      return true;
+    }
+    if (putOn(pile)) return true;
+    if (pickable(state, pile, idx).length > 0) return pick(pile, idx);
+    sfx.current?.play('error');
+    setHeld(null);
+    return false;
+  };
+
+  /** toucher un emplacement vide (fondation, colonne) : destination */
+  const tapSlot = (pile: PileRef) => {
+    if (!held) return;
+    if (!putOn(pile)) {
+      sfx.current?.play('error');
+      setHeld(null);
+    }
   };
 
   const tapStock = () => {
@@ -252,39 +282,23 @@ export default function SoliGamePage() {
     return true;
   };
 
-  const undo = () => {
-    setHeld(null);
-    setAutoRunning(false);
-    game.undo();
-  };
-
   /** Entrée / bouton A : prendre la carte visée, ou poser ce qu'on tient */
   const select = () => {
     const { pile, idx } = cursorTarget(cursor);
+    if (pile.kind === 'stock') {
+      tapStock();
+      return;
+    }
     if (!held) {
-      if (pile.kind === 'stock') {
-        tapStock();
-        return;
-      }
-      if (pickable(state, pile, idx).length === 0) {
-        sfx.current?.play('error');
-        return;
-      }
-      setHeld({ pile, idx });
-      sfx.current?.play('pick');
+      pick(pile, idx);
       return;
     }
-    // reposer sur sa propre pile = coup automatique (comme un tap)
+    // reposer sur sa propre pile = lâcher
     if (samePile(pile, held.pile)) {
-      tapCard(held.pile, held.idx);
+      setHeld(null);
       return;
     }
-    if (canMove(state, held.pile, held.idx, pile)) {
-      game.moveCards(held.pile, held.idx, pile);
-      setHeld(null);
-    } else {
-      sfx.current?.play('error');
-    }
+    if (!putOn(pile)) sfx.current?.play('error');
   };
 
   const onAction = (action: SoliAction) => {
@@ -309,14 +323,11 @@ export default function SoliGamePage() {
         if (held) setHeld(null);
         else requestQuit();
         break;
-      case 'undo':
-        undo();
-        break;
       case 'draw':
         tapStock();
         break;
       case 'auto':
-        setAutoRunning(true);
+        collect();
         break;
       case 'new':
         requestNew();
@@ -338,17 +349,13 @@ export default function SoliGamePage() {
         moves={state.moves}
         best={best}
         clockRef={clockRef}
-        drawCount={state.drawCount}
-        drawPref={drawPref}
-        canUndo={game.canUndo}
-        canCollect={!state.won && nextFoundationMove(state) !== null}
+        collectsLeft={collectsLeft}
+        canCollect={canCollect}
         quitArmed={quitArmed}
         newArmed={newArmed}
         onQuit={requestQuit}
         onNew={requestNew}
-        onUndo={undo}
-        onCollect={() => setAutoRunning(true)}
-        onDrawPref={changeDrawPref}
+        onCollect={collect}
       />
       <SoliBoard
         state={state}
@@ -358,12 +365,13 @@ export default function SoliGamePage() {
         held={held}
         onTapCard={tapCard}
         onTapStock={tapStock}
+        onTapSlot={tapSlot}
         onDrop={drop}
         onPointer={onPointer}
       />
-      {usingKeys && <SoliLegend />}
+      {usingKeys && <SoliLegend collectsLeft={collectsLeft} />}
       {result && (
-        <SoliWinOverlay result={result} reduced={reduced} onReplay={() => startNew()} onQuit={() => navigate(EXIT_PATH)} />
+        <SoliWinOverlay result={result} reduced={reduced} onReplay={startNew} onQuit={() => navigate(EXIT_PATH)} />
       )}
     </div>
   );

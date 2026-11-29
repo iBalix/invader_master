@@ -1,7 +1,7 @@
 /**
  * Écran de victoire : score, bonus de temps, total, record de la dalle.
- * Une seule pluie de confettis (canvas-confetti, déjà utilisé par Flappy
- * Bar), coupée en mode réduit.
+ * Une seule pluie de confettis carrés, façon pixels (canvas-confetti, déjà
+ * utilisé par Flappy Bar), coupée en mode réduit.
  */
 
 import { useEffect } from 'react';
@@ -36,7 +36,10 @@ export default function SoliWinOverlay({ result, reduced, onReplay, onQuit }: Pr
       spread: 90,
       startVelocity: 48,
       origin: { y: 0.7 },
-      colors: ['#FFB627', '#33E2FF', '#FF2BD6', '#FFFFFF'],
+      colors: ['#FFC94D', '#F2EFDF', '#E33B4E', '#3F6FE0'],
+      shapes: ['square'],
+      flat: true,
+      ticks: 160,
       disableForReducedMotion: true,
     });
   }, [reduced]);
@@ -53,7 +56,7 @@ export default function SoliWinOverlay({ result, reduced, onReplay, onQuit }: Pr
           <dt>
             <b>{t('table.soli.win.total', 'Total')}</b>
           </dt>
-          <dd style={{ color: 'var(--soli-accent)' }}>{result.total}</dd>
+          <dd style={{ color: 'var(--soli-amber)' }}>{result.total}</dd>
           <dt>{t('table.soli.win.time', 'Temps')}</dt>
           <dd>{formatClock(result.seconds)}</dd>
           <dt>{t('table.soli.win.moves', 'Coups')}</dt>

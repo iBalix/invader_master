@@ -8,8 +8,10 @@
  *     React ; React ne reprend la main qu'au lâcher, pour poser le coup ;
  *   - hors glisser et hors transitions CSS, rien ne tourne.
  *
- * Tactile / souris : un appui bref sur une carte = coup automatique (la
- * fondation d'abord, sinon la meilleure colonne), un glisser = coup manuel.
+ * Tactile / souris, aucun coup automatique : le joueur déplace lui-même.
+ *   - glisser une carte (ou une pile) jusqu'à sa destination ;
+ *   - ou toucher la carte (elle se soulève), puis toucher la destination :
+ *     une carte, ou un emplacement vide (fondation, colonne).
  * Un appui sur le talon pioche (ou recycle la défausse quand il est vide).
  */
 
@@ -32,8 +34,10 @@ interface Props {
   reduced: boolean;
   cursor: Cursor | null;
   held: Held | null;
-  /** appui bref sur une carte visible ; false = aucun coup possible (la carte tremble) */
+  /** appui bref sur une carte visible ; false = refusé (la carte tremble) */
   onTapCard: (pile: PileRef, idx: number) => boolean;
+  /** appui sur un emplacement vide (fondation, colonne) */
+  onTapSlot: (pile: PileRef) => void;
   onTapStock: () => void;
   /** carte(s) lâchée(s) sur une pile ; false = refusé (retour à la place d'origine) */
   onDrop: (from: PileRef, idx: number, to: PileRef) => boolean;
@@ -77,6 +81,7 @@ export default function SoliBoard({
   held,
   onTapCard,
   onTapStock,
+  onTapSlot,
   onDrop,
   onPointer,
 }: Props) {
@@ -158,7 +163,12 @@ export default function SoliBoard({
       return;
     }
     const cardEl = target.closest<HTMLElement>('[data-card]');
-    if (!cardEl) return;
+    if (!cardEl) {
+      const slot = target.closest<HTMLElement>('[data-slot]')?.dataset.slot ?? '';
+      const m = /^(foundation|tableau)(\d)$/.exec(slot);
+      if (m) onTapSlot({ kind: m[1] as 'foundation' | 'tableau', index: Number(m[2]) });
+      return;
+    }
     const id = cardEl.dataset.card ?? '';
     const p = placements.get(id);
     if (!p) return;

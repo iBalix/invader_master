@@ -1,108 +1,87 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
-  <!-- Soli Bar : vignette du lanceur des tables (16:9, comme GameCard). Tout en vectoriel. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" shape-rendering="crispEdges">
+  <!-- Soli Bar : vignette du lanceur des tables (16:9, comme GameCard), en pixel art.
+       Titre en Press Start 2P : cover.png est rendu avec la police chargée. -->
   <defs>
-    <radialGradient id="bg" cx="50%" cy="0%" r="120%">
-      <stop offset="0" stop-color="#141B36"/>
-      <stop offset="0.55" stop-color="#0B0E1F"/>
-      <stop offset="1" stop-color="#070912"/>
-    </radialGradient>
-    <radialGradient id="felt" cx="50%" cy="62%" r="55%">
-      <stop offset="0" stop-color="#12463C" stop-opacity="0.75"/>
-      <stop offset="1" stop-color="#12463C" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="beer" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#FFD34D"/>
-      <stop offset="1" stop-color="#FF8A1F"/>
-    </linearGradient>
-    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="6" result="b"/>
-      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
-    </filter>
-    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
-      <path d="M40 0 L0 0 0 40" fill="none" stroke="#33E2FF" stroke-opacity="0.06" stroke-width="2"/>
+    <pattern id="felt" width="32" height="32" patternUnits="userSpaceOnUse">
+      <rect width="32" height="32" fill="#1D4A33"/>
+      <rect width="16" height="16" fill="#1A4430"/>
+      <rect x="16" y="16" width="16" height="16" fill="#1A4430"/>
     </pattern>
-    <!-- enseignes, viewBox 24x24 (mêmes tracés que CardGlyph du blackjack) -->
-    <path id="heart" d="M12 21 C7 16.4 2 12.8 2 8.4 A4.9 4.9 0 0 1 12 6.6 A4.9 4.9 0 0 1 22 8.4 C22 12.8 17 16.4 12 21 Z"/>
-    <path id="spade" d="M12 2 C16 7 22 10.6 22 15 A4.7 4.7 0 0 1 13.6 17.9 C13.9 19.9 14.6 21.3 16 22 L8 22 C9.4 21.3 10.1 19.9 10.4 17.9 A4.7 4.7 0 0 1 2 15 C2 10.6 8 7 12 2 Z"/>
-    <path id="diamond" d="M12 1.5 L20.5 12 L12 22.5 L3.5 12 Z"/>
-    <g id="club">
-      <circle cx="12" cy="7.6" r="4.6"/><circle cx="6.4" cy="14.2" r="4.6"/><circle cx="17.6" cy="14.2" r="4.6"/>
-      <path d="M10.4 15.5 C10.7 18.8 9.9 21 8.4 22 L15.6 22 C14.1 21 13.3 18.8 13.6 15.5 Z"/>
+    <pattern id="backChk" width="12" height="12" patternUnits="userSpaceOnUse">
+      <rect width="12" height="12" fill="#7A1F30"/>
+      <rect width="6" height="6" fill="#5A1624"/>
+      <rect x="6" y="6" width="6" height="6" fill="#5A1624"/>
+    </pattern>
+    <!-- enseignes pixel 7x7 -->
+    <path id="pxHeart" d="M1 0h2v1h1V0h2v1h1v3H6v1H5v1H4v1H3V6H2V5H1V4H0V1h1z"/>
+    <path id="pxSpade" d="M3 0h1v1h1v1h1v1h1v2H5v1h1v1H1V6h1V5H0V3h1V2h1V1h1z"/>
+    <!-- Invader 11x8 -->
+    <path id="inv" d="M2 0h1v1H2zM8 0h1v1H8zM3 1h1v1H3zM7 1h1v1H7zM2 2h7v1H2zM1 3h2v1H1zM4 3h3v1H4zM8 3h2v1H8zM0 4h11v1H0zM0 5h1v1H0zM2 5h7v1H2zM10 5h1v1h-1zM0 6h1v1H0zM2 6h1v1H2zM8 6h1v1H8zM10 6h1v1h-1zM3 7h2v1H3zM6 7h2v1H6z"/>
+    <g id="face">
+      <rect x="10" y="10" width="200" height="280" fill="#000" fill-opacity="0.4"/>
+      <rect width="200" height="280" fill="#23233A"/>
+      <rect x="6" y="6" width="188" height="268" fill="#F2EFDF"/>
     </g>
-    <!-- carte 200x280 -->
-    <g id="cardFrame">
-      <rect x="3" y="3" width="194" height="274" rx="18" fill="#11162B" stroke="#33E2FF" stroke-width="6"/>
-    </g>
-    <g id="cardBack">
-      <rect x="3" y="3" width="194" height="274" rx="18" fill="#11162B" stroke="#33E2FF" stroke-width="6"/>
-      <rect x="18" y="18" width="164" height="244" rx="10" fill="#0C1026" stroke="#33E2FF" stroke-opacity="0.65" stroke-width="3"/>
-      <path d="M100 100 L132 140 L100 180 L68 140 Z" fill="none" stroke="#FF2BD6" stroke-width="5"/>
-      <circle cx="100" cy="140" r="10" fill="#33E2FF"/>
+    <g id="back">
+      <rect x="10" y="10" width="200" height="280" fill="#000" fill-opacity="0.4"/>
+      <rect width="200" height="280" fill="#F2EFDF"/>
+      <rect x="10" y="10" width="180" height="260" fill="url(#backChk)"/>
+      <rect x="22" y="22" width="156" height="236" fill="none" stroke="#F2EFDF" stroke-width="6"/>
+      <rect x="38" y="74" width="124" height="138" fill="#141026" stroke="#FFC94D" stroke-width="6"/>
+      <use href="#inv" fill="#FFC94D" transform="translate(45 92) scale(10)"/>
+      <text x="100" y="200" text-anchor="middle" font-family="'Press Start 2P', monospace" font-size="16" fill="#F2EFDF">BAR</text>
+      <rect x="30" y="30" width="12" height="12" fill="#FFC94D"/>
+      <rect x="158" y="30" width="12" height="12" fill="#FFC94D"/>
+      <rect x="30" y="238" width="12" height="12" fill="#FFC94D"/>
+      <rect x="158" y="238" width="12" height="12" fill="#FFC94D"/>
     </g>
   </defs>
 
-  <rect width="1280" height="720" fill="url(#bg)"/>
-  <rect width="1280" height="720" fill="url(#grid)"/>
   <rect width="1280" height="720" fill="url(#felt)"/>
 
-  <!-- éventail de cartes -->
-  <g transform="translate(300 290)">
-    <g transform="rotate(-24 100 420)"><use href="#cardBack"/></g>
-    <g transform="rotate(-12 100 420)">
-      <use href="#cardFrame"/>
-      <g fill="#4AE8FF">
-        <text x="26" y="58" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="44" text-anchor="middle" transform="translate(10 0)">K</text>
-        <use href="#club" transform="translate(18 66) scale(1.5)"/>
-        <use href="#club" transform="translate(64 104) scale(3)"/>
-      </g>
-    </g>
-    <g transform="rotate(0 100 420)">
-      <use href="#cardFrame"/>
-      <g fill="#FF5BD6">
-        <text x="36" y="58" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="44" text-anchor="middle">Q</text>
-        <use href="#diamond" transform="translate(18 66) scale(1.5)"/>
-        <use href="#diamond" transform="translate(64 104) scale(3)"/>
-      </g>
-    </g>
-    <g transform="rotate(12 100 420)">
-      <use href="#cardFrame"/>
-      <g fill="#4AE8FF">
-        <text x="36" y="58" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="44" text-anchor="middle">J</text>
-        <use href="#spade" transform="translate(18 66) scale(1.5)"/>
-        <use href="#spade" transform="translate(64 104) scale(3)"/>
-      </g>
-    </g>
-    <g transform="rotate(24 100 420)" filter="url(#glow)">
-      <rect x="3" y="3" width="194" height="274" rx="18" fill="#11162B" stroke="#FFB627" stroke-width="7"/>
-      <g fill="#FF5BD6">
-        <text x="36" y="58" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="44" text-anchor="middle">A</text>
-        <use href="#heart" transform="translate(18 66) scale(1.5)"/>
-        <use href="#heart" transform="translate(46 96) scale(4.5)"/>
-      </g>
-    </g>
+  <g font-family="'Press Start 2P', 'Courier New', monospace" text-anchor="middle">
+    <text x="646" y="176" font-size="104" fill="#000">SOLI BAR</text>
+    <text x="640" y="170" font-size="104"><tspan fill="#FFC94D">SOLI</tspan><tspan fill="#F2EFDF"> BAR</tspan></text>
+    <text x="643" y="241" font-size="26" fill="#000">LE SOLITAIRE DU COMPTOIR</text>
+    <text x="640" y="238" font-size="26" fill="#F2EFDF">LE SOLITAIRE DU COMPTOIR</text>
   </g>
 
-  <!-- la pinte -->
-  <g transform="translate(860 245)">
-    <path d="M0 40 L170 40 L152 400 Q150 420 130 420 L40 420 Q20 420 18 400 Z" fill="none" stroke="#33E2FF" stroke-width="7" filter="url(#glow)"/>
-    <path d="M10 110 L160 110 L148 392 Q147 408 130 408 L40 408 Q23 408 22 392 Z" fill="url(#beer)" opacity="0.92"/>
-    <g fill="#FFF6D8">
-      <circle cx="25" cy="62" r="30"/><circle cx="70" cy="45" r="36"/><circle cx="118" cy="52" r="32"/><circle cx="152" cy="70" r="26"/>
-      <rect x="6" y="62" width="160" height="50" rx="20"/>
-    </g>
-    <g fill="#FFFFFF" fill-opacity="0.55">
-      <circle cx="60" cy="300" r="7"/><circle cx="95" cy="240" r="5"/><circle cx="72" cy="180" r="6"/><circle cx="115" cy="330" r="5"/><circle cx="110" cy="160" r="4"/>
-    </g>
-    <rect x="158" y="140" width="44" height="170" rx="20" fill="none" stroke="#33E2FF" stroke-width="7"/>
+  <g transform="translate(150 300)"><use href="#back"/></g>
+  <g transform="translate(290 330)">
+    <use href="#face"/>
+    <text x="22" y="62" font-family="'Press Start 2P', monospace" font-size="40" fill="#23233A">K</text>
+    <use href="#pxSpade" fill="#23233A" transform="translate(22 76) scale(5)"/>
+    <use href="#pxSpade" fill="#23233A" transform="translate(65 120) scale(10)"/>
+  </g>
+  <g transform="translate(430 360)">
+    <use href="#face"/>
+    <rect x="-6" y="-6" width="212" height="292" fill="none" stroke="#FFC94D" stroke-width="6"/>
+    <text x="22" y="62" font-family="'Press Start 2P', monospace" font-size="40" fill="#D7263D">A</text>
+    <use href="#pxHeart" fill="#D7263D" transform="translate(22 76) scale(5)"/>
+    <use href="#pxHeart" fill="#D7263D" transform="translate(65 120) scale(10)"/>
   </g>
 
-  <!-- titre -->
-  <g filter="url(#glow)" font-family="Bebas Neue, Impact, Arial Narrow, Arial Black, sans-serif" font-weight="900" font-size="188" letter-spacing="10">
-    <text x="640" y="190" text-anchor="middle"><tspan fill="#FFB627">SOLI</tspan><tspan fill="#33E2FF" dx="40">BAR</tspan></text>
+  <g transform="translate(880 300)">
+    <rect x="14" y="14" width="200" height="340" fill="#000" fill-opacity="0.4"/>
+    <rect x="180" y="110" width="60" height="16" fill="#F2EFDF"/>
+    <rect x="224" y="110" width="16" height="140" fill="#F2EFDF"/>
+    <rect x="180" y="234" width="60" height="16" fill="#F2EFDF"/>
+    <rect x="0" y="40" width="190" height="300" fill="#F2EFDF"/>
+    <rect x="12" y="52" width="166" height="276" fill="#FFC94D"/>
+    <rect x="12" y="250" width="166" height="78" fill="#F0A92E"/>
+    <rect x="30" y="80" width="12" height="200" fill="#FFE39A"/>
+    <rect x="80" y="200" width="10" height="10" fill="#FFF6D8"/>
+    <rect x="120" y="150" width="10" height="10" fill="#FFF6D8"/>
+    <rect x="100" y="270" width="10" height="10" fill="#FFF6D8"/>
+    <rect x="-10" y="20" width="210" height="50" fill="#FFF6D8"/>
+    <rect x="10" y="0" width="60" height="30" fill="#FFF6D8"/>
+    <rect x="80" y="-10" width="70" height="40" fill="#FFF6D8"/>
+    <rect x="150" y="6" width="40" height="24" fill="#FFF6D8"/>
+    <rect x="30" y="70" width="20" height="16" fill="#FFF6D8"/>
+    <rect x="120" y="70" width="20" height="24" fill="#FFF6D8"/>
   </g>
-  <text x="640" y="250" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" font-size="34" letter-spacing="12" fill="#E8F4FF" fill-opacity="0.8">LE SOLITAIRE DU COMPTOIR</text>
 
-  <!-- bandeau bas -->
-  <rect x="0" y="676" width="1280" height="44" fill="#05040B" fill-opacity="0.7"/>
-  <text x="640" y="707" text-anchor="middle" font-family="Courier New, monospace" font-weight="700" font-size="24" letter-spacing="6" fill="#FFB627">1 JOUEUR · TACTILE · JOYSTICK</text>
+  <rect x="0" y="672" width="1280" height="4" fill="#0B0817"/>
+  <rect x="0" y="676" width="1280" height="44" fill="#141026"/>
+  <text x="640" y="708" text-anchor="middle" font-family="'Press Start 2P', 'Courier New', monospace" font-size="18" fill="#FFC94D">1 JOUEUR - TACTILE - JOYSTICK</text>
 </svg>

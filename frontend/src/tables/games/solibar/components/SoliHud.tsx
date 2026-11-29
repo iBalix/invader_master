@@ -1,5 +1,5 @@
 /**
- * Barre du haut : quitter, logo, compteurs, pioche 1 / 3, ranger, annuler,
+ * Barre du haut : quitter, logo, compteurs, ranger (3 fois par partie),
  * nouvelle donne. Le chrono n'est PAS un état React : la page écrit le texte
  * directement dans le <b> via `clockRef`, une fois par seconde, sans
  * redessiner la barre ni le tapis.
@@ -12,41 +12,37 @@
  */
 
 import type { RefObject } from 'react';
-import { LogOut, RefreshCw, Sparkles, Undo2 } from 'lucide-react';
+import { LogOut, RefreshCw, Sparkles } from 'lucide-react';
 import { useT } from '../../../i18n/useT';
-import type { DrawCount } from '../lib/soliRules';
 
 interface Props {
   score: number;
   moves: number;
   best: number | null;
   clockRef: RefObject<HTMLElement>;
-  drawCount: DrawCount;
-  /** pioche choisie pour la prochaine donne (peut différer de la partie en cours) */
-  drawPref: DrawCount;
-  canUndo: boolean;
+  /** utilisations restantes de « Ranger » pour cette partie */
+  collectsLeft: number;
   canCollect: boolean;
   quitArmed: boolean;
   newArmed: boolean;
   onQuit: () => void;
   onNew: () => void;
-  onUndo: () => void;
   onCollect: () => void;
-  onDrawPref: (d: DrawCount) => void;
 }
 
 export default function SoliHud(props: Props) {
   const t = useT();
-  const { score, moves, best, clockRef, drawCount, drawPref } = props;
+  const { score, moves, best, clockRef, collectsLeft } = props;
   return (
     <header className="soli-hud" data-soli-ui>
       <button
         type="button"
         className={props.quitArmed ? 'soli-btn soli-btn-armed' : 'soli-btn'}
+        aria-label={t('table.soli.quit', 'Quitter')}
         onClick={props.onQuit}
       >
         <LogOut />
-        <span className="soli-btn-label">
+        <span className={props.quitArmed ? undefined : 'soli-btn-label'}>
           {props.quitArmed ? t('table.soli.quitConfirm', 'Encore pour quitter') : t('table.soli.quit', 'Quitter')}
         </span>
       </button>
@@ -69,19 +65,9 @@ export default function SoliHud(props: Props) {
           <small>{t('table.soli.moves', 'Coups')}</small>
         </div>
         <div className="soli-stat">
-          <b style={{ color: 'var(--soli-accent)' }}>{best ?? '—'}</b>
+          <b className="soli-stat-best">{best ?? '-'}</b>
           <small>{t('table.soli.best', 'Record')}</small>
         </div>
-      </div>
-
-      <div className="soli-seg" role="group" aria-label={t('table.soli.draw', 'Pioche')}>
-        {([1, 3] as const).map((d) => (
-          <button key={d} type="button" aria-pressed={drawPref === d} onClick={() => props.onDrawPref(d)}>
-            <span className="soli-btn-label">{t('table.soli.drawN', 'Pioche {n}').replace('{n}', String(d))}</span>
-            <span className="soli-btn-short">×{d}</span>
-            {drawPref === d && d !== drawCount ? ' *' : ''}
-          </button>
-        ))}
       </div>
 
       <button
@@ -93,20 +79,12 @@ export default function SoliHud(props: Props) {
       >
         <Sparkles />
         <span className="soli-btn-label">{t('table.soli.collect', 'Ranger')}</span>
-      </button>
-      <button
-        type="button"
-        className="soli-btn"
-        aria-label={t('table.soli.undo', 'Annuler')}
-        disabled={!props.canUndo}
-        onClick={props.onUndo}
-      >
-        <Undo2 />
-        <span className="soli-btn-label">{t('table.soli.undo', 'Annuler')}</span>
+        <span className="soli-count">{collectsLeft}</span>
       </button>
       <button
         type="button"
         className={props.newArmed ? 'soli-btn soli-btn-armed' : 'soli-btn soli-btn-accent'}
+        aria-label={t('table.soli.new', 'Nouvelle donne')}
         onClick={props.onNew}
       >
         <RefreshCw />
@@ -119,15 +97,14 @@ export default function SoliHud(props: Props) {
 }
 
 /** rappel des touches, affiché dès qu'on joue au clavier ou au joystick */
-export function SoliLegend() {
+export function SoliLegend({ collectsLeft }: { collectsLeft: number }) {
   const t = useT();
   const items: Array<[string, string]> = [
     ['← → ↑ ↓', t('table.soli.key.move', 'Curseur')],
     ['ENTRÉE / A', t('table.soli.key.select', 'Prendre / poser')],
     ['ÉCHAP / B', t('table.soli.key.cancel', 'Lâcher')],
     ['TAB / Y', t('table.soli.key.draw', 'Piocher')],
-    ['F / SELECT', t('table.soli.key.collect', 'Ranger')],
-    ['U / X', t('table.soli.key.undo', 'Annuler')],
+    ['F / SELECT', `${t('table.soli.key.collect', 'Ranger')} (${collectsLeft})`],
     ['N / START', t('table.soli.key.new', 'Nouvelle donne')],
   ];
   return (

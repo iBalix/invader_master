@@ -1,66 +1,46 @@
 /**
- * État de la partie : l'état courant et la pile des états précédents
- * (annulation). Les règles vivent dans lib/soliRules.ts ; ce hook ne fait que
- * les brancher sur un useReducer. Un coup refusé ne change pas la référence
- * d'état, donc ne provoque aucun rendu.
+ * État de la partie, branché sur un useReducer. Les règles vivent dans
+ * lib/soliRules.ts. Pas d'annulation (choix du bar : un coup joué est joué).
+ * Un coup refusé ne change pas la référence d'état, donc ne provoque aucun
+ * rendu.
  */
 
 import { useCallback, useReducer } from 'react';
-import { deal, draw, move, type DrawCount, type PileRef, type SoliState } from '../lib/soliRules';
+import { deal, draw, move, type PileRef, type SoliState } from '../lib/soliRules';
 
-/** l'état fait quelques centaines d'octets : 300 coups d'historique, c'est rien */
-const MAX_UNDO = 300;
-
-interface GameState {
-  cur: SoliState;
-  past: SoliState[];
-}
+/** pioche d'une seule carte à la fois (choix du bar) */
+const DRAW_COUNT = 1;
 
 type Action =
-  | { type: 'new'; seed: number; drawCount: DrawCount }
+  | { type: 'new'; seed: number }
   | { type: 'draw' }
-  | { type: 'move'; from: PileRef; idx: number; to: PileRef }
-  | { type: 'undo' };
+  | { type: 'move'; from: PileRef; idx: number; to: PileRef };
 
-function push(gs: GameState, next: SoliState | null): GameState {
-  if (!next) return gs;
-  const past = gs.past.length >= MAX_UNDO ? gs.past.slice(1) : gs.past;
-  return { cur: next, past: [...past, gs.cur] };
-}
-
-function reducer(gs: GameState, action: Action): GameState {
+function reducer(state: SoliState, action: Action): SoliState {
   switch (action.type) {
     case 'new':
-      return { cur: deal(action.seed, action.drawCount), past: [] };
+      return deal(action.seed, DRAW_COUNT);
     case 'draw':
-      return push(gs, draw(gs.cur));
+      return draw(state) ?? state;
     case 'move':
-      return push(gs, move(gs.cur, action.from, action.idx, action.to));
-    case 'undo': {
-      // pas d'annulation après la victoire : le score est acquis
-      if (gs.past.length === 0 || gs.cur.won) return gs;
-      return { cur: gs.past[gs.past.length - 1], past: gs.past.slice(0, -1) };
-    }
+      return move(state, action.from, action.idx, action.to) ?? state;
   }
 }
 
 export interface SoliGame {
   state: SoliState;
-  canUndo: boolean;
-  newGame: (seed: number, drawCount: DrawCount) => void;
+  newGame: (seed: number) => void;
   drawCard: () => void;
   moveCards: (from: PileRef, idx: number, to: PileRef) => void;
-  undo: () => void;
 }
 
-export function useSoliGame(seed: number, drawCount: DrawCount): SoliGame {
-  const [gs, dispatch] = useReducer(reducer, undefined, () => ({ cur: deal(seed, drawCount), past: [] }));
-  const newGame = useCallback((s: number, d: DrawCount) => dispatch({ type: 'new', seed: s, drawCount: d }), []);
+export function useSoliGame(seed: number): SoliGame {
+  const [state, dispatch] = useReducer(reducer, seed, (s) => deal(s, DRAW_COUNT));
+  const newGame = useCallback((s: number) => dispatch({ type: 'new', seed: s }), []);
   const drawCard = useCallback(() => dispatch({ type: 'draw' }), []);
   const moveCards = useCallback(
     (from: PileRef, idx: number, to: PileRef) => dispatch({ type: 'move', from, idx, to }),
     [],
   );
-  const undo = useCallback(() => dispatch({ type: 'undo' }), []);
-  return { state: gs.cur, canUndo: gs.past.length > 0 && !gs.cur.won, newGame, drawCard, moveCards, undo };
+  return { state, newGame, drawCard, moveCards };
 }

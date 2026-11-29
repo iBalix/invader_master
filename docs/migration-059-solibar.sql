@@ -28,8 +28,8 @@ INSERT INTO public.games
 SELECT
   'Soli Bar', 'Soli Bar',
   'Le solitaire du comptoir', 'The bar counter solitaire',
-  'Le Solitaire classique (Klondike) aux couleurs du bar : monte les quatre couleurs de l''As au Roi. Une carte touchée file toute seule à la meilleure place, on peut aussi la faire glisser ou jouer au joystick. Pioche 1 ou 3, annulation illimitée, record de la table.',
-  'Classic Solitaire (Klondike) in the bar''s colours: build the four suits from Ace to King. Tap a card and it flies to the best spot, or drag it, or play with the joystick. Draw 1 or 3, unlimited undo, table record.',
+  'Le Solitaire classique (Klondike) en pixel art : monte les quatre couleurs de l''As au Roi. Touche une carte puis sa place, ou fais-la glisser ; le joystick marche aussi. Pioche d''une carte, pas de retour en arrière, bouton Ranger 3 fois par partie, record de la table.',
+  'Classic Solitaire (Klondike) in pixel art: build the four suits from Ace to King. Tap a card then its spot, or drag it; the joystick works too. Draw one card, no going back, Collect button 3 times per game, table record.',
   NULL, NULL, ARRAY['Table']::TEXT[], 14, 1, ARRAY['1']::TEXT[],
   'web', '/table/games/solibar', NULL, false, true
 WHERE NOT EXISTS (

@@ -1,15 +1,15 @@
 # Soli Bar : le Solitaire du comptoir
 
 Cinquième jeu maison des tables tactiles, après les échecs, le blackjack,
-Flappy Bar et Bar Invaders. C'est le Solitaire classique (Klondike) aux
-couleurs du bar. Il se joue **seul, sur sa dalle**, au doigt, à la souris, au
-clavier ou au joystick.
+Flappy Bar et Bar Invaders. C'est le Solitaire classique (Klondike), en pixel
+art. Il se joue **seul, sur sa dalle**, au doigt, à la souris, au clavier ou au
+joystick.
 
 - Route : `/table/games/solibar` (plein écran, sans lobby)
 - Code : `frontend/src/tables/games/solibar/`
 - Catalogue : `docs/migration-059-solibar.sql`, jeu en **« staging uniquement »**
 - Vignette : `frontend/public/games/solibar/cover.png` (1280x720, 16:9 comme
-  les vignettes du lanceur), source vectorielle `cover.svg`
+  les vignettes du lanceur), source `cover.svg`
 
 ## Le jeu
 
@@ -19,21 +19,23 @@ seul un Roi peut aller sur une colonne vide.
 
 | Fonction | Détail |
 | --- | --- |
-| Pioche 1 ou 3 | Réglable dans la barre du haut. Le choix est gardé par la dalle. En cours de partie, il s'applique à la donne suivante (repère `*`). |
-| Annulation | Illimitée (jusqu'à 300 coups en arrière). |
-| Ranger | Envoie aux fondations tout ce qui peut y aller. Quand plus aucune carte n'est cachée, la fin se range toute seule. |
-| Score | Barème du Solitaire de Windows (standard) : +5 défausse vers colonne, +10 vers fondation, +5 par carte retournée, −15 fondation vers colonne, −100 par recyclage de la pioche (−20 en pioche 3). Bonus de temps à la victoire : 700 000 / secondes, au-delà de 30 s. |
+| Pioche | Une carte à la fois, sans option. |
+| Pas d'annulation | Un coup joué est joué. |
+| Ranger | Envoie d'un coup aux fondations tout ce qui peut y aller. **3 utilisations par partie**, le compteur est affiché sur le bouton. Exception : quand plus aucune carte n'est cachée et que la pioche est vide, la fin se range toute seule, gratuitement, parce qu'il n'y a plus rien à jouer. |
+| Score | Barème du Solitaire de Windows (standard) : +5 défausse vers colonne, +10 vers fondation, +5 par carte retournée, −15 fondation vers colonne, −100 par recyclage de la pioche. Bonus de temps à la victoire : 700 000 / secondes, au-delà de 30 s. |
 | Record | Meilleur total de la dalle, gardé localement (`localStorage`). Il n'y a pas de record du bar : le jeu n'a pas de serveur. |
 | Garde-fous | « Quitter » et « Nouvelle donne » demandent un second appui si une partie est entamée. Après 5 min sans aucun geste, retour à la veille. |
 
 ## Contrôles
 
-**Tactile / souris**
+**Tactile / souris** : aucun coup automatique, c'est le joueur qui déplace.
 
-- **Toucher une carte** : elle part toute seule vers la meilleure place, la
-  fondation d'abord, sinon une colonne. Si aucun coup n'est possible, elle
-  tremble.
-- **Glisser une carte** (ou une pile entière) : coup manuel. Un dépôt refusé
+- **Toucher une carte, puis sa destination** : la carte (ou la pile qu'elle
+  entraîne) se soulève, encadrée d'ambre. On touche ensuite la colonne ou la
+  fondation visée, sur une carte ou sur un emplacement vide. Toucher à nouveau
+  la carte soulevée la repose. Toucher une autre carte qui n'est pas une
+  destination possible la saisit à la place.
+- **Glisser une carte** (ou une pile) jusqu'à sa destination. Un dépôt refusé
   la renvoie à sa place.
 - **Toucher le talon** : piocher, ou recycler la défausse quand le talon est vide.
 
@@ -51,20 +53,26 @@ première touche, et disparaissent au premier toucher de l'écran.
 | Prendre / poser | Entrée, Espace | Bouton 1 (Ctrl gauche) | A |
 | Lâcher la sélection, puis Quitter (2 appuis) | Échap | Bouton 2 (Alt gauche) | B |
 | Piocher | Tab, T | Bouton 4 (Maj gauche) | Y |
-| Annuler le dernier coup | U, Retour arrière | | X |
-| Ranger vers les fondations | F | | Select |
+| Ranger (3 fois par partie) | F | | Select |
 | Nouvelle donne (2 appuis si partie entamée) | N, R | Start J1 (1) | Start |
 
-Reposer une carte sur sa propre pile (Entrée deux fois) joue le coup
-automatique, comme un toucher.
+Au clavier non plus, pas de coup automatique : Entrée sur la carte qu'on tient
+la repose.
 
 ## Choix techniques
 
+**Style** : pixel art, sans néon. Les cartes sont dessinées par le `CardGlyph`
+du blackjack, avec un thème propre (`art/soliTheme.tsx`) dérivé de son thème
+« pixel » : faces crème, coins carrés, police Press Start 2P. Le dos porte le
+logo du bar, un Invader en pixel art. Le tapis est un damier vert, les ombres
+sont dures, sans halo ni flou. Les déplacements avancent par à-coups
+(`steps()`), comme sur une console.
+
 Le jeu suit les conventions des autres jeux maison : React + TypeScript sous
 `frontend/src/tables/games/<jeu>/`, avec les dossiers `lib/`, `hooks/`,
-`components/`, `pages/` et `audio/`, une feuille `soli.css`, des textes i18n
-`table.soli.*` / `table.webgame.soli.*` surchargeables depuis le back-office,
-une page chargée à la demande (`lazy`), la pop-up de présentation
+`components/`, `pages/`, `audio/` et `art/`, une feuille `soli.css`, des textes
+i18n `table.soli.*` / `table.webgame.soli.*` surchargeables depuis le
+back-office, une page chargée à la demande (`lazy`), la pop-up de présentation
 (`webGameGuides.ts`) et le passage en plein écran (`TableLayout.tsx`).
 
 Il s'en écarte sur un point : **aucun backend**. Les quatre autres jeux sont
@@ -75,9 +83,9 @@ session, pas de table, pas de RLS.
 **Légèreté** (mini-PC des tables, émulateurs) :
 
 - Zéro nouvelle dépendance. Les cartes sont le dessin SVG du blackjack
-  (`CardGlyph` + thème néon), réutilisé tel quel. Les sons sont synthétisés en
-  WebAudio (aucun fichier). Les confettis viennent de `canvas-confetti`, déjà
-  utilisé par Flappy Bar.
+  (`CardGlyph`), réutilisé avec le thème de Soli Bar. Les sons sont
+  synthétisés en WebAudio (aucun fichier). Les confettis (carrés, façon
+  pixels) viennent de `canvas-confetti`, déjà utilisé par Flappy Bar.
 - Rendu **événementiel** : aucune boucle d'animation permanente. Les cartes se
   déplacent par transitions CSS sur `transform`, gérées par le GPU. Les cartes
   sont mémoïsées : un coup ne redessine que celles qui bougent. Le glisser
@@ -96,25 +104,30 @@ session, pas de table, pas de RLS.
 1. **Règles** : `scripts/check-solibar.ts`, ajouté à `npm run lint`.
    - Donne : 52 cartes distinctes, bonne répartition, même graine = même donne.
    - Règles unitaires : fondations, colonnes, Roi sur colonne vide,
-     retournement, barème, plancher à 0, pioche 1 et 3, recyclage, victoire, fin
-     automatique, priorité du toucher.
+     retournement, barème, plancher à 0, pioche et recyclage, victoire, fin
+     automatique.
    - Bot glouton sur 300 donnes : aucune carte perdue ni dupliquée, score
      jamais négatif, 24 victoires (le moteur va bien jusqu'au bout).
    - Curseur et cartes toujours dans l'écran en 1920x990, 1024x698 et 1280x920.
 2. **Navigateur** (Chromium headless, Playwright), en 1920x1080 et 1024x768 :
-   - une partie entière gagnée **par de vrais taps** (graine 4, 111 actions),
-     puis fin automatique, écran de victoire, record enregistré, Rejouer ;
+   - une partie entière gagnée **par de vrais taps, carte puis destination**
+     (graine 4, sans Ranger), puis fin automatique gratuite, écran de
+     victoire, record enregistré, Rejouer ;
+   - un toucher seul ne joue aucun coup : la carte se soulève, et un second
+     toucher dessus la repose ;
+   - Ranger : 3 utilisations, puis bouton désactivé (touche F comprise) ;
+   - plus de bouton Pioche 3 ni Annuler, et la touche U ne fait rien ;
    - glisser refusé : la carte revient à sa place ;
-   - clavier : prendre, lâcher, piocher, annuler, Quitter à double appui ;
-   - manette simulée (API Gamepad) : A, B, Y, répétition du stick ; pioche 3 en
-     éventail ;
+   - clavier : prendre, Entrée à nouveau pour lâcher, piocher, Quitter à double
+     appui ;
+   - manette simulée (API Gamepad) : A, B, Y, répétition du stick ;
    - aucune erreur JavaScript, aucun défilement (`scrollWidth` = largeur de
      l'écran).
 3. **Coût au repos**, partie en cours, 10 s sans toucher (CDP
-   `Performance.getMetrics`) : **17,6 ms de CPU au total (≈ 0,2 %)**, soit un
-   recalcul de style par seconde, celui du chrono.
-4. **Poids** : 26 Ko de JS (9,7 Ko gzip) et 5,7 Ko de CSS (1,9 Ko gzip), chargés
-   seulement à l'ouverture du jeu.
+   `Performance.getMetrics`) : **≈ 0,2 % de CPU**, soit un recalcul de style
+   par seconde, celui du chrono.
+4. **Poids** : environ 10 Ko de JS gzip et 2 Ko de CSS gzip, chargés
+   seulement à l'ouverture du jeu ; vignette PNG de 8,5 Ko.
 5. `npm run lint` (tsc back et front + contrôles des jeux) et `vite build` passent.
 
 **Pas encore testé :** sur une vraie dalle, avec un vrai joystick de borne, et
@@ -131,5 +144,4 @@ migration 059 appliquée. À vérifier sur staging.
    jeu), décocher « staging uniquement » et cocher « actif ».
 
 Pour la recette, quelques paramètres d'URL : `?seed=4` rejoue une donne
-précise (la graine 4 se gagne au tap), `?draw=3` démarre en pioche 3 et
-`?perf=lite` force le mode réduit.
+précise (elle se gagne sans Ranger) et `?perf=lite` force le mode réduit.

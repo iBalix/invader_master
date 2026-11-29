@@ -17,7 +17,7 @@
 
 import { useEffect, useRef } from 'react';
 
-export type SoliAction = 'up' | 'down' | 'left' | 'right' | 'select' | 'cancel' | 'undo' | 'draw' | 'new' | 'auto';
+export type SoliAction = 'up' | 'down' | 'left' | 'right' | 'select' | 'cancel' | 'draw' | 'new' | 'auto';
 
 const KEYS: Record<string, SoliAction> = {
   ArrowUp: 'up',
@@ -36,8 +36,6 @@ const KEYS: Record<string, SoliAction> = {
   ControlLeft: 'select',
   Escape: 'cancel',
   AltLeft: 'cancel',
-  Backspace: 'undo',
-  KeyU: 'undo',
   Tab: 'draw',
   KeyT: 'draw',
   ShiftLeft: 'draw',
@@ -49,11 +47,10 @@ const KEYS: Record<string, SoliAction> = {
 
 const DIRECTIONS: ReadonlySet<SoliAction> = new Set(['up', 'down', 'left', 'right']);
 
-/** manette standard (W3C) : croix 12-15, A 0, B 1, X 2, Y 3, Select 8, Start 9 */
+/** manette standard (W3C) : croix 12-15, A 0, B 1, Y 3, Select 8, Start 9 (X libre : pas d'annulation) */
 const PAD_BUTTONS: Record<number, SoliAction> = {
   0: 'select',
   1: 'cancel',
-  2: 'undo',
   3: 'draw',
   8: 'auto',
   9: 'new',
