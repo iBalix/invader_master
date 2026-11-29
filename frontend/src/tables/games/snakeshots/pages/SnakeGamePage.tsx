@@ -5,13 +5,10 @@
  * bandeau en haut (retour, mode, logo, score, record, vitesse, pause,
  * rejouer, son), plateau au centre, légende des consommables en bas.
  *
- * Commandes :
- *   - clavier / joystick de borne : flèches, ZQSD ou WASD ; Entrée / Espace =
- *     départ, pause, reprise, rejouer ; P / Échap = pause ; R = recommencer ;
- *     Retour arrière = choix du mode ;
- *   - manette USB : croix ou stick, A = départ / pause / rejouer, Start = pause ;
- *   - tactile / souris : glisser sur le plateau (on peut enchaîner les
- *     virages sans lever le doigt), ou toucher / cliquer d'un côté de la tête.
+ * TACTILE UNIQUEMENT (ni clavier ni manette, comme Bar Mined) : glisser sur
+ * le plateau (on peut enchaîner les virages sans lever le doigt), ou toucher
+ * d'un côté de la tête. Sur un poste de développement, la souris fait les
+ * mêmes gestes (événements pointer).
  *
  * React ne se redessine que sur un ÉVÉNEMENT de jeu (verre bu, bonus, fin) :
  * le serpent lui-même est peint par SnakeRunner sur un canevas.
@@ -31,9 +28,7 @@ import { spriteUrl } from '../art/sprites';
 import { createSnakeSfx, type SnakeSfx } from '../audio/snakeSfx';
 import { SnakeRunner } from '../engine/snakeRunner';
 import { formatScore, getBestScore, submitScore } from '../lib/bestScores';
-import { isTypingTarget, keyToAction, keyToDir } from '../lib/keys';
 import { isModeId, MODES, type Mode } from '../lib/modes';
-import { usePadInput, type PadButton } from '../lib/padInput';
 import {
   DOWN,
   EV_DIE,
@@ -266,24 +261,6 @@ function SnakeShots({ mode }: { mode: Mode }) {
     }
   };
 
-  const onConfirm = () => {
-    switch (phaseRef.current) {
-      case 'ready':
-        start(game);
-        begin();
-        break;
-      case 'playing':
-        pause();
-        break;
-      case 'paused':
-        resume();
-        break;
-      case 'dead':
-        if (panel && armed()) restart();
-        break;
-    }
-  };
-
   const onPause = () => {
     if (phaseRef.current === 'playing') pause();
     else if (phaseRef.current === 'paused') resume();
@@ -293,50 +270,6 @@ function SnakeShots({ mode }: { mode: Mode }) {
     if (phaseRef.current === 'dead' && !(panel && armed())) return;
     restart();
   };
-
-  // ----- clavier / joystick de borne
-  const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
-  keyRef.current = (e: KeyboardEvent) => {
-    if (isTypingTarget(e.target)) return;
-    const d = keyToDir(e.code);
-    if (d !== null) {
-      e.preventDefault();
-      if (e.repeat) return;
-      bump();
-      sfxRef.current?.unlock();
-      onDir(d);
-      return;
-    }
-    const action = keyToAction(e.code);
-    if (!action) return;
-    e.preventDefault();
-    if (e.repeat) return;
-    bump();
-    sfxRef.current?.unlock();
-    if (action === 'confirm') onConfirm();
-    else if (action === 'pause') onPause();
-    else if (action === 'restart') onRestart();
-    else backToLobby();
-  };
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => keyRef.current(e);
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
-
-  // ----- manette USB
-  usePadInput({
-    onDir: (d) => {
-      bump();
-      onDir(d);
-    },
-    onButton: (b: PadButton) => {
-      bump();
-      if (b === 'action') onConfirm();
-      else if (b === 'start') onPause();
-      else backToLobby();
-    },
-  });
 
   // ----- onglet masqué / fenêtre quittée : pause automatique
   const pauseRef = useRef(pause);
@@ -406,6 +339,18 @@ function SnakeShots({ mode }: { mode: Mode }) {
     sfxRef.current?.unlock();
   };
 
+  /**
+   * Boutons de la partie déclenchés à l'APPUI (pointerdown), pas au clic :
+   * juste après un glissé sur le plateau, Chrome avale le « click » d'un
+   * toucher rapide (tap qui arrête un fling). Le joueur qui glisse puis
+   * appuie aussitôt sur Pause serait ignoré.
+   */
+  const press = (fn: () => void) => (e: PointerEvent<HTMLElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    fn();
+  };
+
   /** le panneau de fin vient d'apparaître : un toucher trop rapide est ignoré */
   const whenArmed = (fn: () => void) => () => {
     if (armed()) fn();
@@ -430,7 +375,7 @@ function SnakeShots({ mode }: { mode: Mode }) {
         <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={backToLobby}
+            onPointerDown={press(backToLobby)}
             aria-label={t('table.snake.modes', 'Modes')}
             className="flex h-[64px] items-center gap-2.5 rounded-full border border-white/15 bg-table-bg-elev/85 px-6 font-display text-lg uppercase tracking-wider text-table-ink active:scale-95 max-[1300px]:px-5"
           >
@@ -487,7 +432,7 @@ function SnakeShots({ mode }: { mode: Mode }) {
           </div>
           <button
             type="button"
-            onClick={onPause}
+            onPointerDown={press(onPause)}
             disabled={phase !== 'playing' && phase !== 'paused'}
             aria-label={t('table.snake.pause', 'Pause')}
             className="flex h-[64px] w-[64px] items-center justify-center rounded-2xl border border-white/15 bg-table-bg-elev/85 text-table-ink active:scale-95 disabled:opacity-40"
@@ -496,7 +441,7 @@ function SnakeShots({ mode }: { mode: Mode }) {
           </button>
           <button
             type="button"
-            onClick={onRestart}
+            onPointerDown={press(onRestart)}
             aria-label={t('table.snake.restart', 'Rejouer')}
             className="flex h-[64px] w-[64px] items-center justify-center rounded-2xl border border-white/15 bg-table-bg-elev/85 text-table-ink active:scale-95"
           >
@@ -504,7 +449,7 @@ function SnakeShots({ mode }: { mode: Mode }) {
           </button>
           <button
             type="button"
-            onClick={() => setMuted((m) => !m)}
+            onPointerDown={press(() => setMuted((m) => !m))}
             aria-label="son"
             className="flex h-[64px] w-[64px] items-center justify-center rounded-2xl border border-white/15 bg-table-bg-elev/85 text-table-ink active:scale-95"
           >
@@ -540,10 +485,10 @@ function SnakeShots({ mode }: { mode: Mode }) {
               <div className="ss-pop flex flex-col items-center gap-3 rounded-3xl border-2 border-table-cyan/70 bg-black/70 px-12 py-7 text-center">
                 <div className="ss-logo text-[30px] text-table-cyan">{t('table.snake.ready', 'Prêt ?')}</div>
                 <div className="text-[22px] text-table-ink-soft">
-                  {t('table.snake.readyHint', 'Glisse le doigt, ou flèches / ZQSD pour partir')}
+                  {t('table.snake.readyHint', 'Glisse le doigt sur le plateau pour partir')}
                 </div>
                 <div className="text-[18px] text-table-ink-muted">
-                  {t('table.snake.readyKeys', 'Entrée / Espace : départ et pause')}
+                  {t('table.snake.readyTap', 'ou touche à côté de la tête du serpent')}
                 </div>
               </div>
             </div>
@@ -551,14 +496,20 @@ function SnakeShots({ mode }: { mode: Mode }) {
 
           {/* pause */}
           {phase === 'paused' && (
-            <div className="absolute inset-0 z-10 flex items-center justify-center rounded-[18px] bg-black/55">
+            // toucher hors des boutons du panneau : reprise
+            <div
+              className="absolute inset-0 z-10 flex items-center justify-center rounded-[18px] bg-black/55"
+              onPointerDown={(e) => {
+                if (!(e.target as HTMLElement).closest('button')) resume();
+              }}
+            >
               <div className="ss-pop flex flex-col items-center gap-5 rounded-3xl border-2 border-table-yellow bg-[#0c0820]/95 px-14 py-9 text-center">
                 <div className="ss-logo text-[40px] text-table-yellow">{t('table.snake.paused', 'Pause')}</div>
                 <div className="flex gap-4">
-                  <ArcadeButton variant="accent" size="xl" icon={<Play className="h-7 w-7" />} onClick={resume}>
+                  <ArcadeButton variant="accent" size="xl" icon={<Play className="h-7 w-7" />} onPointerDown={press(resume)}>
                     {t('table.snake.resume', 'Reprendre')}
                   </ArcadeButton>
-                  <ArcadeButton variant="ghost" size="xl" icon={<RotateCcw className="h-7 w-7" />} onClick={restart}>
+                  <ArcadeButton variant="ghost" size="xl" icon={<RotateCcw className="h-7 w-7" />} onPointerDown={press(restart)}>
                     {t('table.snake.restart', 'Rejouer')}
                   </ArcadeButton>
                 </div>
@@ -586,14 +537,13 @@ function SnakeShots({ mode }: { mode: Mode }) {
                   </div>
                 ) : null}
                 <div className="mt-2 flex gap-4">
-                  <ArcadeButton variant="accent" size="xl" icon={<RotateCcw className="h-7 w-7" />} onClick={whenArmed(restart)}>
+                  <ArcadeButton variant="accent" size="xl" icon={<RotateCcw className="h-7 w-7" />} onPointerDown={press(whenArmed(restart))}>
                     {t('table.snake.restart', 'Rejouer')}
                   </ArcadeButton>
-                  <ArcadeButton variant="ghost" size="xl" onClick={whenArmed(backToLobby)}>
+                  <ArcadeButton variant="ghost" size="xl" onPointerDown={press(whenArmed(backToLobby))}>
                     {t('table.snake.modes', 'Modes')}
                   </ArcadeButton>
                 </div>
-                <div className="text-[16px] text-table-ink-muted">{t('table.snake.overKeys', 'Entrée : rejouer · Retour arrière : modes')}</div>
               </div>
             </div>
           )}

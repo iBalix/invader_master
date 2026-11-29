@@ -3,23 +3,20 @@
  *
  * Le choix du mode en deux grandes cartes (Comptoir / Sans fond), le record
  * de la dalle pour chacun, la légende des consommables et le rappel des
- * commandes. Se pilote au doigt, au clavier / joystick de borne (gauche /
- * droite pour choisir, Entrée ou Espace pour lancer) et à la manette.
+ * gestes. Tactile uniquement (ni clavier ni manette, comme Bar Mined).
  */
 
-import { useEffect, useRef, useState } from 'react';
+
 import { useNavigate } from 'react-router-dom';
-import { Gamepad2, Keyboard, MousePointerClick, Pointer, Trophy, type LucideIcon } from 'lucide-react';
+import { Hand, MousePointerClick, Pointer, Trophy, type LucideIcon } from 'lucide-react';
 import BackButton from '../../../components/layout/BackButton';
 import HeaderBar from '../../../components/layout/HeaderBar';
 import { usePerfMode } from '../../../hooks/usePerfMode';
 import { useT } from '../../../i18n/useT';
 import { spriteUrl } from '../art/sprites';
 import { formatScore, getBestScore } from '../lib/bestScores';
-import { isTypingTarget, keyToAction, keyToDir } from '../lib/keys';
 import { MODE_ORDER, MODES, type ModeId } from '../lib/modes';
-import { usePadInput } from '../lib/padInput';
-import { GLASS, LEFT, LEMON, RIGHT, SHOT, type Dir } from '../lib/snakeEngine';
+import { GLASS, LEMON, SHOT } from '../lib/snakeEngine';
 import '../snake.css';
 
 const MODE_SUBS: Record<ModeId, string> = {
@@ -76,50 +73,7 @@ export default function SnakeLobbyPage() {
   const t = useT();
   const navigate = useNavigate();
   const perf = usePerfMode();
-  const [focus, setFocus] = useState(0);
-  const focusRef = useRef(0);
-  focusRef.current = focus;
-
   const play = (id: ModeId) => navigate(`/table/games/snakeshots/${id}`);
-
-  const move = (d: Dir) => {
-    if (d === LEFT) setFocus((f) => Math.max(0, f - 1));
-    else if (d === RIGHT) setFocus((f) => Math.min(MODE_ORDER.length - 1, f + 1));
-  };
-
-  // clavier / joystick de borne
-  const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
-  keyRef.current = (e: KeyboardEvent) => {
-    if (isTypingTarget(e.target) || e.repeat) return;
-    const d = keyToDir(e.code);
-    if (d !== null) {
-      e.preventDefault();
-      move(d);
-      return;
-    }
-    const action = keyToAction(e.code);
-    if (action === 'confirm') {
-      e.preventDefault();
-      play(MODE_ORDER[focusRef.current]);
-    } else if (action === 'back') {
-      e.preventDefault();
-      navigate('/table/games');
-    }
-  };
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => keyRef.current(e);
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
-
-  // manette USB
-  usePadInput({
-    onDir: move,
-    onButton: (b) => {
-      if (b === 'back') navigate('/table/games');
-      else play(MODE_ORDER[focusRef.current]);
-    },
-  });
 
   const controls: { icon: LucideIcon; title: string; body: string }[] = [
     {
@@ -129,18 +83,13 @@ export default function SnakeLobbyPage() {
     },
     {
       icon: MousePointerClick,
-      title: t('table.snake.ctl.tap.title', 'Toucher / clic'),
-      body: t('table.snake.ctl.tap.body', 'Touche (ou clique) à gauche, à droite, au-dessus ou au-dessous de la tête.'),
+      title: t('table.snake.ctl.tap.title', 'Toucher'),
+      body: t('table.snake.ctl.tap.body', 'Touche à gauche, à droite, au-dessus ou au-dessous de la tête.'),
     },
     {
-      icon: Keyboard,
-      title: t('table.snake.ctl.keys.title', 'Borne / clavier'),
-      body: t('table.snake.ctl.keys.body', 'Joystick, flèches ou ZQSD. Entrée / Espace : départ et pause. R : recommencer.'),
-    },
-    {
-      icon: Gamepad2,
-      title: t('table.snake.ctl.pad.title', 'Manette'),
-      body: t('table.snake.ctl.pad.body', 'Croix ou stick pour tourner, A pour partir, Start pour la pause.'),
+      icon: Hand,
+      title: t('table.snake.ctl.pause.title', 'Pause'),
+      body: t('table.snake.ctl.pause.body', 'Bouton Pause du bandeau. Touche le plateau pour reprendre.'),
     },
   ];
 
@@ -171,21 +120,18 @@ export default function SnakeLobbyPage() {
         </h2>
 
         <div className="mx-auto mt-5 grid w-full max-w-[1400px] grid-cols-2 gap-8 max-[1300px]:gap-4">
-          {MODE_ORDER.map((id, idx) => {
+          {MODE_ORDER.map((id) => {
             const mode = MODES[id];
             const best = getBestScore(id);
-            const focused = idx === focus;
             return (
               <button
                 key={id}
                 type="button"
                 onClick={() => play(id)}
-                onPointerEnter={() => setFocus(idx)}
                 className="flex flex-col items-center gap-4 rounded-3xl border-2 bg-[#0c0820]/90 px-6 py-6 text-center transition-transform duration-150 active:scale-[0.97]"
                 style={{
-                  borderColor: focused ? mode.accent : `${mode.accent}66`,
-                  boxShadow: perf.reduced ? undefined : `0 0 ${focused ? 34 : 18}px ${mode.accent}${focused ? '55' : '22'}`,
-                  transform: focused ? 'scale(1.02)' : undefined,
+                  borderColor: `${mode.accent}99`,
+                  boxShadow: perf.reduced ? undefined : `0 0 24px ${mode.accent}33`,
                 }}
               >
                 <div className="ss-logo text-[30px]" style={{ color: mode.accent }}>
@@ -217,7 +163,7 @@ export default function SnakeLobbyPage() {
         </div>
       </div>
 
-      <div className="grid shrink-0 grid-cols-4 gap-5 pt-5 max-[1300px]:grid-cols-2">
+      <div className="grid shrink-0 grid-cols-3 gap-5 pt-5">
         {controls.map(({ icon: Icon, title, body }) => (
           <div key={title} className="rounded-2xl border border-white/10 bg-table-bg-elev/70 px-5 py-4">
             <div className="mb-1.5 flex items-center gap-2 font-display text-[22px] uppercase tracking-wider text-table-ink">

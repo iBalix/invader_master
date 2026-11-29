@@ -6,8 +6,7 @@ aux couleurs du bar : le serpent boit des **pintes** pour grandir, croque des
 **citrons** pour maigrir et attrape des **shots** qui lancent l'**happy hour**
 (points doublés).
 
-Il se joue **au doigt, à la souris, au joystick / clavier de borne et à la
-manette USB**.
+**Tactile uniquement** : ni clavier ni manette, comme Bar Mined.
 
 ![Choix du mode](screenshots/snakeshots-lobby.jpg)
 ![Partie en cours (happy hour)](screenshots/snakeshots-partie.jpg)
@@ -18,7 +17,7 @@ manette USB**.
 |---|---|
 | URL | `/table/games/snakeshots` (choix du mode), `/table/games/snakeshots/<comptoir\|sansfond>` (partie) |
 | Joueurs | 1, sur sa dalle (pas de réseau entre tables) |
-| Commandes | tactile, souris, clavier / joystick de borne, manette USB |
+| Commandes | tactile uniquement |
 | Serveur | aucun : le jeu tourne entièrement dans le navigateur de la dalle |
 | Records | meilleur score par mode, **propre à chaque dalle** (localStorage `snakeshots:best:v1`) |
 | Jaquette | `frontend/public/games/snakeshots/cover.jpg` (1280×720, 16:9 comme les cartes du catalogue) ; source vectorielle `cover.svg` à côté, rendue par `scripts/render-cover.cjs` |
@@ -47,28 +46,34 @@ d'une dalle à l'autre), serpent de 4 anneaux au départ.
 | **Comptoir** | mortels (Snake classique) |
 | **Sans fond** | on ressort du côté opposé |
 
-## Commandes
+## Gestes
 
-| Action | Clavier / joystick de borne | Manette USB | Tactile / souris |
-|---|---|---|---|
-| Tourner | flèches, **ZQSD** (AZERTY) ou WASD | croix ou stick gauche | **glisser** sur le plateau (on enchaîne les virages sans lever le doigt), ou **toucher / cliquer** à gauche, à droite, au-dessus ou au-dessous de la tête |
-| Départ | une direction, Entrée ou Espace | une direction ou A | glisser ou toucher |
-| Pause / reprise | Entrée, Espace, P ou Échap | Start (A reprend) | bouton Pause du bandeau ; toucher le plateau reprend |
-| Recommencer | R | — | bouton du bandeau |
-| Rejouer après la fin | Entrée / Espace | A | bouton « Rejouer » |
-| Retour au choix du mode | Retour arrière | Select / Back | bouton « Modes » |
+| Geste | Action |
+|---|---|
+| **Glisser** sur le plateau | tourner (on enchaîne les virages sans lever le doigt) |
+| **Toucher** à gauche, à droite, au-dessus ou au-dessous de la tête | tourner de ce côté |
+| Glisser ou toucher au départ | lancer la partie |
+| Bouton **Pause** du bandeau | pause ; toucher le plateau reprend |
+| Boutons du bandeau / du panneau de fin | rejouer, modes, son |
 
-Dans le lobby : gauche / droite pour choisir le mode, Entrée / Espace (ou A)
-pour lancer, Retour arrière pour revenir aux jeux.
+Les boutons de la partie (Pause, Rejouer, Modes, son) réagissent à
+l'**appui** du doigt, pas au « clic » : juste après un glissé, Chrome avale
+le clic d'un toucher rapide, et le joueur qui glisse puis appuie aussitôt
+sur Pause serait ignoré (constaté en test). En pause, toucher n'importe où
+hors des boutons du panneau reprend la partie.
 
-**File des directions** : 2 coups au plus sont mis en attente entre deux pas.
-Un coup qui ferait faire demi-tour (ou qui répète le précédent) est refusé :
-un double appui rapide « haut puis gauche » en allant à droite enchaîne les
-deux virages au lieu de faire mordre le serpent.
+Aucun écouteur clavier ni sondage de manette. Sur un poste de
+développement, la souris fait les mêmes gestes (clic = toucher, clic
+glissé = glisser).
+
+**File des directions** : 2 virages au plus sont mis en attente entre deux
+pas. Un virage qui ferait faire demi-tour (ou qui répète le précédent) est
+refusé : deux glissés rapides « haut puis gauche » en allant à droite
+enchaînent les deux virages au lieu de faire mordre le serpent.
 
 La pause se déclenche seule si l'onglet est masqué ou si la fenêtre perd le
-focus. Le panneau de fin ignore les entrées pendant 0,6 s (pas de « Rejouer »
-involontaire en martelant le bouton).
+focus. Le panneau de fin ignore les touchers pendant 0,6 s (pas de « Rejouer »
+involontaire).
 
 ## Choix techniques (ultra-léger)
 
@@ -86,8 +91,7 @@ involontaire en martelant le bouton).
   ces tableaux. La fonction de frame, les couleurs et les images sont créées
   une fois. Rejouer remet les mêmes tableaux à zéro.
 - **Rien ne tourne hors partie** : en attente, en pause ou après la fin, la
-  boucle est arrêtée (0 frame/s mesuré). La manette n'est sondée que si une
-  manette est branchée (`gamepadconnected`).
+  boucle est arrêtée (0 frame/s mesuré).
 - **React ne se redessine que sur un événement de jeu** (pinte bue, bonus,
   fin), jamais à chaque frame.
 - **Plein écran adaptatif** : la taille des cases est recalculée par un
@@ -109,8 +113,6 @@ frontend/src/tables/games/snakeshots/
 ├── lib/snakeEngine.ts       moteur pur (pas de jeu, file des directions, consommables)
 ├── lib/modes.ts             Comptoir / Sans fond
 ├── lib/bestScores.ts        records de la dalle (localStorage)
-├── lib/keys.ts              clavier / joystick de borne
-├── lib/padInput.ts          manettes USB (Gamepad API, détection de front)
 ├── engine/snakeRunner.ts    boucle à pas fixe + rendu Canvas 2D
 ├── art/sprites.ts           icônes SVG pinte / citron / shot
 ├── audio/snakeSfx.ts        sons WebAudio
@@ -149,23 +151,21 @@ présentation dans `lib/webGameGuides.ts`, textes FR / EN dans
   l'occupation, les consommables jamais sous le serpent ni superposés, la
   cadence bornée, et que les tableaux du moteur restent les mêmes objets
   (zéro allocation). ≈ 13 millions de vérifications, ~1,5 s.
-- Navigateur (Chromium headless, serveur Vite local) :
-  - lobby au clavier (droite + Entrée → Sans fond), au toucher, à la manette ;
-  - départ par flèche, ZQSD, glissé, toucher et clic souris ;
-  - pause / reprise à l'Espace et à l'Entrée, recommencer à R ;
-  - fin au mur en mode Comptoir, panneau « Dernière tournée ! », Entrée
+- Navigateur (Chromium headless, écran tactile émulé, serveur Vite local) :
+  - lobby : toucher une carte lance le mode ;
+  - départ au glissé et au toucher, virages au glissé enchaîné ;
+  - pause par le bouton du bandeau juste après un glissé, reprise en
+    touchant le plateau ou par « Reprendre » ;
+  - fin au mur en mode Comptoir, panneau « Dernière tournée ! », « Rejouer »
     relance une partie vierge ; traversée des bords en mode Sans fond ;
-  - manette simulée (Gamepad API) : croix = départ, Start = pause,
-    A = reprise / rejouer, stick = virage ;
+  - le clavier n'a plus aucun effet (flèches, Entrée, Espace) ;
   - mesure des frames : **0 frame/s** en attente et en pause, 60 en partie ;
   - 16:9 en 1920×1080, 4:3 en 1440×1080 et 1024×768 : aucune barre de
     défilement, plateau entier à l'écran ;
   - mode inconnu dans l'URL : retour au choix du mode ;
   - aucune erreur JavaScript dans la console.
-- **À valider sur une vraie dalle / borne** : le seuil de glissé (28 px), la
-  vitesse maximale (65 ms par case) et le mapping du joystick de la borne
-  (s'il est câblé en manette plutôt qu'en clavier, vérifier les numéros de
-  boutons).
+- **À valider sur une vraie dalle** : le seuil de glissé (28 px) et la
+  vitesse maximale (65 ms par case).
 
 ## Pistes pour plus tard
 

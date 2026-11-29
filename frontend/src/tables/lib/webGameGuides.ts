@@ -23,7 +23,6 @@ import {
   Coins,
   Crosshair,
   Eye,
-  Gamepad2,
   Hand,
   Layers,
   Pointer,
@@ -151,7 +150,7 @@ const SNAKE: WebGameGuide = {
   accent: '#33E2FF',
   facts: [
     { icon: Users, key: 'table.webgame.snake.fact.players' },
-    { icon: Gamepad2, key: 'table.webgame.snake.fact.controls' },
+    { icon: Hand, key: 'table.webgame.snake.fact.controls' },
     { icon: Trophy, key: 'table.webgame.snake.fact.records' },
   ],
   steps: [

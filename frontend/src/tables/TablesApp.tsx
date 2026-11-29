@@ -13,7 +13,7 @@
  *   /table/menu         -> carte (commande)
  *   /table/games        -> liste jeux
  *   /table/play         -> partie quiz/battle jouee depuis la borne
- *   /table/games/snakeshots[/:mode] -> Snake & Shots (snake solo, 100 % local, clavier/borne/manette/tactile)
+ *   /table/games/snakeshots[/:mode] -> Snake & Shots (snake solo, 100 % local, tactile uniquement)
  *
  * Si aucun hostname n'est connu (URL ni localStorage), on force /table/setup.
  */
