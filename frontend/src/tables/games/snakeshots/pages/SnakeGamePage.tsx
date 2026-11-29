@@ -201,8 +201,8 @@ function SnakeShots({ mode }: { mode: Mode }) {
     let ro: ResizeObserver | null = null;
     if (main) {
       const fit = () => {
-        const r = main.getBoundingClientRect();
-        setBoardSize(runner.resize(r.width - FRAME_PAD * 2, r.height - FRAME_PAD * 2));
+        // taille de mise en page (insensible à un transform: scale d'un parent)
+        setBoardSize(runner.resize(main.clientWidth - FRAME_PAD * 2, main.clientHeight - FRAME_PAD * 2));
       };
       fit();
       ro = new ResizeObserver(fit);
