@@ -1,6 +1,8 @@
 /**
- * Saisie du pseudo avant de jouer (clavier tactile système), comme la modale
- * de Flappy Bar : c'est sous ce nom que la partie entre au classement du bar.
+ * Saisie du pseudo avant chaque partie (clavier tactile système) : c'est sous
+ * ce nom que la partie entre au classement du bar. Préremplie avec le pseudo
+ * de la partie précédente de la même visite (`initial`), jamais avec un
+ * pseudo enregistré : rien n'est gardé sur la dalle.
  */
 
 import { useEffect, useState } from 'react';
@@ -8,22 +10,24 @@ import { Play } from 'lucide-react';
 import ArcadeButton from '../../../components/ui/ArcadeButton';
 import ArcadeModal from '../../../components/ui/ArcadeModal';
 import { useT } from '../../../i18n/useT';
-import { getPseudo, isValidPseudo } from '../lib/pseudo';
+import { isValidPseudo } from '../lib/pseudo';
 
 interface Props {
   open: boolean;
+  /** pseudo de la partie précédente, dans la même visite ('' sinon) */
+  initial: string;
   onSubmit: (pseudo: string) => void;
   onClose: () => void;
 }
 
-export default function PseudoModal({ open, onSubmit, onClose }: Props) {
+export default function PseudoModal({ open, initial, onSubmit, onClose }: Props) {
   const t = useT();
-  const [pseudo, setPseudo] = useState<string>(() => getPseudo());
+  const [pseudo, setPseudo] = useState<string>(initial);
 
-  // à chaque ouverture, on repart du dernier pseudo connu de la dalle
+  // à chaque ouverture, on repart du pseudo de la partie précédente
   useEffect(() => {
-    if (open) setPseudo(getPseudo());
-  }, [open]);
+    if (open) setPseudo(initial);
+  }, [open, initial]);
 
   const valid = isValidPseudo(pseudo);
   const showHint = pseudo.trim().length > 0 && !valid;

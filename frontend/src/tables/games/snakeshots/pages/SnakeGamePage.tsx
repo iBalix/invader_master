@@ -14,7 +14,8 @@
  * Classement du bar (toutes tables) : chaque partie part d'une graine
  * signée par le serveur (POST /public/snakeshots/deal) ; les virages sont
  * journalisés et envoyés en fin de partie avec le pseudo (demandé avant
- * CHAQUE partie, prérempli avec le dernier), le serveur rejoue
+ * CHAQUE partie, prérempli avec celui de la partie précédente, jamais
+ * enregistré sur la dalle), le serveur rejoue
  * la partie et recompte le score (cf. backend/src/games/snakeshots). Sans
  * réseau, la partie se joue quand même, hors classement.
  *
@@ -39,7 +40,7 @@ import { SnakeRunner } from '../engine/snakeRunner';
 import { useBarRecords } from '../../../hooks/useBarRecords';
 import { formatScore } from '../lib/format';
 import PseudoModal from '../components/PseudoModal';
-import { getPseudo, isValidPseudo, savePseudo } from '../lib/pseudo';
+import { isValidPseudo } from '../lib/pseudo';
 import { recordsKey, snakeApi, type SnakeDeal, type SnakeRecordResult } from '../lib/snakeApi';
 import { isModeId, MODES, type Mode } from '../lib/modes';
 import {
@@ -152,7 +153,8 @@ function SnakeShots({ mode }: { mode: Mode }) {
   };
   const [hud, setHud] = useState<Hud>(() => hudOf(game));
   const [ranking, setRanking] = useState<Ranking | null>(null);
-  const [pseudo, setPseudo] = useState(getPseudo);
+  // pseudo de cette visite seulement : jamais enregistré, effacé en quittant le jeu
+  const [pseudo, setPseudo] = useState('');
   const ranked = isValidPseudo(pseudo);
   // classement du bar de ce mode : le premier, et la ligne du joueur s'il y figure
   const { items: barRecords, reload: reloadRecords } = useBarRecords(recordsKey(mode.id), 50);
@@ -371,7 +373,6 @@ function SnakeShots({ mode }: { mode: Mode }) {
 
   /** pseudo validé : la partie attend le premier virage */
   const onPseudo = (value: string) => {
-    savePseudo(value);
     setPseudo(value);
     setPhase('ready');
   };
@@ -710,7 +711,7 @@ function SnakeShots({ mode }: { mode: Mode }) {
       {/* pseudo, avant chaque partie : c'est sous ce nom qu'elle entre au classement du bar.
           Rendue seulement pendant la saisie : retirée d'un coup à la validation, sans
           fondu qui intercepterait le premier toucher sur la croix. */}
-      {phase === 'pseudo' && <PseudoModal open onSubmit={onPseudo} onClose={backToLobby} />}
+      {phase === 'pseudo' && <PseudoModal open initial={pseudo} onSubmit={onPseudo} onClose={backToLobby} />}
     </div>
   );
 }

@@ -97,16 +97,14 @@ bas.
 
 - **Pseudo** : demandé au début de **chaque partie** (fenêtre « Ton
   pseudo » sur la page de partie, clavier tactile système, 2 à 16
-  caractères), y compris après « Rejouer ». Il est prérempli avec le dernier
-  pseudo de la dalle : un seul toucher sur « C'est parti » pour enchaîner,
-  ou on le change quand le joueur change. La croix X ramène aux modes. Même
-  mémoire que les échecs, le blackjack et Flappy Bar (`invaderChessPseudo`).
-  La fenêtre disparaît d'un coup à la validation (pas de fondu), pour que le
-  premier toucher sur la croix soit bien pris. Un pseudo n'est pas un compte : c'est assumé, comme pour les
-  autres jeux.
+  caractères), y compris après « Rejouer », où il est prérempli avec celui
+  de la partie précédente. Il n'est **jamais enregistré sur la dalle** (ni
+  localStorage ni sessionStorage) : il s'efface dès qu'on quitte le jeu, et
+  le joueur suivant repart d'un champ vide. La croix X ramène aux modes. La
+  fenêtre disparaît d'un coup à la validation (pas de fondu), pour que le
+  premier toucher sur la croix soit bien pris.
 - **Lobby** : à droite, les records du bar (8 premiers : rang, pseudo,
-  score, date), un onglet par mode ; la ligne du dernier pseudo de la dalle
-  est entourée de cyan. Chaque carte de mode affiche le record du bar. Mise à jour en direct
+  score, date), un onglet par mode. Chaque carte de mode affiche le record du bar. Mise à jour en direct
   (topic temps réel `snakeshots/<mode>:records`, sondage de secours 15 s).
 - **Fin de partie** : « Nouveau record du bar ! », « Nouveau record perso ·
   3e du bar » ou « Ton record : … · 5e du bar ». Sans réseau,
@@ -176,7 +174,7 @@ frontend/src/tables/games/snakeshots/
 ├── lib/snakeEngine.ts       moteur pur (pas de jeu, file des directions, consommables)
 ├── lib/modes.ts             Comptoir / Sans fond
 ├── lib/snakeApi.ts          graine signée, envoi au classement du bar
-├── lib/pseudo.ts            pseudo du joueur (même mémoire que les autres jeux)
+├── lib/pseudo.ts            validation du pseudo (jamais enregistré sur la dalle)
 ├── lib/format.ts            affichage des scores
 ├── components/DirPad.tsx    croix directionnelle tactile (façon Bar Invaders)
 ├── components/PseudoModal.tsx  saisie du pseudo
@@ -232,8 +230,10 @@ de cette branche soit déployé avec le front.
   vérifications, ~1,5 s. `check-flap-sim.js` vérifie que les deux copies du
   moteur sont identiques.
 - Navigateur (Chromium headless, écran tactile émulé, serveur Vite local) :
-  - pseudo : demandé en arrivant sur la partie (prérempli avec le dernier),
-    redemandé après « Rejouer » (prérempli avec le nouveau), croix X =
+  - pseudo : champ vide en arrivant sur la partie, redemandé après
+    « Rejouer » (prérempli avec celui de la partie), rien dans le
+    localStorage ni le sessionStorage, champ de nouveau vide après être
+    sorti du jeu ; croix X =
     retour aux modes ; un toucher sur la croix 80 ms après « C'est parti »
     lance bien la partie ;
   - classement du lobby : contour cyan de la ligne du joueur entier (le haut
