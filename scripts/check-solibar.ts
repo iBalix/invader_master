@@ -12,6 +12,9 @@
  *    chaque coup, score jamais négatif, et des victoires (le moteur sait
  *    terminer une partie). La fin automatique est vérifiée au passage.
  * 4. Géométrie : les 52 cartes tiennent dans l'écran, en 16:9 comme en 4:3.
+ * 6. Indice et blocage : une position bloquée est reconnue, une carte jouable
+ *    dans la pioche la débloque, et un bot qui ne joue QUE les indices finit
+ *    toujours (victoire ou blocage détecté), sans tourner en rond.
  * 5. Journal (validation serveur des records) : une partie gagnée par le bot,
  *    encodée puis rejouée, retombe sur le même état et le même nombre de
  *    coups ; un journal trafiqué, tronqué ou illisible est refusé.
@@ -26,6 +29,8 @@ import {
   type LogEntry,
   canAutoComplete,
   canMove,
+  findHint,
+  isStuck,
   deal,
   draw,
   fullDeck,
@@ -293,6 +298,49 @@ console.log('5. journal et rejeu');
   check(applyEntry(d, 'n\'importe quoi') === null, 'entrée illisible refusée');
   check(applyEntry(d, 'f0.0>t1') === null, 'fondation vide : rien à prendre');
   check(replay(3, 1, ['D', 'w.0>f9']) === null, 'fondation inexistante refusée');
+}
+
+// ---------------------------------------------------------------- 6. indice
+console.log('6. indice et blocage');
+{
+  const st = blank();
+  st.tableau[0] = { down: ['Ks'], up: ['2h'] };
+  st.stock = ['9c'];
+  check(isStuck(st), 'position bloquée reconnue');
+  const st2 = { ...st, stock: ['9c', 'Ah'] };
+  check(!isStuck(st2) && findHint(st2)?.kind === 'draw', 'As dans la pioche : indice « pioche »');
+  const st3 = { ...st, waste: ['Ah'] };
+  const h3 = findHint(st3);
+  check(h3?.kind === 'move' && h3.from.kind === 'waste' && h3.to.kind === 'foundation', 'As sur la défausse : indice vers la fondation');
+
+  let won = 0;
+  let stuck = 0;
+  let unlockOnly = 0;
+  let loops = 0;
+  let illegal = 0;
+  for (let seed = 1; seed <= 300; seed += 1) {
+    let s = deal(seed, 1);
+    let n = 0;
+    while (!s.won && n < 3000) {
+      const h = findHint(s);
+      if (!h) break;
+      const next = h.kind === 'draw' ? draw(s) : move(s, h.from, h.idx, h.to);
+      if (!next) {
+        illegal += 1;
+        break;
+      }
+      s = next;
+      n += 1;
+    }
+    if (s.won) won += 1;
+    else if (isStuck(s)) stuck += 1;
+    else if (n < 3000) unlockOnly += 1; // reste un coup de dernier recours (redescendre)
+    else loops += 1;
+  }
+  console.log(`   ${won} victoires, ${stuck} blocages détectés, ${unlockOnly} « redescendre une carte », ${loops} sans fin / 300`);
+  check(illegal === 0, 'tous les indices sont des coups légaux');
+  check(won > 0, 'suivre les indices mène à des victoires');
+  check(loops === 0, 'les indices ne tournent jamais en rond');
 }
 
 if (failures > 0) {

@@ -18,7 +18,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { RotateCcw } from 'lucide-react';
 import SoliCard, { MOVE_MS } from './SoliCard';
-import { fullDeck, pickable, type PileRef, type SoliState } from '../lib/soliRules';
+import { fullDeck, pickable, type Hint, type PileRef, type SoliState } from '../lib/soliRules';
 import { computeLayout, dropZones, overlap, placeCards, type SoliLayout } from '../lib/soliLayout';
 import { BACK_CSS } from '../art/SoliCardFace';
 
@@ -45,6 +45,8 @@ interface Props {
   dealKey: number;
   reduced: boolean;
   held: Held | null;
+  /** indice affiché : carte(s) à jouer en jaune, destination en cyan */
+  hint: Hint | null;
   /** appui bref sur une carte visible ; false = refusé (la carte tremble) */
   onTapCard: (pile: PileRef, idx: number) => boolean;
   /** appui sur un emplacement vide (fondation, colonne) */
@@ -89,6 +91,7 @@ export default function SoliBoard({
   dealKey,
   reduced,
   held,
+  hint,
   onTapCard,
   onTapStock,
   onTapSlot,
@@ -150,6 +153,24 @@ export default function SoliBoard({
   }, [phase, state.tableau]);
 
   const heldIds = useMemo(() => new Set(held ? pickable(state, held.pile, held.idx) : []), [held, state]);
+
+  // indice : cartes à jouer, et carte (ou emplacement vide) de destination
+  const hintMarks = useMemo(() => {
+    const src = new Set<string>();
+    let dstCard: string | null = null;
+    let dstSlot: string | null = null;
+    if (hint?.kind === 'draw') {
+      const top = state.stock[state.stock.length - 1];
+      if (top) src.add(top);
+      else dstSlot = 'stock'; // talon vide : c'est le recyclage qu'on montre
+    } else if (hint) {
+      pickable(state, hint.from, hint.idx).forEach((id) => src.add(id));
+      const pile = hint.to.kind === 'foundation' ? state.foundations[hint.to.index] : state.tableau[(hint.to as { index: number }).index].up;
+      dstCard = pile[pile.length - 1] ?? null;
+      if (!dstCard) dstSlot = `${hint.to.kind}${(hint.to as { index: number }).index}`;
+    }
+    return { src, dstCard, dstSlot };
+  }, [hint, state]);
 
   // un glisser interrompu par un démontage ne laisse pas de rAF orphelin
   useEffect(() => () => {
@@ -288,6 +309,7 @@ export default function SoliBoard({
           w={layout.cardW}
           faceUp={stacked ? false : p.faceUp}
           held={heldIds.has(id)}
+          hint={hintMarks.src.has(id) ? 'src' : hintMarks.dstCard === id ? 'dst' : undefined}
           onFoundation={!stacked && p.pile.kind === 'foundation'}
           delay={delays.get(id) ?? 0}
         />,
@@ -316,6 +338,7 @@ export default function SoliBoard({
         <>
           <div
             data-slot="stock"
+            data-hint={hintMarks.dstSlot === 'stock' ? 'dst' : undefined}
             data-full={state.stock.length > 0 ? '' : undefined}
             className="soli-slot soli-slot-stock"
             style={{ ...slotStyle, transform: `translate(${layout.stock.x}px, ${layout.stock.y}px)` }}
@@ -331,6 +354,7 @@ export default function SoliBoard({
             <div
               key={pileKey({ kind: 'foundation', index: i })}
               data-slot={`foundation${i}`}
+              data-hint={hintMarks.dstSlot === `foundation${i}` ? 'dst' : undefined}
               className="soli-slot soli-slot-label"
               style={{ ...slotStyle, fontSize: layout.cardW * 0.42, transform: `translate(${f.x}px, ${f.y}px)` }}
             >
@@ -341,6 +365,7 @@ export default function SoliBoard({
             <div
               key={pileKey({ kind: 'tableau', index: i })}
               data-slot={`tableau${i}`}
+              data-hint={hintMarks.dstSlot === `tableau${i}` ? 'dst' : undefined}
               className="soli-slot soli-slot-label soli-slot-faint"
               style={{ ...slotStyle, fontSize: layout.cardW * 0.42, transform: `translate(${t.x}px, ${t.y}px)` }}
             >

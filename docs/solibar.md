@@ -24,14 +24,30 @@ seul un Roi peut aller sur une colonne vide.
 | --- | --- |
 | Pioche | Une carte à la fois, sans option. |
 | Pas d'annulation | Un coup joué est joué. |
-| Ranger | Envoie d'un coup aux fondations tout ce qui peut y aller. **3 utilisations par partie**, le compteur est affiché sur le bouton. Exception : quand plus aucune carte n'est cachée et que la pioche est vide, la fin se range toute seule, gratuitement, parce qu'il n'y a plus rien à jouer. |
-| Coups | Chaque pioche, recyclage ou déplacement compte pour un coup, y compris ceux joués par Ranger. |
+| Indice | **3 par partie**, compteur sur le bouton. Montre un coup utile **sans le jouer** : la carte à jouer pulse en jaune, sa destination en cyan (ou le talon s'il faut piocher). À la toute fin, quand plus aucune carte n'est cachée et que la pioche est vide, les cartes montent seules aux fondations : il n'y a plus rien à jouer. |
+| Partie bloquée | Quand plus aucun coup utile n'existe, même en faisant défiler toute la pioche, un écran « Plus aucun coup possible » l'annonce, puis une **nouvelle donne part automatiquement** au bout de 6 s (ou tout de suite avec le bouton). Une partie bloquée n'entre pas au classement. |
+| Coups | Chaque pioche, recyclage ou déplacement compte pour un coup (la montée automatique de la fin aussi). |
 | Classement | À la fin d'une partie gagnée, le joueur entre son pseudo. Il entre au **classement du bar, au nombre de coups : le moins de coups gagne, le temps ne compte pas** (il est affiché en information). Un pseudo n'y figure qu'une fois, avec sa meilleure partie. À égalité de coups, le plus ancien passe devant. |
 | Garde-fous | « Quitter » et « Nouvelle donne » demandent un second appui si une partie est entamée (le bouton passe au rouge : « Confirmer ? »). Après 5 min sans aucun geste, retour à la veille. |
 
-La barre du haut affiche, de gauche à droite : **Ranger** et **Nouvelle donne**,
-puis le logo, les coups, le temps et le record du bar (nombre de coups et
-pseudo), et enfin **Quitter**, à droite.
+La barre du haut affiche **Indice** (violet) et **Nouvelle donne** (magenta) à
+gauche, deux boutons de même taille. Au milieu de l'écran : le logo, les
+coups, le temps et le record du bar (nombre de coups et pseudo). **Quitter**
+est à droite.
+
+**Coup « utile »** (indice et détection de blocage, `findHint` / `isStuck`
+dans `soliRules.ts`), par ordre de priorité :
+1. monter une carte aux fondations ;
+2. déplacer une pile qui découvre une carte cachée ;
+3. sortir la carte du dessus de la défausse ;
+4. dégager une carte qui peut monter ;
+5. piocher vers une carte jouable du talon ;
+6. déplacer une pile pour libérer une place à une carte en attente.
+
+En dernier recours, on peut redescendre une carte d'une fondation pour
+débloquer la suite. Les allers-retours d'une pile entre deux colonnes ne
+comptent pas. Testé sur 300 donnes en ne jouant que les indices : jamais de
+boucle, 91 victoires.
 
 ## Contrôles (tactile uniquement)
 
@@ -129,6 +145,11 @@ fin).
      retournement, pioche et recyclage, victoire, fin automatique.
    - Bot glouton sur 300 donnes : aucune carte perdue ni dupliquée.
    - Cartes toujours dans l'écran en 16:9 et en 4:3.
+   - **Indice et blocage** :
+     - une position bloquée est reconnue, une carte jouable dans la pioche la
+       débloque ;
+     - un bot qui ne joue que les indices finit toujours (victoire ou blocage
+       détecté), sans jamais tourner en rond.
    - **Journal** : 5 parties gagnées, encodées puis rejouées, retombent sur le
      même état et le même nombre de coups. Un journal trafiqué, tronqué, ou
      rejoué sur une autre graine est refusé.
@@ -147,8 +168,14 @@ fin).
    - pseudo saisi, puis envoi au serveur vérifié : graine, ticket, pseudo et
      journal de 112 coups ;
    - classement affiché avec la ligne du joueur et son rang ;
-   - ordre des boutons Ranger | Nouvelle donne | Quitter, Ranger et Nouvelle
-     donne de taille identique ;
+   - ordre des boutons Indice | Nouvelle donne | Quitter, les deux premiers de
+     même taille ;
+   - centre de la barre exactement au milieu de l'écran, contenu des boutons
+     centré, en 16:9 et en 4:3 ;
+   - Indice : la carte et sa destination s'allument, aucun coup n'est joué,
+     le compteur passe de 3 à 0 puis le bouton se désactive ;
+   - partie bloquée rejouée au toucher (44 coups) : écran « Plus aucun coup
+     possible », puis nouvelle donne automatique ;
    - retournement de la pioche vérifié image par image, sur des pioches
      successives (de gauche à droite à chaque carte) ;
    - aucune erreur JavaScript.
@@ -177,6 +204,5 @@ fin).
 3. Une fois validé : pousser sur `main`, puis dans le back-office (fiche du
    jeu), décocher « staging uniquement » et cocher « actif ».
 
-Pour la recette : `?seed=4` rejoue une donne précise (elle se gagne sans
-Ranger, mais reste **hors classement**, puisqu'elle n'est pas signée par le
+Pour la recette : `?seed=4` rejoue une donne précise (elle se gagne, mais reste **hors classement**, puisqu'elle n'est pas signée par le
 serveur), et `?perf=lite` force le mode réduit.

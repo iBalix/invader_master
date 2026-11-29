@@ -16,8 +16,10 @@
  *   - pioche d'une carte à la fois, pas d'annulation ;
  *   - aucun coup automatique au toucher : le joueur glisse la carte, ou la
  *     touche puis touche sa destination ;
- *   - « Ranger » (tout ce qui peut monter aux fondations) : 3 fois par partie.
- *     Seule la toute fin, quand plus aucune carte n'est cachée, se range seule.
+ *   - « Indice » : montre un coup possible sans le jouer, 3 fois par partie ;
+ *   - la toute fin, quand plus aucune carte n'est cachée, se range seule ;
+ *   - plus aucun coup possible (même en faisant défiler la pioche) : la partie
+ *     est annoncée bloquée et une nouvelle donne part automatiquement.
  *
  * Paramètres d'URL (tests, recette) :
  *   ?seed=12345   rejoue une donne précise (hors classement)
@@ -39,15 +41,21 @@ import RetroLoader from '../../../components/ui/RetroLoader';
 import SoliBoard, { type Held } from '../components/SoliBoard';
 import SoliHud from '../components/SoliHud';
 import SoliEndScreen, { type SoliResult } from '../components/SoliEndScreen';
+import SoliStuckScreen from '../components/SoliStuckScreen';
 import { createSoliSfx, type SoliSfx } from '../audio/soliSfx';
 import { useSoliGame } from '../hooks/useSoliGame';
 import {
   canAutoComplete,
   canMove,
+  findHint,
+  findUnlock,
+  isStuck,
   nextFoundationMove,
   pickable,
   randomSeed,
   samePile,
+  type CardId,
+  type Hint,
   type PileRef,
   type SoliState,
 } from '../lib/soliRules';
@@ -59,8 +67,10 @@ const EXIT_PATH = '/table/games';
 const IDLE_MS = 5 * 60_000;
 const CONFIRM_MS = 3000;
 const AUTO_STEP_MS = 110;
-/** nombre d'utilisations de « Ranger » par partie */
-const COLLECTS_PER_GAME = 3;
+/** nombre d'indices par partie */
+const HINTS_PER_GAME = 3;
+/** durée d'affichage d'un indice (3 pulsations) */
+const HINT_MS = 2600;
 
 interface Deal {
   seed: number;
@@ -116,7 +126,8 @@ export default function SoliGamePage() {
   const [dealKey, setDealKey] = useState(0);
   const [held, setHeld] = useState<Held | null>(null);
   const [autoRunning, setAutoRunning] = useState(false);
-  const [collectsLeft, setCollectsLeft] = useState(COLLECTS_PER_GAME);
+  const [hintsLeft, setHintsLeft] = useState(HINTS_PER_GAME);
+  const [hint, setHint] = useState<Hint | null>(null);
   const [result, setResult] = useState<SoliResult | null>(null);
   const [barBest, setBarBest] = useState<{ pseudo: string; score: number } | null>(null);
   const [quitArmed, armQuit] = useArmed();
@@ -126,6 +137,9 @@ export default function SoliGamePage() {
   const clockRef = useRef<HTMLElement>(null);
   const startedAt = useRef<number | null>(null);
   const dealRequest = useRef(0);
+  /** carte redescendue sur conseil de l'indice : l'indice suivant ne la remonte pas */
+  const unlockedCard = useRef<CardId | undefined>(undefined);
+  const hintTimer = useRef(0);
 
   useEffect(() => {
     sfx.current = createSoliSfx();
@@ -150,7 +164,9 @@ export default function SoliGamePage() {
     setHeld(null);
     setResult(null);
     setAutoRunning(false);
-    setCollectsLeft(COLLECTS_PER_GAME);
+    setHintsLeft(HINTS_PER_GAME);
+    setHint(null);
+    unlockedCard.current = undefined;
     startedAt.current = null;
     if (clockRef.current) clockRef.current.textContent = '0:00';
     const apply = (d: Deal) => {
@@ -218,6 +234,16 @@ export default function SoliGamePage() {
     return () => window.clearTimeout(t);
   }, [state.won, state.moves, result, deal, game.log, reduced]);
 
+  // ----- un indice s'efface au coup suivant (ou après HINT_MS)
+  useEffect(() => {
+    setHint(null);
+  }, [state]);
+  useEffect(() => () => window.clearTimeout(hintTimer.current), []);
+
+  // ----- partie bloquée : plus aucun coup utile, même en faisant défiler la
+  // pioche. Écran d'annonce, puis nouvelle donne automatique.
+  const stuck = deal !== null && !autoRunning && result === null && isStuck(state);
+
   // ----- rangement : un coup vers les fondations toutes les 110 ms.
   // Gratuit et automatique seulement pour la toute fin (plus rien de caché,
   // talon et défausse vides) : il n'y a alors plus rien à jouer.
@@ -246,18 +272,29 @@ export default function SoliGamePage() {
     if (armQuit(inProgress)) navigate(EXIT_PATH);
   };
 
-  const canCollect =
-    deal !== null && !state.won && !autoRunning && collectsLeft > 0 && nextFoundationMove(state) !== null;
+  const canHint = deal !== null && !state.won && !autoRunning && !stuck && hintsLeft > 0;
 
-  /** « Ranger » : consomme une des 3 utilisations de la partie */
-  const collect = () => {
-    if (!canCollect) {
+  /** « Indice » : montre un coup possible (sans le jouer), 3 fois par partie */
+  const showHint = () => {
+    if (!canHint) {
+      sfx.current?.play('error');
+      return;
+    }
+    let h = findHint(state, unlockedCard.current);
+    if (!h) {
+      h = findUnlock(state);
+      if (h?.kind === 'move') unlockedCard.current = pickable(state, h.from, h.idx)[0];
+    }
+    if (!h) {
       sfx.current?.play('error');
       return;
     }
     setHeld(null);
-    setCollectsLeft((n) => n - 1);
-    setAutoRunning(true);
+    setHint(h);
+    setHintsLeft((n) => n - 1);
+    sfx.current?.play('pick');
+    window.clearTimeout(hintTimer.current);
+    hintTimer.current = window.setTimeout(() => setHint(null), HINT_MS);
   };
 
   /** saisir une carte (elle se soulève) */
@@ -333,13 +370,13 @@ export default function SoliGamePage() {
         moves={state.moves}
         barBest={barBest}
         clockRef={clockRef}
-        collectsLeft={collectsLeft}
-        canCollect={canCollect}
+        hintsLeft={hintsLeft}
+        canHint={canHint}
         quitArmed={quitArmed}
         newArmed={newArmed}
         onQuit={requestQuit}
         onNew={requestNew}
-        onCollect={collect}
+        onHint={showHint}
       />
       {deal ? (
         <SoliBoard
@@ -347,6 +384,7 @@ export default function SoliGamePage() {
           dealKey={dealKey}
           reduced={reduced}
           held={held}
+          hint={hint}
           onTapCard={tapCard}
           onTapStock={tapStock}
           onTapSlot={tapSlot}
@@ -358,6 +396,7 @@ export default function SoliGamePage() {
           <RetroLoader />
         </div>
       )}
+      {stuck && <SoliStuckScreen reduced={reduced} onNewDeal={startNew} />}
       {result && (
         <SoliEndScreen
           result={result}

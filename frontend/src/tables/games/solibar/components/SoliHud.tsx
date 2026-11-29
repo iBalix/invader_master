@@ -1,6 +1,8 @@
 /**
- * Barre du haut, dans la DA des tables (ArcadeButton, comme les lobbys) :
- *   à gauche  Ranger (3 fois par partie, violet) et Nouvelle donne (magenta),
+ * Barre du haut, dans la DA des tables (ArcadeButton, comme les lobbys), en
+ * grille à trois colonnes (1fr | auto | 1fr) : le centre est au milieu de
+ * l'écran quelle que soit la largeur des boutons de chaque côté.
+ *   à gauche  Indice (3 par partie, violet) et Nouvelle donne (magenta),
  *             deux boutons de même taille ;
  *   au centre le logo et les compteurs : coups (ce qui compte pour le
  *             classement), temps, record du bar ;
@@ -18,7 +20,7 @@
  */
 
 import type { RefObject } from 'react';
-import { LogOut, RefreshCw, Sparkles } from 'lucide-react';
+import { Lightbulb, LogOut, RefreshCw } from 'lucide-react';
 import ArcadeButton from '../../../components/ui/ArcadeButton';
 import { useT } from '../../../i18n/useT';
 
@@ -27,19 +29,19 @@ interface Props {
   /** record du bar (le moins de coups), null si personne */
   barBest: { pseudo: string; score: number } | null;
   clockRef: RefObject<HTMLElement>;
-  /** utilisations restantes de « Ranger » pour cette partie */
-  collectsLeft: number;
-  canCollect: boolean;
+  /** indices restants pour cette partie */
+  hintsLeft: number;
+  canHint: boolean;
   quitArmed: boolean;
   newArmed: boolean;
   onQuit: () => void;
   onNew: () => void;
-  onCollect: () => void;
+  onHint: () => void;
 }
 
 export default function SoliHud(props: Props) {
   const t = useT();
-  const { moves, barBest, clockRef, collectsLeft } = props;
+  const { moves, barBest, clockRef, hintsLeft } = props;
   return (
     <header className="soli-hud" data-soli-ui>
       <div className="soli-hud-side soli-hud-pair">
@@ -48,13 +50,13 @@ export default function SoliHud(props: Props) {
           size="lg"
           fullWidth
           className="soli-pair-btn"
-          aria-label={t('table.soli.collect', 'Ranger')}
-          disabled={!props.canCollect}
-          icon={<Sparkles className="h-6 w-6" />}
-          onClick={props.onCollect}
+          aria-label={t('table.soli.hint', 'Indice')}
+          disabled={!props.canHint}
+          icon={<Lightbulb className="h-6 w-6" />}
+          onClick={props.onHint}
         >
-          <span className="soli-btn-label">{t('table.soli.collect', 'Ranger')}</span>
-          <span className="soli-count">{collectsLeft}</span>
+          <span className="soli-btn-label">{t('table.soli.hint', 'Indice')}</span>
+          <span className="soli-count">{hintsLeft}</span>
         </ArcadeButton>
         <ArcadeButton
           variant={props.newArmed ? 'danger' : 'accent'}

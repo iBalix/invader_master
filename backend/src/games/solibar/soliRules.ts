@@ -394,3 +394,157 @@ export function replay(seed: number, drawCount: DrawCount, log: readonly LogEntr
   }
   return state;
 }
+
+// ---------------------------------------------------------------- indice et blocage
+
+/**
+ * Indice : un coup UTILE à jouer, ou « pioche » quand la bonne carte dort dans
+ * le talon. Sert au bouton Indice et à détecter une partie bloquée.
+ *
+ * Un coup est jugé utile s'il fait avancer la partie : monter une carte aux
+ * fondations, découvrir une carte cachée, sortir une carte du talon ou de la
+ * défausse, dégager une carte qui peut monter, ou redescendre une carte de
+ * fondation qui débloque la suite. Les allers-retours d'une pile entre deux
+ * colonnes, ou d'un Roi seul vers une colonne vide, sont légaux mais ne
+ * changent rien : ils ne comptent pas.
+ *
+ * En pioche d'une carte, tout le talon et toute la défausse passent un jour
+ * sur le dessus (recyclage illimité) : une carte qui y dort compte comme
+ * accessible.
+ */
+export type Hint = { kind: 'move'; from: PileRef; idx: number; to: PileRef } | { kind: 'draw' };
+
+function firstTableauTarget(state: SoliState, from: PileRef, idx: number): PileRef | null {
+  for (let i = 0; i < 7; i += 1) {
+    const to: PileRef = { kind: 'tableau', index: i };
+    if (canMove(state, from, idx, to)) return to;
+  }
+  return null;
+}
+
+/** la carte peut-elle monter sur une fondation telle quelle ? */
+function fitsFoundation(state: SoliState, card: CardId): boolean {
+  for (let i = 0; i < 4; i += 1) if (canDropOn(state, [card], { kind: 'foundation', index: i })) return true;
+  return false;
+}
+
+/** la carte peut-elle être posée quelque part (fondation ou colonne) ? */
+function fitsAnywhere(state: SoliState, card: CardId): boolean {
+  if (fitsFoundation(state, card)) return true;
+  for (let i = 0; i < 7; i += 1) if (canDropOn(state, [card], { kind: 'tableau', index: i })) return true;
+  return false;
+}
+
+/** cartes du talon et de la défausse, hors dessus de la défausse */
+function sleepingCards(state: SoliState): CardId[] {
+  return [...state.stock, ...state.waste.slice(0, -1)];
+}
+
+/**
+ * `avoid` : carte qu'on vient de redescendre d'une fondation (findUnlock) ;
+ * l'indice ne propose pas de la remonter aussitôt, ce qui annulerait le coup.
+ */
+export function findHint(state: SoliState, avoid?: CardId): Hint | null {
+  if (state.won) return null;
+
+  // 1. monter une carte aux fondations
+  const up = nextFoundationMove(state);
+  if (up) {
+    const card = pickable(state, up.from, up.idx)[0];
+    if (card !== avoid) return { kind: 'move', ...up };
+  }
+
+  // 2. déplacer une pile entière qui découvre une carte cachée
+  for (let c = 0; c < 7; c += 1) {
+    const col = state.tableau[c];
+    if (col.up.length === 0 || col.down.length === 0) continue;
+    const from: PileRef = { kind: 'tableau', index: c };
+    const to = firstTableauTarget(state, from, 0);
+    if (to) return { kind: 'move', from, idx: 0, to };
+  }
+
+  // 3. sortir la carte du dessus de la défausse
+  const wasteTop = state.waste[state.waste.length - 1];
+  if (wasteTop) {
+    const to = firstTableauTarget(state, { kind: 'waste' }, 0);
+    if (to) return { kind: 'move', from: { kind: 'waste' }, idx: 0, to };
+  }
+
+  // 4. déplacer une partie de pile pour dégager une carte qui peut monter
+  for (let c = 0; c < 7; c += 1) {
+    const col = state.tableau[c];
+    for (let idx = 1; idx < col.up.length; idx += 1) {
+      if (!fitsFoundation(state, col.up[idx - 1])) continue;
+      const from: PileRef = { kind: 'tableau', index: c };
+      const to = firstTableauTarget(state, from, idx);
+      if (to) return { kind: 'move', from, idx, to };
+    }
+  }
+
+  // 5. une carte du talon ou de la défausse est jouable : piocher jusqu'à elle
+  if (sleepingCards(state).some((card) => fitsAnywhere(state, card))) return { kind: 'draw' };
+
+  // 6. déplacer une pile (en partie ou en entier) pour dégager une place à une
+  //    carte en attente : la carte découverte peut recevoir une carte de la
+  //    pioche ou une pile qui découvrirait une carte cachée ; une colonne
+  //    vidée peut recevoir un Roi en attente. Après ce coup, l'étape 3 ou 5
+  //    pose la carte en attente : les indices avancent, ils ne tournent pas.
+  const waiting = [...state.stock, ...state.waste];
+  const revealRuns = state.tableau
+    .map((col, i) => ({ i, first: col.up[0], hidden: col.down.length > 0 }))
+    .filter((r) => r.first && r.hidden);
+  const accepts = (card: CardId, col: number) =>
+    waiting.some((w) => isRed(w) !== isRed(card) && rankOf(w) === rankOf(card) - 1) ||
+    revealRuns.some((r) => r.i !== col && isRed(r.first) !== isRed(card) && rankOf(r.first) === rankOf(card) - 1);
+  const kingWaiting =
+    waiting.some((w) => rankOf(w) === 13) || revealRuns.some((r) => rankOf(r.first) === 13);
+  for (let c = 0; c < 7; c += 1) {
+    const col = state.tableau[c];
+    const from: PileRef = { kind: 'tableau', index: c };
+    for (let idx = 0; idx < col.up.length; idx += 1) {
+      const frees = idx > 0 ? accepts(col.up[idx - 1], c) : col.down.length === 0 && kingWaiting;
+      if (!frees) continue;
+      // vers une colonne NON vide : déplacer vers une colonne vide ne libère rien
+      for (let i = 0; i < 7; i += 1) {
+        const to: PileRef = { kind: 'tableau', index: i };
+        if (state.tableau[i].up.length > 0 && canMove(state, from, idx, to)) return { kind: 'move', from, idx, to };
+      }
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Dernier recours : redescendre une carte de fondation sur une colonne pour y
+ * poser ensuite une carte en attente. Séparé de findHint, sinon l'indice
+ * suivant (« monter cette carte aux fondations ») défait aussitôt celui-ci et
+ * les indices tournent en rond. Compte pour savoir si la partie est bloquée.
+ */
+export function findUnlock(state: SoliState): Hint | null {
+  if (state.won) return null;
+  for (let f = 0; f < 4; f += 1) {
+    const pile = state.foundations[f];
+    if (pile.length === 0) continue;
+    const from: PileRef = { kind: 'foundation', index: f };
+    for (let c = 0; c < 7; c += 1) {
+      const to: PileRef = { kind: 'tableau', index: c };
+      const next = move(state, from, 0, to);
+      if (!next) continue;
+      const waiting = [...state.stock, ...state.waste];
+      const unlocks =
+        waiting.some((card) => canDropOn(next, [card], to)) ||
+        next.tableau.some(
+          (col, i) => i !== c && col.down.length > 0 && col.up.length > 0 && canDropOn(next, col.up, to),
+        );
+      if (unlocks) return { kind: 'move', from, idx: 0, to };
+    }
+  }
+
+  return null;
+}
+
+/** plus aucun coup utile, même en faisant défiler toute la pioche */
+export function isStuck(state: SoliState): boolean {
+  return !state.won && findHint(state) === null && findUnlock(state) === null;
+}

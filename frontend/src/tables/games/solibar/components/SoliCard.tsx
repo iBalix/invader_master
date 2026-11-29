@@ -35,13 +35,15 @@ interface Props {
   w: number;
   faceUp: boolean;
   held: boolean;
+  /** indice : carte à jouer ('src') ou destination ('dst') */
+  hint?: 'src' | 'dst';
   /** la carte est sur une fondation (rebond à l'arrivée) */
   onFoundation: boolean;
   /** retard de transition à la distribution (ms) */
   delay: number;
 }
 
-function SoliCard({ id, x, y, z, w, faceUp, held, onFoundation, delay }: Props) {
+function SoliCard({ id, x, y, z, w, faceUp, held, hint, onFoundation, delay }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const prev = useRef({ x, y });
   // la face, une fois montée, reste montée (retournements suivants instantanés)
@@ -73,6 +75,7 @@ function SoliCard({ id, x, y, z, w, faceUp, held, onFoundation, delay }: Props) 
       ref={ref}
       data-card={id}
       data-pos={transform}
+      data-hint={hint}
       className={held ? 'soli-card soli-held' : 'soli-card'}
       style={{
         width: w,

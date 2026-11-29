@@ -24,6 +24,7 @@ import {
   Eye,
   Hand,
   Layers,
+  Lightbulb,
   MousePointerClick,
   Pointer,
   Repeat,
@@ -31,7 +32,6 @@ import {
   Spade,
   Swords,
   Timer,
-  Sparkles,
   Trophy,
   User,
   Users,
@@ -160,7 +160,7 @@ const SOLIBAR: WebGameGuide = {
   steps: [
     { icon: MousePointerClick, key: 'table.webgame.soli.step.tap' },
     { icon: Pointer, key: 'table.webgame.soli.step.drag' },
-    { icon: Sparkles, key: 'table.webgame.soli.step.collect' },
+    { icon: Lightbulb, key: 'table.webgame.soli.step.hint' },
   ],
   rules: [
     'table.webgame.soli.rule.goal',
