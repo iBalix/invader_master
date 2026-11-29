@@ -67,6 +67,13 @@
   width: clamp(150px, 30vw, 480px);
 }
 
+/* conteneur du libellé d'ArcadeButton : centré verticalement sur l'icône */
+.soli-pair-btn > span {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
 .soli-pair-btn {
   min-width: 0;
   overflow: hidden;
@@ -151,8 +158,15 @@
 
 /* compteur d'utilisations restantes (Ranger) */
 .soli-count {
-  display: inline-grid;
-  place-items: center;
+  /* centré sur l'icône, pas sur la ligne de base du texte du bouton */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  vertical-align: middle;
+  line-height: 1;
+  /* Press Start 2P dessine ses chiffres un peu au-dessus du milieu de la ligne */
+  padding-top: 0.2em;
   min-width: 1.8em;
   height: 1.8em;
   margin-left: 0.2em;
