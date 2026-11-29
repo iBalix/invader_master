@@ -19,7 +19,6 @@ import { spriteUrl } from '../art/sprites';
 import BarRecordsPanel from '../../../components/games/BarRecordsPanel';
 import { useBarRecords } from '../../../hooks/useBarRecords';
 import { formatScore } from '../lib/format';
-import { getPseudo } from '../lib/pseudo';
 import { recordsKey } from '../lib/snakeApi';
 import { MODE_ORDER, MODES, type ModeId } from '../lib/modes';
 import { GLASS, LEMON, SHOT } from '../lib/snakeEngine';
@@ -94,8 +93,6 @@ export default function SnakeLobbyPage() {
   const t = useT();
   const navigate = useNavigate();
   const perf = usePerfMode();
-  // dernier pseudo de la dalle : sa ligne est mise en avant dans le classement
-  const [pseudo] = useState(getPseudo);
   const [tab, setTab] = useState<ModeId>('comptoir');
 
   // le pseudo est demandé au début de CHAQUE partie, sur la page de partie
@@ -225,7 +222,6 @@ export default function SnakeLobbyPage() {
             mode={recordsKey(tab)}
             title={t('table.snake.records.title', 'Records du bar')}
             limit={8}
-            highlightPseudo={pseudo}
             accent={MODES[tab].accent}
             formatScore={(item) => formatScore(item.score)}
             formatDetails={() => null}

@@ -1,26 +1,11 @@
 /**
- * Pseudo du joueur de la dalle, pour le classement du bar. Même clé que les
- * échecs, le blackjack et Flappy Bar (cf. flappybar/lib/identity.ts) : le
- * joueur qui a déjà saisi son pseudo à une table le retrouve ici.
+ * Pseudo du joueur pour le classement du bar.
+ *
+ * Volontairement JAMAIS enregistré sur la dalle (ni localStorage, ni
+ * sessionStorage) : il ne vit que dans la page de partie, le temps que le
+ * joueur enchaîne ses parties, et s'efface dès qu'on quitte le jeu. La table
+ * suivante ne retrouve pas le nom de la précédente.
  */
-
-const LAST_PSEUDO_KEY = 'invaderChessPseudo';
-
-export function getPseudo(): string {
-  try {
-    return window.localStorage.getItem(LAST_PSEUDO_KEY) ?? '';
-  } catch {
-    return '';
-  }
-}
-
-export function savePseudo(pseudo: string): void {
-  try {
-    window.localStorage.setItem(LAST_PSEUDO_KEY, pseudo.trim());
-  } catch {
-    // stockage interdit : le pseudo vaut pour cette visite seulement
-  }
-}
 
 export function isValidPseudo(pseudo: string): boolean {
   const trimmed = pseudo.trim();
