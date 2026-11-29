@@ -97,6 +97,17 @@ export interface QuestionSnapshot {
   expectedAnswer: string | null;
   expectedNumber: number | null;
   estimationScoring: EstimationTier[] | null;
+  /**
+   * Question « Vrai ou faux » (questions.type = 'true_false', migration 059).
+   *
+   * Dans le snapshot elle reste un QCM a deux reponses ['Vrai', 'Faux'], dans
+   * cet ordre et sans melange : scoring, jokers, revelation et console GM la
+   * traitent comme n'importe quel QCM, et une dalle kiosk qui tourne encore sur
+   * un vieux bundle la joue sans rien connaitre de ce drapeau (meme raison que
+   * le contrat de statuts, cf. ChessSessionStatus). Le drapeau ne sert qu'a la
+   * mise en scene et a refuser le 50/50, qui donnerait la reponse.
+   */
+  trueFalse?: boolean;
 }
 
 export interface SessionConfig {

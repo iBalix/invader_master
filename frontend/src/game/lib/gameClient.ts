@@ -83,6 +83,8 @@ export interface PublicQuestion {
   index: number;
   total: number;
   type: QuestionType;
+  /** Vrai ou faux : QCM a deux reponses fixes ['Vrai', 'Faux'] (50/50 interdit) */
+  trueFalse?: boolean;
   difficulty: string;
   points: number;
   theme: string | null;

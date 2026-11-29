@@ -14,6 +14,7 @@ const TYPE_BADGES: { key: keyof QuestionData; label: string; style: string }[] =
 ];
 
 const KIND_BADGES: Record<string, { label: string; style: string }> = {
+  true_false: { label: 'Vrai ou faux', style: 'bg-amber-50 text-amber-700' },
   estimation: { label: 'Estimation', style: 'bg-indigo-50 text-indigo-600' },
   free_text: { label: 'Réponse libre', style: 'bg-teal-50 text-teal-600' },
 };
@@ -26,6 +27,7 @@ function answerSummary(q: QuestionData): string | null {
       : null;
   }
   if (q.type === 'free_text') return q.expected_answer?.trim() || null;
+  if (q.type === 'true_false') return q.correct_answer_index === 1 ? 'Faux' : 'Vrai';
   return q.answers[q.correct_answer_index]?.trim() || null;
 }
 
