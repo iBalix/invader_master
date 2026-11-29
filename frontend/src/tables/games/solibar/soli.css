@@ -60,6 +60,23 @@
   gap: clamp(8px, 0.8vw, 14px);
 }
 
+/* Ranger et Nouvelle donne : deux colonnes égales, boutons de même taille */
+.soli-hud-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  width: clamp(150px, 30vw, 480px);
+}
+
+.soli-pair-btn {
+  min-width: 0;
+  height: clamp(52px, 6.5vh, 68px);
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  padding-left: clamp(10px, 1vw, 20px) !important;
+  padding-right: clamp(10px, 1vw, 20px) !important;
+  white-space: nowrap;
+}
+
 .soli-hud-right {
   justify-content: flex-end;
 }

@@ -1,6 +1,7 @@
 /**
  * Barre du haut, dans la DA des tables (ArcadeButton, comme les lobbys) :
- *   à gauche  Ranger (3 fois par partie) et Nouvelle donne, même style ;
+ *   à gauche  Ranger (3 fois par partie, violet) et Nouvelle donne (magenta),
+ *             deux boutons de même taille ;
  *   au centre le logo et les compteurs : coups (ce qui compte pour le
  *             classement), temps, record du bar ;
  *   à droite  Quitter.
@@ -39,10 +40,12 @@ export default function SoliHud(props: Props) {
   const { moves, barBest, clockRef, collectsLeft } = props;
   return (
     <header className="soli-hud" data-soli-ui>
-      <div className="soli-hud-side">
+      <div className="soli-hud-side soli-hud-pair">
         <ArcadeButton
           variant="primary"
           size="lg"
+          fullWidth
+          className="soli-pair-btn"
           aria-label={t('table.soli.collect', 'Ranger')}
           disabled={!props.canCollect}
           icon={<Sparkles className="h-6 w-6" />}
@@ -52,8 +55,10 @@ export default function SoliHud(props: Props) {
           <span className="soli-count">{collectsLeft}</span>
         </ArcadeButton>
         <ArcadeButton
-          variant={props.newArmed ? 'danger' : 'primary'}
+          variant={props.newArmed ? 'danger' : 'accent'}
           size="lg"
+          fullWidth
+          className="soli-pair-btn"
           aria-label={t('table.soli.new', 'Nouvelle donne')}
           icon={<RefreshCw className="h-6 w-6" />}
           onClick={props.onNew}
