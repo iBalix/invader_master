@@ -621,17 +621,17 @@ function roundOrder(state: BjState): string[] {
   );
   if (seats.length === 0) return [];
 
+  // place de l'ouvreur précédent : mémorisée, car il a pu quitter la table
+  // (les sièges partis sont retirés en début de manche)
+  // (repli sur state.order pour une partie commencée avant ce champ)
+  const prev = state.orderStart ?? (state.order.length > 0 ? seatOf(state, state.order[0]) : null);
+  const prevKey: [number, number] | null = prev ? [prev.ringPos, prev.joinedSeq] : null;
   let start = 0;
-  // state.order contient encore l'ordre de la manche précédente
-  const prevStarter = state.order.length > 0 ? seatOf(state, state.order[0]) : null;
-  if (prevStarter) {
-    const prevKey = ringKey(prevStarter);
+  if (prevKey) {
     const idx = seats.findIndex((s) => after(ringKey(s), prevKey));
     start = idx >= 0 ? idx : 0;
-  } else if (state.order.length > 0) {
-    // l'ouvreur précédent a quitté la table : rotation par numéro de manche
-    start = Math.max(0, state.roundIndex) % seats.length;
   }
+  state.orderStart = { ringPos: seats[start].ringPos, joinedSeq: seats[start].joinedSeq };
   return [...seats.slice(start), ...seats.slice(0, start)].map((s) => s.playerId);
 }
 
