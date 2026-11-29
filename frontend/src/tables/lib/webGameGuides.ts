@@ -22,11 +22,14 @@ import {
   Coins,
   Crosshair,
   Eye,
+  Flag,
+  Gamepad2,
   Hand,
   Layers,
   Pointer,
   Repeat,
   Rocket,
+  Shovel,
   Spade,
   Swords,
   Timer,
@@ -145,6 +148,29 @@ const INVADERS: WebGameGuide = {
   live: 'barinvaders',
 };
 
+const SWEEPER: WebGameGuide = {
+  accent: '#FF2BD6',
+  facts: [
+    { icon: Users, key: 'table.webgame.sweeper.fact.players' },
+    { icon: Layers, key: 'table.webgame.sweeper.fact.levels' },
+    { icon: Trophy, key: 'table.webgame.sweeper.fact.records' },
+  ],
+  steps: [
+    { icon: Layers, key: 'table.webgame.sweeper.step.level' },
+    { icon: Shovel, key: 'table.webgame.sweeper.step.dig' },
+    { icon: Flag, key: 'table.webgame.sweeper.step.flag' },
+    { icon: Gamepad2, key: 'table.webgame.sweeper.step.pad' },
+  ],
+  rules: [
+    'table.webgame.sweeper.rule.first',
+    'table.webgame.sweeper.rule.numbers',
+    'table.webgame.sweeper.rule.chord',
+    'table.webgame.sweeper.rule.end',
+  ],
+  // jeu solo : pas de lobby réseau à interroger
+  live: null,
+};
+
 /** jeu web pas encore décrit ici : l'essentiel, valable pour tous */
 const GENERIC: WebGameGuide = {
   accent: '#A664FF',
@@ -163,6 +189,7 @@ const GUIDES: Record<string, WebGameGuide> = {
   '/table/games/blackjack': BLACKJACK,
   '/table/games/flappybar': FLAPPY,
   '/table/games/barinvaders': INVADERS,
+  '/table/games/shootersweeper': SWEEPER,
 };
 
 export function webGameGuide(gameUrl: string | null | undefined): WebGameGuide {
