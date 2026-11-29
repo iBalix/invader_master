@@ -92,6 +92,15 @@ const QUESTION_QCM = {
   answers: ['Master System', 'NES', 'Game Boy', 'PC Engine'],
 };
 
+/** Vrai ou faux : un QCM a deux reponses fixes, marque trueFalse */
+const QUESTION_VF = {
+  ...QUESTION_QCM,
+  trueFalse: true,
+  theme: 'Blindtest années 80',
+  question: 'C\u2019est Freddie Mercury qui chante sur cet extrait.',
+  answers: ['Vrai', 'Faux'],
+};
+
 /** series en cours plausibles : quelques gros scores, beaucoup de petits */
 const SERIES = [7, 6, 5, 4, 4, 3, 3, 3, 2, 2];
 
@@ -304,6 +313,24 @@ export const SCENARIOS: LabScenario[] = [
         status: 'question',
         phaseEndsAt: serverNow() + 23000,
         question: QUESTION_QCM,
+      }),
+    you: () => baseYou({ jokers: ['fifty', 'audience'] }),
+  },
+  {
+    cle: 'question-vrai-faux',
+    jeu: 'quiz',
+    surface: 'joueur',
+    label: 'Question Vrai ou faux',
+    description: 'Deux gros boutons Vrai / Faux, 50/50 grisé.',
+    sauts: [
+      ['Question', 500],
+      ['Réponses', QUESTION_REPONSES_MS + 400],
+    ],
+    state: () =>
+      baseState({
+        status: 'question',
+        phaseEndsAt: serverNow() + 23000,
+        question: QUESTION_VF,
       }),
     you: () => baseYou({ jokers: ['fifty', 'audience'] }),
   },
@@ -752,6 +779,36 @@ export const SCENARIOS: LabScenario[] = [
         status: 'question',
         phaseEndsAt: serverNow() + 20000,
         question: QUESTION_QCM,
+      }),
+  },
+  {
+    cle: 'projo-question-vrai-faux',
+    jeu: 'quiz',
+    surface: 'projo',
+    label: 'Question Vrai ou faux (projo)',
+    description: 'Panneaux Vrai / Faux vert et rouge.',
+    sauts: [
+      ['Question', 500],
+      ['Réponses', QUESTION_REPONSES_MS + 400],
+    ],
+    state: () =>
+      baseState({
+        status: 'question',
+        phaseEndsAt: serverNow() + 20000,
+        question: QUESTION_VF,
+      }),
+  },
+  {
+    cle: 'projo-reveal-vrai-faux',
+    jeu: 'quiz',
+    surface: 'projo',
+    label: 'Révélation Vrai ou faux (projo)',
+    description: 'Deux barres, la bonne en vert.',
+    state: () =>
+      baseState({
+        status: 'reveal',
+        question: QUESTION_VF,
+        reveal: { ...revealBase(), correctIndex: 1, correctAnswer: 'Faux', percents: [38, 62] },
       }),
   },
   {
