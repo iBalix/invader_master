@@ -98,7 +98,7 @@ export interface QuestionSnapshot {
   expectedNumber: number | null;
   estimationScoring: EstimationTier[] | null;
   /**
-   * Question « Vrai ou faux » (questions.type = 'true_false', migration 059).
+   * Question « Vrai ou faux » (questions.type = 'true_false', migration 060).
    *
    * Dans le snapshot elle reste un QCM a deux reponses ['Vrai', 'Faux'], dans
    * cet ordre et sans melange : scoring, jokers, revelation et console GM la
