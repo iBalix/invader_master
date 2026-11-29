@@ -1,0 +1,143 @@
+/**
+ * Habillage de Snake & Shots : même fond et même logo néon que Bar Mined
+ * (« Press Start 2P » aux couleurs du bar). Aucune animation infinie
+ * (mini-PC des tables) : seuls la secousse et l'éclair de fin de partie,
+ * l'apparition des panneaux et la jauge d'happy hour jouent, une fois.
+ * Mode réduit (.ss-reduced) : plus de secousse, plus d'éclair, plus de lueurs.
+ */
+
+.ss-root {
+  background:
+    radial-gradient(ellipse at 50% -10%, rgba(123, 43, 255, 0.28), rgba(0, 0, 0, 0) 55%),
+    radial-gradient(ellipse at 50% 120%, rgba(51, 226, 255, 0.12), rgba(0, 0, 0, 0) 55%),
+    #070512;
+}
+
+.ss-logo {
+  font-family: 'Press Start 2P', 'Bebas Neue', monospace;
+  letter-spacing: 0.04em;
+  text-shadow:
+    0 0 6px currentColor,
+    0 0 22px currentColor;
+}
+
+.ss-led {
+  font-family: 'Press Start 2P', monospace;
+  color: #ffe955;
+  text-shadow: 0 0 8px rgba(255, 233, 85, 0.6);
+}
+
+/* ---- plateau -------------------------------------------------------------- */
+
+.ss-frame {
+  position: relative;
+  border-radius: 18px;
+  padding: 10px;
+  background: linear-gradient(160deg, #1a0f2e 0%, #07040f 55%, #12061f 100%);
+  box-shadow:
+    0 0 0 2px rgba(51, 226, 255, 0.55),
+    0 0 26px rgba(51, 226, 255, 0.28),
+    0 0 60px rgba(255, 43, 214, 0.12),
+    inset 0 0 18px rgba(0, 0, 0, 0.9);
+  transition: box-shadow 300ms ease-out;
+}
+
+.ss-frame.ss-happy {
+  box-shadow:
+    0 0 0 3px rgba(255, 43, 214, 0.8),
+    0 0 34px rgba(255, 43, 214, 0.45),
+    0 0 70px rgba(255, 233, 85, 0.18),
+    inset 0 0 18px rgba(0, 0, 0, 0.9);
+}
+
+.ss-frame.ss-dead {
+  box-shadow:
+    0 0 0 3px rgba(255, 59, 92, 0.85),
+    0 0 34px rgba(255, 59, 92, 0.4),
+    inset 0 0 18px rgba(0, 0, 0, 0.9);
+}
+
+.ss-board {
+  position: relative;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: pointer;
+}
+
+.ss-board canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 8px;
+  image-rendering: pixelated;
+}
+
+/* ---- fin de partie --------------------------------------------------------- */
+
+.ss-shake {
+  animation: ss-shake 420ms cubic-bezier(0.36, 0.07, 0.19, 0.97) 1;
+}
+
+@keyframes ss-shake {
+  10%, 90% { transform: translate3d(-2px, 0, 0); }
+  20%, 80% { transform: translate3d(4px, 0, 0); }
+  30%, 50%, 70% { transform: translate3d(-7px, 0, 0); }
+  40%, 60% { transform: translate3d(7px, 0, 0); }
+}
+
+.ss-flash {
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 59, 92, 0.55), rgba(255, 59, 92, 0) 70%);
+  animation: ss-flash 600ms ease-out 1 forwards;
+}
+
+@keyframes ss-flash {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+.ss-pop {
+  animation: ss-pop 260ms cubic-bezier(0.25, 1, 0.5, 1) 1;
+}
+
+@keyframes ss-pop {
+  from { transform: scale(0.85); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+/* jauge d'happy hour : la durée est posée en style inline (--ss-happy-ms) */
+.ss-happy-bar {
+  transform-origin: left center;
+  animation: ss-happy-bar var(--ss-happy-ms, 8000ms) linear 1 forwards;
+}
+
+@keyframes ss-happy-bar {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+/* ---- mode réduit ------------------------------------------------------------ */
+
+.ss-reduced .ss-logo,
+.ss-reduced .ss-led {
+  text-shadow: none;
+}
+
+.ss-reduced .ss-shake,
+.ss-reduced .ss-pop {
+  animation: none;
+}
+
+.ss-reduced .ss-flash {
+  display: none;
+}
+
+.ss-reduced .ss-frame {
+  transition: none;
+}
