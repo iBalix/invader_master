@@ -2,7 +2,12 @@
  * Soli Bar : règles du Klondike (le Solitaire classique), en TypeScript pur.
  *
  * Aucune dépendance au DOM ni à React : le module est vérifié hors navigateur
- * par scripts/check-solibar.ts. Chaque action renvoie un NOUVEL état (jamais
+ * par scripts/check-solibar.ts.
+ *
+ * FICHIER DUPLIQUÉ À L'IDENTIQUE dans backend/src/games/solibar/soliRules.ts :
+ * le serveur rejoue le journal d'une partie (cf. replay) pour valider un
+ * record au nombre de coups. scripts/check-flap-sim.js vérifie que les deux
+ * copies sont identiques ; modifier l'une, c'est recopier l'autre. Chaque action renvoie un NOUVEL état (jamais
  * de mutation), ce qui donne l'annulation gratuitement (pile d'états) et
  * permet à React de ne redessiner que les cartes qui ont bougé.
  *
@@ -330,4 +335,62 @@ export function nextFoundationMove(state: SoliState): { from: PileRef; idx: numb
 /** bonus de temps à la victoire (barème Windows) */
 export function timeBonus(seconds: number): number {
   return seconds > 30 ? Math.round(700_000 / seconds) : 0;
+}
+
+// ---------------------------------------------------------------- journal
+
+/**
+ * Journal d'une partie, rejoué par le serveur pour valider un record : le
+ * serveur ne croit pas le nombre de coups annoncé par la dalle, il le
+ * recompte. Une entrée par coup :
+ *   'D'               pioche (ou recyclage du talon)
+ *   '<src>.<i>><dst>' déplacement : 'w' défausse, 'f0'..'f3' fondation,
+ *                     't0'..'t6' colonne ; <i> = index dans la pile source
+ *                     (utile pour une colonne, 0 sinon)
+ * Exemple : 't3.2>t5' = la pile qui part de la 3e carte visible de la
+ * colonne 3, posée sur la colonne 5.
+ */
+export type LogEntry = string;
+
+function pileCode(p: PileRef): string {
+  if (p.kind === 'waste') return 'w';
+  if (p.kind === 'stock') return 's';
+  return `${p.kind === 'foundation' ? 'f' : 't'}${p.index}`;
+}
+
+function parsePile(code: string): PileRef | null {
+  if (code === 'w') return { kind: 'waste' };
+  const m = /^([ft])([0-6])$/.exec(code);
+  if (!m) return null;
+  const index = Number(m[2]);
+  if (m[1] === 'f') return index < 4 ? { kind: 'foundation', index } : null;
+  return { kind: 'tableau', index };
+}
+
+export function encodeMove(from: PileRef, idx: number, to: PileRef): LogEntry {
+  return `${pileCode(from)}.${idx}>${pileCode(to)}`;
+}
+
+export const DRAW_ENTRY: LogEntry = 'D';
+
+/** applique une entrée du journal ; null si elle est illisible ou illégale */
+export function applyEntry(state: SoliState, entry: LogEntry): SoliState | null {
+  if (entry === DRAW_ENTRY) return draw(state);
+  const m = /^([wft][0-6]?)\.(\d{1,2})>([ft][0-6])$/.exec(entry);
+  if (!m) return null;
+  const from = parsePile(m[1]);
+  const to = parsePile(m[3]);
+  if (!from || !to) return null;
+  return move(state, from, Number(m[2]), to);
+}
+
+/** rejoue une partie complète depuis sa graine ; null au premier coup invalide */
+export function replay(seed: number, drawCount: DrawCount, log: readonly LogEntry[]): SoliState | null {
+  let state = deal(seed, drawCount);
+  for (const entry of log) {
+    const next = applyEntry(state, entry);
+    if (!next) return null;
+    state = next;
+  }
+  return state;
 }

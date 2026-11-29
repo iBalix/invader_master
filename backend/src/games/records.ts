@@ -9,7 +9,14 @@
  * Toutes les écritures sont conditionnelles côté SQL (`.lt('score', ...)`) :
  * deux manches qui se terminent en même temps sur deux sessions ne peuvent pas
  * écraser un meilleur score avec un moins bon.
+ *
+ * Sens du classement : par défaut le plus GRAND score gagne (distance, points).
+ * Un jeu où le plus PETIT gagne (Soli Bar : nombre de coups) passe
+ * `better: 'low'` à l'écriture comme à la lecture.
  */
+
+/** 'high' : le plus grand score gagne (défaut) ; 'low' : le plus petit */
+export type RecordOrder = 'high' | 'low';
 
 import { supabaseAdmin } from '../config/supabase.js';
 
@@ -31,6 +38,8 @@ export interface UpsertRecordInput {
   details?: Record<string, unknown>;
   sessionId?: string | null;
   device?: string | null;
+  /** sens du classement, 'high' par défaut */
+  better?: RecordOrder;
 }
 
 export interface UpsertRecordResult {
@@ -118,9 +127,11 @@ export async function upsertRecord(input: UpsertRecordInput): Promise<UpsertReco
     return { improved: true, previous: typeof previousBest === 'number' ? previousBest : null };
   }
 
-  if (input.score <= existingScore) return { improved: false, previous: existingScore };
+  const low = input.better === 'low';
+  const improves = low ? input.score < existingScore : input.score > existingScore;
+  if (!improves) return { improved: false, previous: existingScore };
 
-  const { data, error } = await supabaseAdmin
+  const update = supabaseAdmin
     .from('game_records')
     .update({
       pseudo,
@@ -131,21 +142,21 @@ export async function upsertRecord(input: UpsertRecordInput): Promise<UpsertReco
       device: input.device ?? null,
       achieved_at: nowIso,
     })
-    .eq('id', existing.id)
-    .lt('score', input.score)
-    .select('id');
+    .eq('id', existing.id);
+  // écriture conditionnelle : seulement si la ligne est encore moins bonne
+  const { data, error } = await (low ? update.gt('score', input.score) : update.lt('score', input.score)).select('id');
   if (error) throw error;
   // 0 ligne : quelqu'un a fait mieux entre notre lecture et notre écriture
   return { improved: (data?.length ?? 0) > 0, previous: existingScore };
 }
 
 /** tableau d'honneur : meilleur score d'abord, le plus ancien gagne à égalité */
-export async function listRecords(mode: string, limit = 10): Promise<RecordView[]> {
+export async function listRecords(mode: string, limit = 10, better: RecordOrder = 'high'): Promise<RecordView[]> {
   const { data, error } = await supabaseAdmin
     .from('game_records')
     .select('*')
     .eq('mode', mode)
-    .order('score', { ascending: false })
+    .order('score', { ascending: better === 'low' })
     .order('achieved_at', { ascending: true })
     .limit(limit);
   if (error) throw error;
@@ -160,7 +171,22 @@ export async function listRecords(mode: string, limit = 10): Promise<RecordView[
   }));
 }
 
-export async function bestRecord(mode: string): Promise<{ pseudo: string; score: number } | null> {
-  const [top] = await listRecords(mode, 1);
+/**
+ * Rang qu'occupe un score dans le classement : 1 + nombre de pseudos qui ont
+ * strictement mieux. À égalité, le plus ancien passe devant, ce rang est
+ * donc celui d'un score déjà enregistré ou le meilleur rang possible.
+ */
+export async function rankOf(mode: string, score: number, better: RecordOrder = 'high'): Promise<number> {
+  const base = supabaseAdmin.from('game_records').select('id', { count: 'exact', head: true }).eq('mode', mode);
+  const { count, error } = await (better === 'low' ? base.lt('score', score) : base.gt('score', score));
+  if (error) throw error;
+  return (count ?? 0) + 1;
+}
+
+export async function bestRecord(
+  mode: string,
+  better: RecordOrder = 'high',
+): Promise<{ pseudo: string; score: number } | null> {
+  const [top] = await listRecords(mode, 1, better);
   return top ? { pseudo: top.pseudo, score: top.score } : null;
 }

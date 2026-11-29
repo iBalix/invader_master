@@ -12,10 +12,18 @@
  *    chaque coup, score jamais négatif, et des victoires (le moteur sait
  *    terminer une partie). La fin automatique est vérifiée au passage.
  * 4. Curseur : jamais hors du tapis, quel que soit l'enchaînement de touches.
+ * 5. Journal (validation serveur des records) : une partie gagnée par le bot,
+ *    encodée puis rejouée, retombe sur le même état et le même nombre de
+ *    coups ; un journal trafiqué, tronqué ou illisible est refusé.
  */
 
 import {
+  DRAW_ENTRY,
+  applyEntry,
   bestTarget,
+  encodeMove,
+  replay,
+  type LogEntry,
   canAutoComplete,
   canMove,
   deal,
@@ -239,6 +247,66 @@ console.log('4. curseur et géométrie');
     }
     check(inside, `cartes dans l'écran (${w}x${h}), largeur carte ${layout.cardW}px`);
   }
+}
+
+// ---------------------------------------------------------------- 5. journal
+console.log('5. journal et rejeu');
+{
+  let checked = 0;
+  for (let seed = 1; seed <= 300 && checked < 5; seed += 1) {
+    let s = deal(seed, 1);
+    const log: LogEntry[] = [];
+    let idle = 0;
+    const go = (from: PileRef, idx: number, to: PileRef) => {
+      log.push(encodeMove(from, idx, to));
+      s = move(s, from, idx, to)!;
+      idle = 0;
+    };
+    for (let g = 0; g < 3000 && !s.won; g += 1) {
+      const f = nextFoundationMove(s);
+      if (f) {
+        go(f.from, f.idx, f.to);
+        continue;
+      }
+      let done = false;
+      for (let c = 0; c < 7 && !done; c += 1) {
+        const col = s.tableau[c];
+        if (!col.up.length || !col.down.length) continue;
+        const to = bestTarget(s, T(c), 0);
+        if (to && to.kind === 'tableau') {
+          go(T(c), 0, to);
+          done = true;
+        }
+      }
+      if (!done && s.waste.length) {
+        const to = bestTarget(s, WASTE, 0);
+        if (to) {
+          go(WASTE, 0, to);
+          done = true;
+        }
+      }
+      if (done) continue;
+      const n = draw(s);
+      if (!n || idle > 104) break;
+      log.push(DRAW_ENTRY);
+      s = n;
+      idle += 1;
+    }
+    if (!s.won) continue;
+    checked += 1;
+    const r = replay(seed, 1, log);
+    check(!!r && r.won && r.moves === s.moves && r.moves === log.length, `donne ${seed} : rejeu identique (${s.moves} coups)`);
+    check(JSON.stringify(r) === JSON.stringify(s), `donne ${seed} : état final identique`);
+    check(replay(seed + 1, 1, log) === null || !replay(seed + 1, 1, log)!.won, `donne ${seed} : journal refusé sur une autre graine`);
+    const cut = replay(seed, 1, log.slice(0, -1));
+    check(!!cut && !cut.won, `donne ${seed} : journal tronqué = partie non gagnée`);
+  }
+  check(checked === 5, 'cinq parties gagnées rejouées');
+  const d = deal(3, 1);
+  check(applyEntry(d, 't9.0>t1') === null, 'entrée hors tapis refusée');
+  check(applyEntry(d, 'n\'importe quoi') === null, 'entrée illisible refusée');
+  check(applyEntry(d, 'f0.0>t1') === null, 'fondation vide : rien à prendre');
+  check(replay(3, 1, ['D', 'w.0>f9']) === null, 'fondation inexistante refusée');
 }
 
 if (failures > 0) {
