@@ -15,7 +15,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Gamepad2, Loader2, AlertTriangle } from 'lucide-react';
 import { useHostname } from '../hooks/useHostname';
-import { leaveGameScreen, useLaunchOrder } from '../hooks/useLaunchOrder';
+import { LEAVE_RETRY_MS, leaveGameScreen, useLaunchOrder } from '../hooks/useLaunchOrder';
 import { useT } from '../i18n/useT';
 import ArcadeButton from '../components/ui/ArcadeButton';
 import { endOrder, reportFocus } from '../lib/gameLaunch';
@@ -61,12 +61,41 @@ export default function InGamePage() {
   }, [isMaster, orderId, navigate]);
 
   // Ceinture : plus d'ordre du tout (partie finie, onglet recharge, veille
-  // depassee) -> on rentre. Sans ca, un ecran pouvait rester bloque ici.
+  // depassee) -> on rentre, et on retente tant qu'on est encore la. Sans ca,
+  // un rechargement qui n'aboutissait pas laissait la dalle sur un fond vide.
   useEffect(() => {
-    if (ready && !order) leaveGameScreen(navigate);
+    if (!ready || order) return;
+    leaveGameScreen(navigate);
+    const timer = window.setInterval(() => leaveGameScreen(navigate), LEAVE_RETRY_MS);
+    return () => window.clearInterval(timer);
   }, [ready, order, navigate]);
 
-  if (!order) return null;
+  // Jamais d'ecran vide : le temps que la page neuve arrive, et meme si elle
+  // n'arrivait pas, la dalle dit ce qui se passe et offre une sortie au doigt.
+  if (!order) {
+    return (
+      <div className="relative flex h-full w-full flex-col items-center justify-center px-10 text-center">
+        <div className="flex h-36 w-36 items-center justify-center rounded-3xl border border-white/20 bg-gradient-to-br from-table-magenta via-[#D724B5] to-[#7A0F73] text-white shadow-neon-magenta">
+          <Loader2 className="h-20 w-20 animate-spin" />
+        </div>
+        {ready && (
+          <>
+            <h1
+              className="mt-10 font-display text-6xl uppercase tracking-wider text-table-ink"
+              style={{ textShadow: '0 0 24px rgba(255,43,214,0.55)' }}
+            >
+              {t('table.ingame.leaving', "Retour a l'accueil")}
+            </h1>
+            <div className="mt-10">
+              <ArcadeButton variant="ghost" size="md" onClick={() => leaveGameScreen(navigate, { force: true })}>
+                {t('table.ingame.home', 'Accueil')}
+              </ArcadeButton>
+            </div>
+          </>
+        )}
+      </div>
+    );
+  }
 
   const failed = order.status === 'failed' || order.status === 'cancelled';
   const launching = order.status === 'pending';

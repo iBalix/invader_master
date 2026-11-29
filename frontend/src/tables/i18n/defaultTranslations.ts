@@ -229,6 +229,8 @@ export const DEFAULT_TRANSLATIONS: Record<Locale, Record<string, string>> = {
     'table.ingame.playing': 'Partie en cours',
     'table.ingame.howto.quit': 'Maintenez START pendant 3 secondes pour quitter',
     'table.ingame.end': 'Terminer la partie',
+    'table.ingame.leaving': 'Retour a l\'accueil',
+    'table.ingame.home': 'Accueil',
 
     // échecs
     'table.chess.title': 'Échecs',
@@ -1035,6 +1037,8 @@ export const DEFAULT_TRANSLATIONS: Record<Locale, Record<string, string>> = {
     'table.ingame.playing': 'Game in progress',
     'table.ingame.howto.quit': 'Hold START for 3 seconds to quit',
     'table.ingame.end': 'End game',
+    'table.ingame.leaving': 'Back to the home screen',
+    'table.ingame.home': 'Home',
 
     // chess
     'table.chess.title': 'Chess',

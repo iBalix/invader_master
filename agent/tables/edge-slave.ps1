@@ -39,13 +39,22 @@
 #   sur le poste et tuait bien Edge, mais la boucle le relancait aussitot sur
 #   l'ancienne interface. L'URL forcee etait donc systematiquement ignoree.
 #
+# PAGE JAMAIS CONSIDEREE COMME CACHEE (ajout du 28/11/2026)
+#   Pendant une partie, la dalle de ce PC affiche l'entree du master : ce
+#   poste peut perdre son moniteur, et Edge conclut alors que sa fenetre est
+#   masquee et arrete de dessiner la page. La fin de partie arrive justement a
+#   ce moment-la (la dalle n'est rendue au slave que 2 a 10 s apres), d'ou le
+#   risque d'une page jamais redessinee : fond d'interface vide. Memes options
+#   que sur le master, voir edge-master.ps1. Prise en compte au prochain
+#   demarrage du poste.
+#
 # CONTRAINTES
 #   PowerShell 5.1, aucun caractere accentue dans ce fichier.
 
 $EdgePath      = "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 $KioskUrlFile  = "C:\INVADER\kioskURL.txt"
 $ForceUrlFile  = "C:\INVADER\forceURL.txt"
-$EdgeFlags     = "--edge-kiosk-type=fullscreen --no-first-run"
+$EdgeFlags     = "--edge-kiosk-type=fullscreen --no-first-run --disable-backgrounding-occluded-windows --disable-features=CalculateNativeWinOcclusion"
 $TickSeconds   = 5
 
 # Lecture tolerante : fichier absent, vide ou avec retour a la ligne final
