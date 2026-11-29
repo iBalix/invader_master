@@ -1,15 +1,16 @@
 /**
  * Lobby de Snake & Shots : /table/games/snakeshots
  *
- * Le pseudo du joueur (classement du bar), le choix du mode en deux grandes
+ * Le choix du mode en deux grandes
  * cartes (Comptoir / Sans fond), la légende des consommables, le rappel des
- * gestes, et à droite le classement du bar de chaque mode (toutes tables). Tactile uniquement (ni clavier ni manette, comme Bar Mined).
+ * gestes, et à droite le classement du bar de chaque mode (toutes tables).
+ * Jeu tactile uniquement. Le pseudo est demandé au début de chaque partie.
  */
 
 
 import { useNavigate } from 'react-router-dom';
 import { useState } from 'react';
-import { Gamepad2, Hand, Pencil, Pointer, Trophy, User, type LucideIcon } from 'lucide-react';
+import { Hand, Move, Pointer, Trophy, type LucideIcon } from 'lucide-react';
 import BackButton from '../../../components/layout/BackButton';
 import HeaderBar from '../../../components/layout/HeaderBar';
 import { usePerfMode } from '../../../hooks/usePerfMode';
@@ -17,9 +18,8 @@ import { useT } from '../../../i18n/useT';
 import { spriteUrl } from '../art/sprites';
 import BarRecordsPanel from '../../../components/games/BarRecordsPanel';
 import { useBarRecords } from '../../../hooks/useBarRecords';
-import PseudoModal from '../components/PseudoModal';
 import { formatScore } from '../lib/format';
-import { getPseudo, isValidPseudo, savePseudo } from '../lib/pseudo';
+import { getPseudo } from '../lib/pseudo';
 import { recordsKey } from '../lib/snakeApi';
 import { MODE_ORDER, MODES, type ModeId } from '../lib/modes';
 import { GLASS, LEMON, SHOT } from '../lib/snakeEngine';
@@ -94,27 +94,16 @@ export default function SnakeLobbyPage() {
   const t = useT();
   const navigate = useNavigate();
   const perf = usePerfMode();
-  const [pseudo, setPseudo] = useState(getPseudo);
-  const [asking, setAsking] = useState<ModeId | 'edit' | null>(null);
+  // dernier pseudo de la dalle : sa ligne est mise en avant dans le classement
+  const [pseudo] = useState(getPseudo);
   const [tab, setTab] = useState<ModeId>('comptoir');
-  const hasPseudo = isValidPseudo(pseudo);
 
-  const go = (id: ModeId) => navigate(`/table/games/snakeshots/${id}`);
-  const play = (id: ModeId) => {
-    if (hasPseudo) go(id);
-    else setAsking(id);
-  };
-  const onPseudo = (value: string) => {
-    savePseudo(value);
-    setPseudo(value);
-    const next = asking;
-    setAsking(null);
-    if (next && next !== 'edit') go(next);
-  };
+  // le pseudo est demandé au début de CHAQUE partie, sur la page de partie
+  const play = (id: ModeId) => navigate(`/table/games/snakeshots/${id}`);
 
   const controls: { icon: LucideIcon; title: string; body: string }[] = [
     {
-      icon: Gamepad2,
+      icon: Move,
       title: t('table.snake.ctl.pad.title', 'Croix'),
       body: t('table.snake.ctl.pad.body', 'Appuie sur une flèche pour tourner. Laisse le doigt et fais-le glisser d\'une flèche à l\'autre.'),
     },
@@ -156,22 +145,6 @@ export default function SnakeLobbyPage() {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setAsking('edit')}
-            className="mx-auto flex h-[68px] items-center gap-3 rounded-full border-2 border-table-cyan/60 bg-[#0c0820]/90 px-7 text-[24px] text-table-ink active:scale-95"
-          >
-            <User className="h-7 w-7 text-table-cyan" />
-            {hasPseudo ? (
-              <>
-                <span className="text-table-ink-muted">{t('table.snake.pseudo.label', 'Joueur')} :</span>
-                <span className="font-display text-[30px] uppercase tracking-wider">{pseudo}</span>
-                <Pencil className="h-5 w-5 text-table-ink-muted" />
-              </>
-            ) : (
-              <span className="font-display text-[26px] uppercase tracking-wider">{t('table.snake.pseudo.choose', 'Choisis ton pseudo')}</span>
-            )}
-          </button>
 
           <div>
             <h2 className="text-center font-display text-[28px] uppercase tracking-[0.3em] text-table-cyan/85">
@@ -255,10 +228,7 @@ export default function SnakeLobbyPage() {
             highlightPseudo={pseudo}
             accent={MODES[tab].accent}
             formatScore={(item) => formatScore(item.score)}
-            formatDetails={(item) => {
-              const glasses = Number(item.details?.glasses);
-              return Number.isFinite(glasses) ? t('table.snake.records.glasses', '{n} pintes').replace('{n}', String(glasses)) : null;
-            }}
+            formatDetails={() => null}
             emptyTitle={t('table.snake.records.empty', 'Aucun record pour le moment')}
             emptySub={t('table.snake.records.emptySub', 'La première partie classée entre au tableau')}
             className="min-h-0 flex-1"
@@ -266,7 +236,6 @@ export default function SnakeLobbyPage() {
         </aside>
       </div>
 
-      <PseudoModal open={asking !== null} onSubmit={onPseudo} onClose={() => setAsking(null)} />
     </div>
   );
 }

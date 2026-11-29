@@ -33,7 +33,10 @@ export default function PseudoModal({ open, onSubmit, onClose }: Props) {
   };
 
   return (
-    <ArcadeModal open={open} onClose={onClose} title={t('table.snake.pseudo.title', 'Ton pseudo')} size="md">
+    // pas de fermeture au toucher du fond : juste après « C'est parti », la
+    // fenêtre s'efface encore en fondu et un toucher sur la croix tomberait
+    // sur ce fond (retour aux modes involontaire). La croix X ferme.
+    <ArcadeModal open={open} onClose={onClose} dismissOnBackdrop={false} title={t('table.snake.pseudo.title', 'Ton pseudo')} size="md">
       <div className="flex flex-col gap-5">
         <div className="text-[20px] text-table-ink-soft">
           {t('table.snake.pseudo.sub', 'C\'est sous ce nom que tes parties entrent au classement du bar.')}

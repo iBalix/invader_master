@@ -13,9 +13,10 @@
  *
  * Classement du bar (toutes tables) : chaque partie part d'une graine
  * signée par le serveur (POST /public/snakeshots/deal) ; les virages sont
- * journalisés et envoyés en fin de partie avec le pseudo, le serveur rejoue
+ * journalisés et envoyés en fin de partie avec le pseudo (demandé avant
+ * CHAQUE partie, prérempli avec le dernier), le serveur rejoue
  * la partie et recompte le score (cf. backend/src/games/snakeshots). Sans
- * réseau ou sans pseudo, la partie se joue quand même, hors classement.
+ * réseau, la partie se joue quand même, hors classement.
  *
  * React ne se redessine que sur un ÉVÉNEMENT de jeu (verre bu, bonus, fin) :
  * le serpent lui-même est peint par SnakeRunner sur un canevas.
@@ -37,7 +38,8 @@ import DirPad from '../components/DirPad';
 import { SnakeRunner } from '../engine/snakeRunner';
 import { useBarRecords } from '../../../hooks/useBarRecords';
 import { formatScore } from '../lib/format';
-import { getPseudo, isValidPseudo } from '../lib/pseudo';
+import PseudoModal from '../components/PseudoModal';
+import { getPseudo, isValidPseudo, savePseudo } from '../lib/pseudo';
 import { recordsKey, snakeApi, type SnakeDeal, type SnakeRecordResult } from '../lib/snakeApi';
 import { isModeId, MODES, type Mode } from '../lib/modes';
 import {
@@ -97,7 +99,8 @@ function readPadSide(): 'left' | 'right' {
   }
 }
 
-type Phase = 'ready' | 'playing' | 'paused' | 'dead';
+/** 'pseudo' : la fenêtre du pseudo est ouverte, avant chaque partie */
+type Phase = 'pseudo' | 'ready' | 'playing' | 'paused' | 'dead';
 
 interface Hud {
   score: number;
@@ -141,15 +144,15 @@ function SnakeShots({ mode }: { mode: Mode }) {
   const fgRef = useRef<HTMLCanvasElement | null>(null);
   const boardRef = useRef<HTMLDivElement | null>(null);
 
-  const [phase, setPhaseState] = useState<Phase>('ready');
-  const phaseRef = useRef<Phase>('ready');
+  const [phase, setPhaseState] = useState<Phase>('pseudo');
+  const phaseRef = useRef<Phase>('pseudo');
   const setPhase = (p: Phase) => {
     phaseRef.current = p;
     setPhaseState(p);
   };
   const [hud, setHud] = useState<Hud>(() => hudOf(game));
   const [ranking, setRanking] = useState<Ranking | null>(null);
-  const [pseudo] = useState(getPseudo);
+  const [pseudo, setPseudo] = useState(getPseudo);
   const ranked = isValidPseudo(pseudo);
   // classement du bar de ce mode : le premier, et la ligne du joueur s'il y figure
   const { items: barRecords, reload: reloadRecords } = useBarRecords(recordsKey(mode.id), 50);
@@ -257,11 +260,10 @@ function SnakeShots({ mode }: { mode: Mode }) {
 
   /** demande une graine signée : posée sur la partie si elle attend, sinon gardée pour la suivante */
   const fetchDeal = () => {
-    if (!ranked) return;
     snakeApi
       .deal(mode.id)
       .then((deal) => {
-        if (dealRef.current === null && phaseRef.current === 'ready' && applyDeal(deal)) return;
+        if (dealRef.current === null && (phaseRef.current === 'ready' || phaseRef.current === 'pseudo') && applyDeal(deal)) return;
         nextDealRef.current = deal;
       })
       .catch(() => undefined);
@@ -364,6 +366,13 @@ function SnakeShots({ mode }: { mode: Mode }) {
     setResult(null);
     setRanking(null);
     setPanel(false);
+    setPhase('pseudo');
+  };
+
+  /** pseudo validé : la partie attend le premier virage */
+  const onPseudo = (value: string) => {
+    savePseudo(value);
+    setPseudo(value);
     setPhase('ready');
   };
 
@@ -371,7 +380,7 @@ function SnakeShots({ mode }: { mode: Mode }) {
 
   const onDir = (d: Dir) => {
     const p = phaseRef.current;
-    if (p === 'dead' || p === 'paused') return;
+    if (p === 'dead' || p === 'paused' || p === 'pseudo') return;
     const entry = logEntry(game, d);
     if (queueDir(game, d)) logRef.current.push(entry);
     if (p === 'ready') {
@@ -692,11 +701,16 @@ function SnakeShots({ mode }: { mode: Mode }) {
             )}
 
             <div className="mt-auto flex justify-center">
-              <DirPad color={mode.accent} onDir={onDir} disabled={phase === 'dead' || phase === 'paused'} />
+              <DirPad color={mode.accent} onDir={onDir} disabled={phase === 'dead' || phase === 'paused' || phase === 'pseudo'} />
             </div>
           </aside>
         </div>
       </main>
+
+      {/* pseudo, avant chaque partie : c'est sous ce nom qu'elle entre au classement du bar.
+          Rendue seulement pendant la saisie : retirée d'un coup à la validation, sans
+          fondu qui intercepterait le premier toucher sur la croix. */}
+      {phase === 'pseudo' && <PseudoModal open onSubmit={onPseudo} onClose={backToLobby} />}
     </div>
   );
 }
@@ -715,7 +729,7 @@ function RankingLine({ ranking }: { ranking: Ranking | null }) {
       return (
         <div className="text-xl text-table-ink-muted">
           {ranking.reason === 'pseudo'
-            ? t('table.snake.rank.noPseudo', 'Choisis un pseudo dans le menu pour entrer au classement du bar')
+            ? t('table.snake.rank.noPseudo', 'Partie sans pseudo : hors classement du bar')
             : t('table.snake.rank.offline', 'Partie hors classement (serveur injoignable)')}
         </div>
       );

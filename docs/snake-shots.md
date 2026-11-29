@@ -95,17 +95,21 @@ bas.
 
 ## Pseudo et classement du bar
 
-- **Pseudo** : demandé dans le lobby avant la première partie (« Choisis ton
-  pseudo », clavier tactile système, 2 à 16 caractères), modifiable par le
-  bouton « Joueur ». Même mémoire que les échecs, le blackjack et Flappy Bar
-  (`invaderChessPseudo`) : un joueur qui a déjà saisi son nom à une table le
-  retrouve. Un pseudo n'est pas un compte : c'est assumé, comme pour les
+- **Pseudo** : demandé au début de **chaque partie** (fenêtre « Ton
+  pseudo » sur la page de partie, clavier tactile système, 2 à 16
+  caractères), y compris après « Rejouer ». Il est prérempli avec le dernier
+  pseudo de la dalle : un seul toucher sur « C'est parti » pour enchaîner,
+  ou on le change quand le joueur change. La croix X ramène aux modes. Même
+  mémoire que les échecs, le blackjack et Flappy Bar (`invaderChessPseudo`).
+  La fenêtre disparaît d'un coup à la validation (pas de fondu), pour que le
+  premier toucher sur la croix soit bien pris. Un pseudo n'est pas un compte : c'est assumé, comme pour les
   autres jeux.
-- **Lobby** : à droite, les records du bar (8 premiers), un onglet par mode ;
-  chaque carte de mode affiche le record du bar. Mise à jour en direct
+- **Lobby** : à droite, les records du bar (8 premiers : rang, pseudo,
+  score, date), un onglet par mode ; la ligne du dernier pseudo de la dalle
+  est entourée de cyan. Chaque carte de mode affiche le record du bar. Mise à jour en direct
   (topic temps réel `snakeshots/<mode>:records`, sondage de secours 15 s).
 - **Fin de partie** : « Nouveau record du bar ! », « Nouveau record perso ·
-  3e du bar » ou « Ton record : … · 5e du bar ». Sans pseudo ou sans réseau,
+  3e du bar » ou « Ton record : … · 5e du bar ». Sans réseau,
   la partie se joue quand même, hors classement, et le panneau le dit.
 
 **Anti-triche** (même principe que Soli Bar) :
@@ -228,8 +232,13 @@ de cette branche soit déployé avec le front.
   vérifications, ~1,5 s. `check-flap-sim.js` vérifie que les deux copies du
   moteur sont identiques.
 - Navigateur (Chromium headless, écran tactile émulé, serveur Vite local) :
-  - lobby sans pseudo : toucher une carte ouvre « Ton pseudo », la partie
-    démarre une fois le pseudo validé ;
+  - pseudo : demandé en arrivant sur la partie (prérempli avec le dernier),
+    redemandé après « Rejouer » (prérempli avec le nouveau), croix X =
+    retour aux modes ; un toucher sur la croix 80 ms après « C'est parti »
+    lance bien la partie ;
+  - classement du lobby : contour cyan de la ligne du joueur entier (le haut
+    était rogné par la liste défilante, corrigé dans `BarRecordsPanel`,
+    commun aux autres jeux), plus de nombre de pintes ;
   - classement (API simulée dans le navigateur, mais qui rejoue avec le
     VRAI moteur serveur) : deux parties jouées à la croix, graines signées
     reçues (dont une demandée d'avance pour la partie suivante), journal
