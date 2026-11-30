@@ -35,6 +35,7 @@ export interface InvRoundView {
   index: number;
   startsAt: number;
   capAt: number;
+  recordScore?: number;
   startedBy: string;
   participants: string[];
   results: Record<string, InvRoundResult>;
@@ -164,6 +165,7 @@ export interface InvWsRound {
   index: number;
   startsAt: number;
   capAt: number;
+  recordScore?: number;
   participants: string[];
 }
 

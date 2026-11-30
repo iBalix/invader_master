@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
  * Vérifie que les deux copies de chaque simulation partagée sont identiques
- * (Flappy Bar, Bar Invaders).
+ * (Flappy Bar, Bar Invaders, règles de Soli Bar, Snake & Shots).
  *
  * Railway construit backend/ et frontend/ depuis deux racines séparées : le
  * fichier ne peut pas être partagé par import, il est donc dupliqué. Le serveur
  * rejoue les entrées des joueurs pour fixer les résultats officiels (distance
- * de Flappy Bar, score de Bar Invaders) ; la moindre divergence entre les deux
+ * de Flappy Bar, score de Bar Invaders, coups de Soli Bar) ; la moindre divergence entre les deux
  * copies les fausserait. Ce script est branché dans `npm run lint` à la racine.
  */
 const fs = require('fs');
@@ -22,10 +22,24 @@ const SIMS = [
     ],
   },
   {
+    name: 'snakeEngine.ts',
+    copies: [
+      path.join(ROOT, 'backend', 'src', 'games', 'snakeshots', 'snakeEngine.ts'),
+      path.join(ROOT, 'frontend', 'src', 'tables', 'games', 'snakeshots', 'lib', 'snakeEngine.ts'),
+    ],
+  },
+  {
     name: 'invSim.ts',
     copies: [
       path.join(ROOT, 'backend', 'src', 'games', 'barinvaders', 'invSim.ts'),
       path.join(ROOT, 'frontend', 'src', 'tables', 'games', 'barinvaders', 'sim', 'invSim.ts'),
+    ],
+  },
+  {
+    name: 'soliRules.ts',
+    copies: [
+      path.join(ROOT, 'backend', 'src', 'games', 'solibar', 'soliRules.ts'),
+      path.join(ROOT, 'frontend', 'src', 'tables', 'games', 'solibar', 'lib', 'soliRules.ts'),
     ],
   },
 ];

@@ -230,7 +230,9 @@ export default function WebGameIntroModal({ open, game, onClose, onPlay }: Props
               {t('table.webgame.play', 'Jouer')}
             </ArcadeButton>
             <div className="mt-2 text-center text-lg text-table-ink-muted">
-              {t('table.webgame.play.hint', 'Ensuite : crée ta partie ou rejoins une table')}
+              {guide.playHint
+                ? t(guide.playHint)
+                : t('table.webgame.play.hint', 'Ensuite : crée ta partie ou rejoins une table')}
             </div>
           </div>
         </div>

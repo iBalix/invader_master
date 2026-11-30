@@ -182,31 +182,46 @@ export function primeLaunchOrder(next: LaunchOrderView | null): void {
   if (next) void maybeExecute(next);
 }
 
-let leaving = false;
+/**
+ * Delai au-dela duquel un rechargement demande mais jamais abouti est retente.
+ * Avant, un verrou pose une fois pour toutes ignorait tout appel suivant : si
+ * le premier rechargement n'aboutissait pas, la dalle restait sur l'ecran de
+ * jeu sans ordre, c'est-a-dire un fond d'interface vide, jusqu'au redemarrage.
+ */
+export const LEAVE_RETRY_MS = 5_000;
+let leavingAt = 0;
 
 /**
- * Sortie de l'ecran de jeu vers l'accueil.
+ * Sortie de l'ecran de jeu vers l'accueil, sur LES DEUX dalles.
  *
- * Sur le MASTER, c'est un rechargement complet de la page et non une
- * navigation interne. Pendant toute la partie, la page du master reste
- * ouverte sous l'emulateur, et Edge suspend les animations d'une fenetre
- * recouverte : une transition commencee au mauvais moment y restait figee a
- * mi-course (page vide, ni texte ni bouton) et la table etait perdue jusqu'au
- * prochain redemarrage. Le slave n'a jamais eu ce probleme parce qu'il
- * relance Edge a chaque fin de jeu. Repartir d'une page neuve fait la meme
- * chose cote master : l'accueil s'affiche d'emblee, sans transition.
+ * C'est un rechargement complet de la page et non une navigation interne.
+ * Edge suspend le rendu d'une page qu'il croit cachee, et une transition
+ * commencee a ce moment-la restait figee a mi-course : fond d'interface vide,
+ * ni texte ni bouton, table perdue jusqu'au prochain redemarrage.
+ *   - le master est cache sous l'emulateur pendant toute la partie ;
+ *   - le slave l'est aussi a la fin du jeu : quand l'ordre se termine, sa dalle
+ *     affiche encore l'entree du master, que WebCall ne lui rend que 2 a 10 s
+ *     plus tard. Le correctif du 29/10 l'avait laisse de cote en pensant qu'il
+ *     relancait Edge a chaque fin de jeu : aucun script versionne ne le fait.
+ * Une page neuve affiche l'accueil d'emblee, sans transition : hors mode lite,
+ * AnimatePresence (initial={false}) bloque meme les animations d'entree de la
+ * page d'accueil. Le pendant cote Windows, ce sont les options d'Edge qui
+ * l'empechent de croire sa page cachee (agent/tables/edge-master.ps1).
+ *
+ * `force` : clic explicite sur le bouton de secours, qui ignore le delai.
  */
-export function leaveGameScreen(navigate: NavigateFunction): void {
+export function leaveGameScreen(navigate: NavigateFunction, opts: { force?: boolean } = {}): void {
   const identity = parseHostname(getHostname());
-  if (identity?.role === 'master') {
-    if (leaving) return;
-    leaving = true;
-    // hostname remis en clair : les navigations internes l'ont retire de l'URL,
-    // et la page neuve ne doit pas dependre du seul stockage local
-    window.location.replace(`/table/home?hostname=${encodeURIComponent(identity.hostname)}`);
+  if (!identity) {
+    navigate('/table/home', { replace: true });
     return;
   }
-  navigate('/table/home', { replace: true });
+  const now = Date.now();
+  if (!opts.force && leavingAt && now - leavingAt < LEAVE_RETRY_MS) return;
+  leavingAt = now;
+  // hostname remis en clair : les navigations internes l'ont retire de l'URL,
+  // et la page neuve ne doit pas dependre du seul stockage local
+  window.location.replace(`/table/home?hostname=${encodeURIComponent(identity.hostname)}`);
 }
 
 /**

@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" shape-rendering="crispEdges">
+  <!-- Soli Bar : vignette du lanceur des tables (16:9, comme GameCard), DA du bar avec touches pixel.
+       Titre en Press Start 2P : cover.png est rendu avec la police chargée. -->
+  <defs>
+    <pattern id="felt" width="32" height="32" patternUnits="userSpaceOnUse">
+      <rect width="32" height="32" fill="#160D33"/>
+      <rect width="16" height="16" fill="#1A1040"/>
+      <rect x="16" y="16" width="16" height="16" fill="#1A1040"/>
+    </pattern>
+    <pattern id="backChk" width="12" height="12" patternUnits="userSpaceOnUse">
+      <rect width="12" height="12" fill="#1A1035"/>
+      <rect width="6" height="6" fill="#2C1C5C"/>
+      <rect x="6" y="6" width="6" height="6" fill="#2C1C5C"/>
+    </pattern>
+    <!-- enseignes pixel 7x7 -->
+    <path id="pxHeart" d="M1 0h2v1h1V0h2v1h1v3H6v1H5v1H4v1H3V6H2V5H1V4H0V1h1z"/>
+    <path id="pxSpade" d="M3 0h1v1h1v1h1v1h1v2H5v1h1v1H1V6h1V5H0V3h1V2h1V1h1z"/>
+    <!-- Invader 11x8 -->
+    <path id="inv" d="M2 0h1v1H2zM8 0h1v1H8zM3 1h1v1H3zM7 1h1v1H7zM2 2h7v1H2zM1 3h2v1H1zM4 3h3v1H4zM8 3h2v1H8zM0 4h11v1H0zM0 5h1v1H0zM2 5h7v1H2zM10 5h1v1h-1zM0 6h1v1H0zM2 6h1v1H2zM8 6h1v1H8zM10 6h1v1h-1zM3 7h2v1H3zM6 7h2v1H6z"/>
+    <g id="face">
+      <rect x="10" y="10" width="200" height="280" fill="#000" fill-opacity="0.4"/>
+      <rect width="200" height="280" fill="#2A1D55"/>
+      <rect x="6" y="6" width="188" height="268" fill="#FBF9FF"/>
+    </g>
+    <g id="back">
+      <rect x="10" y="10" width="200" height="280" fill="#000" fill-opacity="0.4"/>
+      <rect width="200" height="280" fill="#2A1D55"/>
+      <rect x="6" y="6" width="188" height="268" fill="url(#backChk)"/>
+      <rect x="20" y="20" width="160" height="240" fill="none" stroke="#C9C3E8" stroke-opacity="0.6" stroke-width="4"/>
+      <rect x="38" y="74" width="124" height="138" fill="#1A1035" stroke="#FF2BD6" stroke-width="6"/>
+      <use href="#inv" fill="#FF2BD6" transform="translate(45 92) scale(10)"/>
+      <text x="100" y="200" text-anchor="middle" font-family="'Press Start 2P', monospace" font-size="16" fill="#C9C3E8">BAR</text>
+      <rect x="30" y="30" width="12" height="12" fill="#33E2FF"/>
+      <rect x="158" y="30" width="12" height="12" fill="#33E2FF"/>
+      <rect x="30" y="238" width="12" height="12" fill="#33E2FF"/>
+      <rect x="158" y="238" width="12" height="12" fill="#33E2FF"/>
+    </g>
+  </defs>
+
+  <rect width="1280" height="720" fill="url(#felt)"/>
+
+  <g font-family="'Press Start 2P', 'Courier New', monospace" text-anchor="middle">
+    <text x="646" y="176" font-size="104" fill="#3B0A99">SOLI BAR</text>
+    <text x="640" y="170" font-size="104"><tspan fill="#FF2BD6">SOLI</tspan><tspan fill="#F5F2FF"> BAR</tspan></text>
+    <text x="643" y="241" font-size="26" fill="#3B0A99">LE SOLITAIRE DU COMPTOIR</text>
+    <text x="640" y="238" font-size="26" fill="#C9C3E8">LE SOLITAIRE DU COMPTOIR</text>
+  </g>
+
+  <g transform="translate(150 300)"><use href="#back"/></g>
+  <g transform="translate(290 330)">
+    <use href="#face"/>
+    <text x="22" y="62" font-family="'Press Start 2P', monospace" font-size="40" fill="#1B1240">R</text>
+    <use href="#pxSpade" fill="#1B1240" transform="translate(22 76) scale(5)"/>
+    <use href="#pxSpade" fill="#1B1240" transform="translate(65 120) scale(10)"/>
+  </g>
+  <g transform="translate(430 360)">
+    <use href="#face"/>
+    <rect x="-6" y="-6" width="212" height="292" fill="none" stroke="#33E2FF" stroke-width="6"/>
+    <text x="22" y="62" font-family="'Press Start 2P', monospace" font-size="40" fill="#D91E5B">A</text>
+    <use href="#pxHeart" fill="#D91E5B" transform="translate(22 76) scale(5)"/>
+    <use href="#pxHeart" fill="#D91E5B" transform="translate(65 120) scale(10)"/>
+  </g>
+
+  <g transform="translate(880 300)">
+    <rect x="14" y="14" width="200" height="340" fill="#000" fill-opacity="0.4"/>
+    <rect x="180" y="110" width="60" height="16" fill="#F2EFDF"/>
+    <rect x="224" y="110" width="16" height="140" fill="#F2EFDF"/>
+    <rect x="180" y="234" width="60" height="16" fill="#F2EFDF"/>
+    <rect x="0" y="40" width="190" height="300" fill="#F2EFDF"/>
+    <rect x="12" y="52" width="166" height="276" fill="#FFC94D"/>
+    <rect x="12" y="250" width="166" height="78" fill="#F0A92E"/>
+    <rect x="30" y="80" width="12" height="200" fill="#FFE39A"/>
+    <rect x="80" y="200" width="10" height="10" fill="#FFF6D8"/>
+    <rect x="120" y="150" width="10" height="10" fill="#FFF6D8"/>
+    <rect x="100" y="270" width="10" height="10" fill="#FFF6D8"/>
+    <rect x="-10" y="20" width="210" height="50" fill="#FFF6D8"/>
+    <rect x="10" y="0" width="60" height="30" fill="#FFF6D8"/>
+    <rect x="80" y="-10" width="70" height="40" fill="#FFF6D8"/>
+    <rect x="150" y="6" width="40" height="24" fill="#FFF6D8"/>
+    <rect x="30" y="70" width="20" height="16" fill="#FFF6D8"/>
+    <rect x="120" y="70" width="20" height="24" fill="#FFF6D8"/>
+  </g>
+
+  <rect x="0" y="672" width="1280" height="4" fill="#2C1C5C"/>
+  <rect x="0" y="676" width="1280" height="44" fill="#0F0A24"/>
+  <text x="640" y="708" text-anchor="middle" font-family="'Press Start 2P', 'Courier New', monospace" font-size="18" fill="#33E2FF">1 JOUEUR - CLASSEMENT AU NOMBRE DE COUPS</text>
+</svg>

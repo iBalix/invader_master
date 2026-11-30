@@ -64,6 +64,8 @@ import { QrCanvas } from '../game/ui/bits';
 
 interface GmQuestion {
   type: 'qcm' | 'estimation' | 'free_text';
+  /** Vrai ou faux : un QCM a deux reponses fixes */
+  trueFalse?: boolean;
   question: string;
   answers: string[];
   correctIndex: number;
@@ -80,6 +82,7 @@ interface GmQuestion {
 interface GmQuestionListItem {
   index: number;
   type: 'qcm' | 'estimation' | 'free_text';
+  trueFalse?: boolean;
   question: string;
   difficulty: string;
   points: number;
@@ -186,7 +189,13 @@ const TYPE_BADGES: Record<string, { label: string; cls: string }> = {
   qcm: { label: 'QCM', cls: 'bg-sky-500/15 text-sky-300 border-sky-400/30' },
   estimation: { label: 'ESTIM', cls: 'bg-violet-500/15 text-violet-300 border-violet-400/30' },
   free_text: { label: 'LIBRE', cls: 'bg-teal-500/15 text-teal-300 border-teal-400/30' },
+  true_false: { label: 'V/F', cls: 'bg-amber-500/15 text-amber-300 border-amber-400/30' },
 };
+
+/** badge de type : un Vrai ou faux arrive en QCM marque trueFalse */
+function typeBadge(q: { type: string; trueFalse?: boolean }) {
+  return TYPE_BADGES[q.trueFalse ? 'true_false' : q.type] ?? TYPE_BADGES.qcm;
+}
 
 const DIFF_BADGES: Record<string, string> = {
   Facile: 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30',
@@ -736,8 +745,8 @@ function QuestionCard({
         <h2 className="text-sm font-black">
           Q{state.currentQuestionIndex + 1}/{state.totalQuestions}
         </h2>
-        <span className={`rounded-full border px-2 py-0.5 text-[10px] font-black ${TYPE_BADGES[q.type].cls}`}>
-          {TYPE_BADGES[q.type].label}
+        <span className={`rounded-full border px-2 py-0.5 text-[10px] font-black ${typeBadge(q).cls}`}>
+          {typeBadge(q).label}
         </span>
         <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${DIFF_BADGES[q.difficulty] ?? 'border-white/15 text-slate-300'}`}>
           {q.difficulty} · {q.points} pt{q.points > 1 ? 's' : ''}
@@ -866,8 +875,8 @@ function QuestionPreview({ q }: { q: GmQuestion }) {
   return (
     <div className="rounded-lg border border-white/10 bg-white/5 px-3 py-2.5">
       <div className="mb-1 flex flex-wrap items-center gap-1.5">
-        <span className={`rounded-full border px-2 py-0.5 text-[10px] font-black ${TYPE_BADGES[q.type].cls}`}>
-          {TYPE_BADGES[q.type].label}
+        <span className={`rounded-full border px-2 py-0.5 text-[10px] font-black ${typeBadge(q).cls}`}>
+          {typeBadge(q).label}
         </span>
         <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${DIFF_BADGES[q.difficulty] ?? 'border-white/15 text-slate-300'}`}>
           {q.difficulty} · {q.points} pt{q.points > 1 ? 's' : ''}
@@ -981,8 +990,8 @@ function QuestionsPanel({ state }: { state: GmState }) {
                 <span className="w-6 shrink-0 text-right font-mono text-xs font-bold text-slate-500">
                   {qq.index + 1}
                 </span>
-                <span className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[9px] font-black ${TYPE_BADGES[qq.type].cls}`}>
-                  {TYPE_BADGES[qq.type].label}
+                <span className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[9px] font-black ${typeBadge(qq).cls}`}>
+                  {typeBadge(qq).label}
                 </span>
                 <span className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[9px] font-bold ${DIFF_BADGES[qq.difficulty] ?? 'border-white/15 text-slate-300'}`}>
                   {qq.points}pt

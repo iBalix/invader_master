@@ -33,7 +33,7 @@ function parseYouTube(url: string): YtInfo | null {
   return { id, start };
 }
 
-type TypeQuestion = 'qcm' | 'estimation' | 'free_text';
+type TypeQuestion = 'qcm' | 'true_false' | 'estimation' | 'free_text';
 
 interface EstimationTier {
   maxGap: number;
@@ -59,18 +59,20 @@ interface Question {
 
 const LIBELLES_TYPE: Record<TypeQuestion, string> = {
   qcm: 'QCM',
+  true_false: 'Vrai ou faux',
   estimation: 'Estimation',
   free_text: 'Réponse libre',
 };
 
 const COULEURS_TYPE: Record<TypeQuestion, string> = {
   qcm: 'bg-blue-100 text-blue-700',
+  true_false: 'bg-amber-100 text-amber-700',
   estimation: 'bg-violet-100 text-violet-700',
   free_text: 'bg-teal-100 text-teal-700',
 };
 
 function typeDe(q: Question): TypeQuestion {
-  return q.type === 'estimation' || q.type === 'free_text' ? q.type : 'qcm';
+  return q.type === 'estimation' || q.type === 'free_text' || q.type === 'true_false' ? q.type : 'qcm';
 }
 
 interface QuizDetail {
@@ -117,6 +119,11 @@ function verifierQuestion(q: Question): { ok: boolean; probleme?: string } {
       if (paliers.some((t) => !(t.maxGap >= 0) || !(t.points >= 0))) {
         return { ok: false, probleme: 'Palier de points invalide' };
       }
+      return { ok: true };
+    }
+    case 'true_false': {
+      const idx = q.correct_answer_index;
+      if (idx !== 0 && idx !== 1) return { ok: false, probleme: 'Pas de bonne réponse désignée' };
       return { ok: true };
     }
     case 'free_text': {
@@ -378,6 +385,13 @@ function ResumeReponse({ question, type }: { question: Question; type: TypeQuest
         <span className="opacity-70">
           · {paliers.length} palier{paliers.length > 1 ? 's' : ''}
         </span>
+      </span>
+    );
+  }
+  if (type === 'true_false') {
+    return (
+      <span className="inline-flex items-center gap-1 text-xs text-green-700 bg-green-50 px-2 py-0.5 rounded-full">
+        <CheckCircle2 className="w-3 h-3" /> {question.correct_answer_index === 1 ? 'Faux' : 'Vrai'}
       </span>
     );
   }

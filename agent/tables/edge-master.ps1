@@ -41,13 +41,24 @@
 #   sur le poste et tuait bien Edge, mais la boucle le relancait aussitot sur
 #   l'ancienne interface. L'URL forcee etait donc systematiquement ignoree.
 #
+# PAGE JAMAIS CONSIDEREE COMME CACHEE (ajout du 28/11/2026)
+#   Pendant une partie, RetroArch recouvre Edge en plein ecran. Edge calcule
+#   alors que sa fenetre est masquee et arrete de dessiner la page. A la sortie
+#   du jeu, il arrivait que la page ne soit jamais redessinee : la dalle
+#   restait sur un fond d'interface vide, ni texte ni bouton, meme apres le
+#   rechargement de page ajoute cote web le 29/10. Les deux options ci-dessous
+#   (Chromium, donc valables pour Edge) coupent ce calcul : la page reste
+#   vivante sous l'emulateur. Elle est statique pendant la partie, le cout est
+#   nul. Prise en compte au prochain demarrage du poste (le script ne relit
+#   pas ses variables).
+#
 # CONTRAINTES
 #   PowerShell 5.1, aucun caractere accentue dans ce fichier.
 
 $EdgePath      = "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 $KioskUrlFile  = "C:\INVADER\kioskURL.txt"
 $ForceUrlFile  = "C:\INVADER\forceURL.txt"
-$EdgeFlags     = "--edge-kiosk-type=fullscreen --no-first-run"
+$EdgeFlags     = "--edge-kiosk-type=fullscreen --no-first-run --disable-backgrounding-occluded-windows --disable-features=CalculateNativeWinOcclusion"
 $TickSeconds   = 5
 
 # Lecture tolerante : fichier absent, vide ou avec retour a la ligne final

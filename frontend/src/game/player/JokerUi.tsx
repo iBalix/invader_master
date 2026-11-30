@@ -114,7 +114,12 @@ export function JokerBar({ state, you, sessionRef, playerToken, refresh, onPlaye
           const def = JOKER_DEFS[type];
           const actif = joue;
           // hors QCM pour le 50/50 et l'avis, ou meme type deja joue ce tour
-          const inutilisable = !actif && (((type === 'fifty' || type === 'audience') && !isQcm) || joues.has(type));
+          // 50/50 aussi interdit sur un Vrai ou faux (il donnerait la reponse)
+          const inutilisable =
+            !actif &&
+            (((type === 'fifty' || type === 'audience') && !isQcm) ||
+              (type === 'fifty' && Boolean(q.trueFalse)) ||
+              joues.has(type));
           return (
             <button
               key={`${type}-${i}`}
