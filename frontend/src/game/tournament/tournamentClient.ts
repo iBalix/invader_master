@@ -381,6 +381,7 @@ const ERROR_LABELS: Record<string, string> = {
   error_tournament_claim_closed: 'Ce résultat ne peut plus être saisi',
   error_tournament_bad_result: 'Ordre ou score invalide',
   error_tournament_bad_points: 'Points hors limites',
+  error_tournament_bracket_started: 'Phase finale lancée : le joueur ne peut plus être supprimé',
 };
 
 export function tournamentErrorLabel(err: unknown): string {

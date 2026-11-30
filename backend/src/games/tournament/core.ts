@@ -23,7 +23,7 @@ import {
   shuffle,
   assignColor,
 } from './swiss.js';
-import { computeWaveStandings, detachLeaver } from './waves.js';
+import { canPurgeWavePlayer, computeWaveStandings, detachLeaver, purgeWavePlayer } from './waves.js';
 import {
   FEED_MAX,
   IGNORED_MAX,
@@ -236,6 +236,13 @@ export function leavePlayer(
     commit(state, ctx);
     return true;
   }
+  // salves (Smash, Mario Kart) : un joueur qui quitte est supprimé du tournoi
+  if (by === 'self' && ctx.cfg.format === 'waves' && canPurgeWavePlayer(state)) {
+    purgeWavePlayer(state, playerId);
+    pushFeed(state, ctx, 'leave', `${entry.pseudo} quitte le tournoi`);
+    commit(state, ctx);
+    return true;
+  }
   if (entry.status !== 'active') return false;
   entry.status = by === 'gm' ? 'excluded' : 'left';
   detachLeaver(state, playerId);
@@ -252,6 +259,22 @@ export function leavePlayer(
   }
   commit(state, ctx);
   return false;
+}
+
+/**
+ * Bouton « Supprimer » du GM (salves) : le joueur disparaît du tournoi, de
+ * ses groupes et du classement. Impossible une fois la phase finale lancée.
+ * true : la ligne game_players est à libérer (soft delete) par l'appelant.
+ */
+export function removePlayer(state: TournamentState, ctx: CoreCtx, playerId: string): boolean {
+  const entry = state.roster[playerId];
+  if (!entry) throw httpErr('error_unknown_player', 404);
+  if (ctx.cfg.format !== 'waves') return leavePlayer(state, ctx, playerId, 'gm');
+  if (!canPurgeWavePlayer(state)) throw httpErr('error_tournament_bracket_started', 409);
+  purgeWavePlayer(state, playerId);
+  pushFeed(state, ctx, 'leave', `${entry.pseudo} est retiré du tournoi`);
+  commit(state, ctx);
+  return true;
 }
 
 export function reinstatePlayer(state: TournamentState, ctx: CoreCtx, playerId: string, by: 'self' | 'gm'): void {

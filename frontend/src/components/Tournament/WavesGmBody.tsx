@@ -129,7 +129,7 @@ function Inscriptions({
       <Card tone="cyan">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="ia-pixel text-[11px] text-ia-cyan">{reste === null ? 'En attente de joueurs' : 'Départ dans'}</p>
+            <p className="ia-pixel text-[11px] text-ia-cyan">{reste === null ? 'En attente de joueurs' : reste <= 0 ? 'Temps écoulé : lance la salve' : 'Départ dans'}</p>
             <p className="ia-pixel mt-1 text-4xl tabular-nums text-white">{reste === null ? '--:--' : mmss(reste ?? 0)}</p>
           </div>
           <p className="text-sm text-ia-soft">
@@ -869,7 +869,23 @@ function Roster({
               <Invader seed={p.id} scale={2} className={invaderTone(p.id)} />
               <span className="truncate font-bold text-ia-ink">{p.pseudo}</span>
             </span>
-            {!readOnly && p.status === 'active' && state.phase !== 'final' && (
+            {!readOnly && state.phase !== 'bracket' && state.phase !== 'final' && (
+              <button
+                type="button"
+                className="ia-btn ia-btn--ghost-red min-h-[40px] shrink-0 px-3 text-xs"
+                disabled={busy}
+                onClick={() =>
+                  void act(
+                    'remove-player',
+                    { playerId: p.id },
+                    `Supprimer ${p.pseudo} du tournoi ? Il disparaît du classement et de ses groupes.`,
+                  )
+                }
+              >
+                Supprimer
+              </button>
+            )}
+            {!readOnly && p.status === 'active' && state.phase === 'bracket' && (
               <button
                 type="button"
                 className="ia-btn ia-btn--ghost-red min-h-[40px] shrink-0 px-3 text-xs"

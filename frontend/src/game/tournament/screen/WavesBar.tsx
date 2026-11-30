@@ -30,7 +30,7 @@ function Inscriptions({ state, now }: { state: TournamentPublicState; now: numbe
       <div className="flex min-w-0 flex-1 flex-col">
         <BarHeading state={state} message="Inscris-toi en deux étapes. Plusieurs personnes peuvent partager le même téléphone." />
         <div className="mt-8">
-          <BigCountdown endsAt={state.phaseEndsAt} now={now} waiting={state.waitingForPlayers} digits="text-[6.5rem]" />
+          <BigCountdown endsAt={state.phaseEndsAt} now={now} waiting={state.waitingForPlayers} digits="text-[6.5rem]" holdAtZero />
         </div>
         {actifs.length > 0 && (
           <div className="mt-8 flex min-h-0 flex-1 flex-col">
