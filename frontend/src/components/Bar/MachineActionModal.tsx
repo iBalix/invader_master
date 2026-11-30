@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { X, Play, Loader2, AlertTriangle, Plus, Pencil, Save, Power, RefreshCw, XCircle, RotateCcw, Monitor, Gamepad2, Zap, FlaskConical, TestTube2 } from 'lucide-react';
+import { X, Play, Loader2, AlertTriangle, Plus, Pencil, Save, Power, RefreshCw, XCircle, RotateCcw, Monitor, Gamepad2, Zap, TestTube2 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api } from '../../lib/api';
@@ -29,29 +29,28 @@ const BORNE_GAMES = [
 ];
 
 /**
- * TEMPORAIRE — bascule d'une table entre l'ancienne interface (site PHP servi
- * en local par le poste) et la nouvelle (invader_master, sur Railway).
+ * Interface des tables (invader_master, sur Railway), telle que le bar la sert.
+ * C'est la que revient une table qui sort de staging.
  *
- * A retirer quand toutes les tables auront bascule pour de bon, cote lanceur
- * kiosque sur les PC. En attendant, ca permet de basculer une table dans les
- * deux sens sans toucher aux autres.
+ * Le `?hostname=` est indispensable : staging et production sont sur deux
+ * domaines, le localStorage de l'un est vide pour l'autre, et l'interface ne
+ * saurait pas quelle table elle est. Elle memorise ensuite la valeur, mais on
+ * la repasse a chaque bascule pour rester deterministe.
  *
- * Le `?hostname=` est indispensable : la nouvelle interface est sur un autre
- * domaine que l'ancien site, son localStorage est donc vide au premier
- * affichage et elle ne saurait pas quelle table elle est. Elle memorise
- * ensuite la valeur, mais on la repasse a chaque bascule pour rester
- * deterministe.
+ * Les boutons « Passer en V2 » / « Revenir en V1 » ont ete retires le
+ * 30/11/2026 : toutes les tables sont desormais sur cette interface, l'ancien
+ * site PHP n'est plus une destination.
  */
-const V2_BASE_URL = 'https://invadermaster-frontend-production.up.railway.app/table';
+const PRODUCTION_BASE_URL = 'https://invadermaster-frontend-production.up.railway.app/table';
 
 /**
  * La meme interface, servie par l'environnement de staging (branche `staging`,
  * cf. CLAUDE.md, section Deploiement) : pour essayer une version sur une vraie
  * table avant de la passer au bar.
  *
- * Meme mecanique que la V2, seul le domaine change. Ce front parle au backend
- * de staging, qui partage la base de la production : la carte, les jeux et les
- * reglages sont ceux du bar, plus les jeux « staging uniquement ».
+ * Seul le domaine change. Ce front parle au backend de staging, qui partage la
+ * base de la production : la carte, les jeux et les reglages sont ceux du bar,
+ * plus les jeux « staging uniquement ».
  *
  * La bascule part TOUJOURS du back-office de production : l'agent du comptoir
  * n'est connecte qu'a ce backend. Ouverte depuis le back-office de staging,
@@ -59,35 +58,18 @@ const V2_BASE_URL = 'https://invadermaster-frontend-production.up.railway.app/ta
  */
 const STAGING_BASE_URL = 'https://invadermaster-frontend-staging.up.railway.app/table';
 
-export type TableInterface = 'v1' | 'v2' | 'staging';
-
-const INTERFACE_LABEL: Record<TableInterface, string> = {
-  v1: 'V1',
-  v2: 'V2',
-  staging: 'staging',
-};
+export type TableInterface = 'production' | 'staging';
 
 /** Nom affiche d'un environnement remonte par le battement de coeur des dalles */
 const ENV_LABEL: Record<string, string> = {
-  production: 'production (V2)',
+  production: 'production',
   staging: 'staging',
   local: 'poste de dev',
 };
 
-/**
- * L'ancienne interface est servie par le poste lui-meme, et la seconde dalle a
- * son propre type d'affichage : une URL par ecran, indexee par son suffixe.
- * Ce sont les valeurs que les postes utilisent au demarrage (kioskURL.txt).
- */
-const V1_URL_BY_SCREEN: Record<string, string> = {
-  '-1': 'http://localhost?type=table',
-  '-2': 'http://localhost?type=table_slave',
-};
-
-/** URL a forcer sur une dalle (`suffix` = '-1' ou '-2') pour l'interface voulue */
-function interfaceUrl(target: TableInterface, hostname: string, suffix: string): string {
-  if (target === 'v1') return `${V1_URL_BY_SCREEN[suffix]}&hostname=${hostname}`;
-  const base = target === 'staging' ? STAGING_BASE_URL : V2_BASE_URL;
+/** URL a forcer sur une dalle pour l'interface voulue */
+function interfaceUrl(target: TableInterface, hostname: string): string {
+  const base = target === 'staging' ? STAGING_BASE_URL : PRODUCTION_BASE_URL;
   return `${base}?hostname=${hostname}`;
 }
 
@@ -201,12 +183,6 @@ type Tab = 'actions' | 'incidents' | 'historique';
 
 interface Props {
   machine: MachineConfig;
-  /**
-   * Noms des tables du bar, pour la bascule groupee de la fiche "ALL TABLES".
-   * La liste vient de la page plutot que d'etre redefinie ici : une table
-   * ajoutee au plan doit basculer avec les autres sans qu'on y pense.
-   */
-  tableNames?: string[];
   agentConnected: boolean;
   labels?: MachineLabels;
   pingStatus?: Record<string, boolean>;
@@ -224,12 +200,11 @@ interface Props {
   onLabelsUpdated: () => void;
 }
 
-export default function MachineActionModal({ machine, tableNames = [], agentConnected, labels, pingStatus, tableInterfaces = {}, interfacesTracked = false, onInterfaceSwitched, onClose, onIncidentCreated, onLabelsUpdated }: Props) {
+export default function MachineActionModal({ machine, agentConnected, labels, pingStatus, tableInterfaces = {}, interfacesTracked = false, onInterfaceSwitched, onClose, onIncidentCreated, onLabelsUpdated }: Props) {
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
   const [tab, setTab] = useState<Tab>('actions');
   const [executing, setExecuting] = useState<string | null>(null);
-  const [switchProgress, setSwitchProgress] = useState<{ fait: number; total: number } | null>(null);
   const [machineIncidents, setMachineIncidents] = useState<BarIncident[]>([]);
   const [loadingIncidents, setLoadingIncidents] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
@@ -349,10 +324,16 @@ export default function MachineActionModal({ machine, tableNames = [], agentConn
     }
   };
 
+  /** dalles de CETTE table actuellement servies par staging ('1', '2') */
+  const stagingSides = ['1', '2'].filter(
+    (side) => tableInterfaces[`${machine.name}-${side}`] === 'staging',
+  );
+
   /**
-   * TEMPORAIRE — envoie les deux dalles de la table sur l'interface demandee.
+   * Envoie les deux dalles de la table sur staging, ou les ramene sur
+   * l'interface du bar.
    *
-   * Reprend la mecanique deja en place pour le projecteur : url_edge_server
+   * Meme mecanique que le mode d'affichage du projecteur : url_edge_server
    * ecrit l'URL dans C:\INVADER\forceURL.txt sur le poste, puis restart_edge
    * relance le navigateur pour qu'il la prenne.
    *
@@ -361,98 +342,13 @@ export default function MachineActionModal({ machine, tableNames = [], agentConn
    * URL sur les deux dalles et elles se croiraient toutes les deux master.
    *
    * Non permanent par construction : le lanceur du poste vide forceURL.txt
-   * apres lecture et ne garde l'URL qu'en memoire, donc au redemarrage du PC le
-   * poste repart sur son URL habituelle, la V1.
-   */
-  /**
-   * Bascule groupee de toutes les tables.
+   * apres lecture et ne garde l'URL qu'en memoire, donc un redemarrage du PC
+   * ramene la table sur son URL de demarrage (kioskURL.txt).
    *
-   * On ne diffuse PAS une commande unique sur le prefixe TABLE : l'URL porte le
-   * hostname de l'ecran (`?hostname=TABLE08-1`), donc une commande unique
-   * donnerait la meme identite a toutes les dalles. On boucle donc table par
-   * table, ecran par ecran.
-   *
-   * Une table eteinte ne doit pas bloquer les autres : chaque echec est compte
-   * et signale a la fin, au lieu d'interrompre la serie. En revanche on abandonne
-   * la table des que son premier ecran echoue, au lieu de tenter le second :
-   * mieux vaut une table entierement restee en V1 qu'une table avec un ecran
-   * dans chaque interface, qui ne ressemblerait a rien pour le client.
-   */
-  const handleSwitchAllInterfaces = async (target: 'v1' | 'v2') => {
-    const cibles = tableNames;
-    if (cibles.length === 0) {
-      toast.error('Aucune table connue');
-      return;
-    }
-    if (
-      !confirm(
-        `Basculer les ${cibles.length} tables du bar sur l'interface ${target.toUpperCase()} ?\n\n` +
-          'Les deux ecrans de chaque table changent et leur navigateur redemarre.',
-      )
-    ) {
-      return;
-    }
-    setExecuting(target === 'v2' ? 'switch_all_v2' : 'switch_all_v1');
-    setSwitchProgress({ fait: 0, total: cibles.length });
-    const echecs: string[] = [];
-    try {
-      for (const [index, nom] of cibles.entries()) {
-        try {
-          for (const suffix of ['-1', '-2']) {
-            const hostname = `${nom}${suffix}`;
-            await api.post('/api/bar/execute-command', {
-              command: 'url_edge_server',
-              targetName: hostname,
-              gameName: interfaceUrl(target, hostname, suffix),
-            });
-          }
-        } catch {
-          echecs.push(nom);
-        }
-        setSwitchProgress({ fait: index + 1, total: cibles.length });
-      }
-      // un seul restart_edge sur le prefixe : la commande n'a pas besoin de
-      // l'identite de l'ecran, contrairement a l'URL. On ne le lance pas si
-      // aucune table n'a bascule : relancer dix navigateurs devant les clients
-      // pour rien serait pire que de ne rien faire.
-      if (echecs.length < cibles.length) {
-        await api.post('/api/bar/execute-command', {
-          command: 'restart_edge',
-          targetName: 'TABLE',
-        });
-      }
-      if (echecs.length === cibles.length) {
-        toast.error(
-          `Aucune table n'a bascule. Verifier que l'agent du comptoir tourne et que les PC sont allumes.`,
-          { duration: 8000 },
-        );
-      } else if (echecs.length === 0) {
-        toast.success(`${cibles.length} tables basculees sur l'interface ${target.toUpperCase()}`);
-      } else {
-        toast.error(
-          `${cibles.length - echecs.length}/${cibles.length} tables basculees. Echec sur : ${echecs.join(', ')}`,
-          { duration: 8000 },
-        );
-      }
-    } catch (err: any) {
-      toast.error(err.response?.data?.message ?? "Erreur lors de l'execution");
-    } finally {
-      setExecuting(null);
-      setSwitchProgress(null);
-      onInterfaceSwitched?.();
-    }
-  };
-
-  /** dalles de CETTE table actuellement servies par staging ('1', '2') */
-  const stagingSides = ['1', '2'].filter(
-    (side) => tableInterfaces[`${machine.name}-${side}`] === 'staging',
-  );
-
-  /**
-   * Bascule d'UNE table. Staging demande une confirmation, pas les deux autres :
-   * c'est une version en essai, on ne l'affiche pas a des clients par un clic
-   * de travers. Le passage en staging et la sortie de staging sont traces dans
-   * l'historique de la table, pour retrouver qui a ete en essai et quand.
+   * Staging demande une confirmation, pas le retour : c'est une version en
+   * essai, on ne l'affiche pas a des clients par un clic de travers. Les deux
+   * sens sont traces dans l'historique de la table, pour retrouver qui a ete
+   * en essai et quand.
    */
   const handleSwitchInterface = async (target: TableInterface) => {
     const nom = labels?.display_name || machine.label;
@@ -465,7 +361,6 @@ export default function MachineActionModal({ machine, tableNames = [], agentConn
     ) {
       return;
     }
-    const quitteStaging = target !== 'staging' && stagingSides.length > 0;
     setExecuting(`switch_${target}`);
     try {
       for (const suffix of ['-1', '-2']) {
@@ -473,23 +368,23 @@ export default function MachineActionModal({ machine, tableNames = [], agentConn
         await api.post('/api/bar/execute-command', {
           command: 'url_edge_server',
           targetName: hostname,
-          gameName: interfaceUrl(target, hostname, suffix),
+          gameName: interfaceUrl(target, hostname),
         });
       }
       await api.post('/api/bar/execute-command', {
         command: 'restart_edge',
         targetName: machine.name,
       });
-      if (target === 'staging' || quitteStaging) {
-        api.post('/api/bar/action-logs', {
-          machine_name: machine.name,
-          action_label:
-            target === 'staging'
-              ? 'Passage sur l\'interface staging'
-              : `Sortie de staging (interface ${INTERFACE_LABEL[target]})`,
-        }).then(loadActionLogs).catch(() => {});
-      }
-      toast.success(`${nom} basculée sur l'interface ${INTERFACE_LABEL[target]}`);
+      api.post('/api/bar/action-logs', {
+        machine_name: machine.name,
+        action_label:
+          target === 'staging' ? 'Passage sur l\'interface staging' : 'Retour sur l\'interface de production',
+      }).then(loadActionLogs).catch(() => {});
+      toast.success(
+        target === 'staging'
+          ? `${nom} basculée sur l'interface de staging`
+          : `${nom} revenue sur l'interface de production`,
+      );
       onInterfaceSwitched?.();
     } catch (err: any) {
       const msg = err.response?.data?.message ?? 'Erreur lors de l\'exécution';
@@ -804,61 +699,7 @@ export default function MachineActionModal({ machine, tableNames = [], agentConn
                   </div>
                 )}
 
-                {/* TEMPORAIRE : bascule groupee de toutes les tables */}
-                {machine.type === 'all_tables' && (
-                  <div className="mt-4 pt-4 border-t">
-                    <label className="block text-xs font-medium text-gray-500 mb-2">
-                      Interface de toutes les tables
-                    </label>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        disabled={!agentConnected || executing !== null}
-                        onClick={() => handleSwitchAllInterfaces('v2')}
-                        className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium bg-indigo-100 hover:bg-indigo-200 text-indigo-800 transition disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        {executing === 'switch_all_v2' ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                        ) : (
-                          <FlaskConical className="w-4 h-4" />
-                        )}
-                        Tout passer en V2
-                      </button>
-                      <button
-                        disabled={!agentConnected || executing !== null}
-                        onClick={() => handleSwitchAllInterfaces('v1')}
-                        className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium bg-gray-100 hover:bg-gray-200 text-gray-800 transition disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        {executing === 'switch_all_v1' ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                        ) : (
-                          <RotateCcw className="w-4 h-4" />
-                        )}
-                        Tout ramener en V1
-                      </button>
-                    </div>
-                    {switchProgress ? (
-                      <div className="mt-2">
-                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-gray-200">
-                          <div
-                            className="h-full bg-indigo-500 transition-all duration-200"
-                            style={{ width: `${(switchProgress.fait / switchProgress.total) * 100}%` }}
-                          />
-                        </div>
-                        <p className="mt-1 text-xs text-gray-500 tabular-nums">
-                          {switchProgress.fait} / {switchProgress.total} tables
-                        </p>
-                      </div>
-                    ) : (
-                      <p className="mt-2 text-xs text-gray-400">
-                        Bascule les deux écrans des {tableNames.length} tables du bar, puis relance
-                        leur navigateur. Une table éteinte est signalée sans bloquer les autres. Au
-                        redémarrage d'un PC, la table repart sur la V1.
-                      </p>
-                    )}
-                  </div>
-                )}
-
-                {/* TEMPORAIRE : bascule entre l'ancienne et la nouvelle interface */}
+                {/* Essai d'une version : la table passe sur staging, puis revient */}
                 {machine.type === 'table' && (
                   <div className="mt-4 pt-4 border-t">
                     <label className="block text-xs font-medium text-gray-500 mb-2">
@@ -883,39 +724,15 @@ export default function MachineActionModal({ machine, tableNames = [], agentConn
                             .join(', ')}
                           .
                           {['1', '2'].every((side) => !tableInterfaces[`${machine.name}-${side}`]) &&
-                            ' Table éteinte, ou sur la V1 qui ne se signale pas.'}
+                            ' Table éteinte ou navigateur fermé.'}
                         </span>
                       </div>
                     )}
                     <div className="grid grid-cols-2 gap-2">
                       <button
                         disabled={!agentConnected || executing !== null}
-                        onClick={() => handleSwitchInterface('v2')}
-                        className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium bg-indigo-100 hover:bg-indigo-200 text-indigo-800 transition disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        {executing === 'switch_v2' ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                        ) : (
-                          <FlaskConical className="w-4 h-4" />
-                        )}
-                        Passer en V2
-                      </button>
-                      <button
-                        disabled={!agentConnected || executing !== null}
-                        onClick={() => handleSwitchInterface('v1')}
-                        className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium bg-gray-100 hover:bg-gray-200 text-gray-800 transition disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        {executing === 'switch_v1' ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                        ) : (
-                          <RotateCcw className="w-4 h-4" />
-                        )}
-                        Revenir en V1
-                      </button>
-                      <button
-                        disabled={!agentConnected || executing !== null}
                         onClick={() => handleSwitchInterface('staging')}
-                        className="col-span-2 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium border border-amber-300 bg-amber-100 hover:bg-amber-200 text-amber-900 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium border border-amber-300 bg-amber-100 hover:bg-amber-200 text-amber-900 transition disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         {executing === 'switch_staging' ? (
                           <Loader2 className="w-4 h-4 animate-spin" />
@@ -924,15 +741,25 @@ export default function MachineActionModal({ machine, tableNames = [], agentConn
                         )}
                         Passer en staging
                       </button>
+                      <button
+                        disabled={!agentConnected || executing !== null}
+                        onClick={() => handleSwitchInterface('production')}
+                        className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium bg-gray-100 hover:bg-gray-200 text-gray-800 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        {executing === 'switch_production' ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <RotateCcw className="w-4 h-4" />
+                        )}
+                        Revenir en production
+                      </button>
                     </div>
                     <p className="mt-2 text-xs text-gray-400">
-                      Bascule les deux écrans de {labels?.display_name || machine.label} (
-                      {machine.name}-1 et {machine.name}-2) et relance leur navigateur. Sans effet sur
-                      les autres tables. Au redémarrage du PC, la table repart sur la V1.
-                    </p>
-                    <p className="mt-1.5 text-xs text-gray-400">
                       Staging : la version en essai, avec la carte et les jeux du bar plus les jeux
-                      « staging uniquement ». Pour en sortir : « Passer en V2 », ou redémarrer le PC.
+                      « staging uniquement ». Les deux écrans de {labels?.display_name || machine.label} (
+                      {machine.name}-1 et {machine.name}-2) changent et leur navigateur redémarre, sans
+                      effet sur les autres tables. Pour en sortir : « Revenir en production », ou
+                      redémarrer le PC.
                     </p>
                   </div>
                 )}
