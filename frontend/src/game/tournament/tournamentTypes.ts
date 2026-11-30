@@ -16,6 +16,10 @@ export type TournamentPhase =
 export type WaveGrouping = 'swiss' | 'random';
 export type BracketSeeding = 'seeded' | 'random';
 export type RosterStatus = 'active' | 'left' | 'excluded';
+/** Smash : manette choisie à l'inscription */
+export type ControllerKind = 'wired' | 'wireless';
+/** Smash : A = console Projo (sans fil), B = console Salon (filaires et sans fil) */
+export type SmashStation = 'A' | 'B';
 export type ChessSide = 'w' | 'b';
 export type Side = 'a' | 'b';
 export type MatchKind = 'normal' | 'bye' | 'floater';
@@ -28,6 +32,8 @@ export interface TPlayer {
   status: RosterStatus;
   seq: number;
   joinedAt: number | null;
+  /** Smash seulement (null ailleurs, absent des vieux instantanés) */
+  controller?: ControllerKind | null;
 }
 
 export interface TStanding {
@@ -112,6 +118,11 @@ export interface TWaveGroup {
   counts: boolean;
   scoredAt: number | null;
   claims: TClaim[];
+  /** Smash : console du match et rang dans sa file (« B2 ») */
+  station?: SmashStation | null;
+  slot?: number | null;
+  /** nom court du match : « B2 », ou la lettre en Mario Kart */
+  label?: string;
 }
 
 export interface TWave {

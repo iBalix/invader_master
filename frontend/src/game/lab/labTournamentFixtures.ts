@@ -594,6 +594,68 @@ function sbBracket(anchor: number): TournamentPublicState {
   return s;
 }
 
+/**
+ * Smash à deux consoles : 24 inscrits dont 4 en filaire (tous au Salon),
+ * 11 matchs répartis en deux files (A Projo, B Salon), un joueur sans match.
+ * Trop de matchs pour la TV du comptoir : la liste défile.
+ */
+function sbConsoles(anchor: number): TournamentPublicState {
+  const list = players(24, anchor).map((p, i) => ({ ...p, controller: [1, 4, 7, 10].includes(i) ? ('wired' as const) : ('wireless' as const) }));
+  const id = (i: number) => list[i].id;
+  const g = (board: number, a: number, b: number, station: 'A' | 'B', slot: number, status: TWaveGroup['status']): TWaveGroup => ({
+    ...waveGroup(2, board, [id(a), id(b)], status),
+    station,
+    slot,
+    label: `${station}${slot}`,
+  });
+  const b1 = g(2, 1, 4, 'B', 1, 'done');
+  b1.places = [id(4), id(1)];
+  b1.scores = { [id(4)]: 3, [id(1)]: 1 };
+  b1.points = { ...b1.scores };
+  b1.scoredAt = anchor - 60_000;
+  const s = base(
+    {
+      title: 'Tournoi Smash Bros',
+      format: 'waves',
+      formatLabel: 'Salves',
+      game: 'smash',
+      gameLabel: 'Smash Bros',
+      joinCode: 'SMSH',
+      phase: 'wave',
+      players: list,
+      playerCount: 24,
+      standings: ranked(list, [6, 6, 5, 5, 4, 4, 3, 3, 3, 2, 2, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0]),
+      waves: [
+        {
+          number: 2,
+          kind: 'pool',
+          startedAt: anchor - 5 * 60_000,
+          finishedAt: null,
+          grouping: 'swiss',
+          parallel: 2,
+          sitOuts: [id(23)],
+          groups: [
+            g(1, 0, 2, 'A', 1, 'playing'),
+            b1,
+            g(3, 3, 5, 'A', 2, 'queued'),
+            g(4, 7, 10, 'B', 2, 'playing'),
+            g(5, 6, 8, 'A', 3, 'queued'),
+            g(6, 9, 11, 'B', 3, 'queued'),
+            g(7, 12, 13, 'B', 4, 'queued'),
+            g(8, 15, 16, 'A', 4, 'queued'),
+            g(9, 17, 18, 'B', 5, 'queued'),
+            g(10, 19, 20, 'A', 5, 'queued'),
+            g(11, 21, 22, 'B', 6, 'queued'),
+          ],
+        },
+      ],
+    },
+    anchor,
+  );
+  s.config = { ...s.config, groupSize: 2, parallelSlots: 2, poolMaxPoints: 3, plannedRounds: 4 };
+  return s;
+}
+
 /** MK : inscriptions ouvertes (console et écrans) */
 function mkLobby(anchor: number): TournamentPublicState {
   const s = mkWave(anchor);
@@ -767,6 +829,11 @@ export const TOURNAMENT_SCENARIOS: TournamentLabScenario[] = [
   { cle: 't-gm-sb-tableau', surface: 'gm', label: 'Smash tableau', description: 'Quarts, une proposition à valider', state: (a) => sbBracketClaim(a) },
   { cle: 't-projo-mk-classement', surface: 'projo', label: 'MK fin de salve', description: 'Classement après la salve', state: (a) => mkDone(a) },
   { cle: 't-bar-sb-tableau', surface: 'bar', label: 'Smash tableau', description: 'Tableau sur la TV du comptoir', state: (a) => sbBracketClaim(a) },
+  { cle: 't-bar-sb-consoles', surface: 'bar', label: 'Smash 2 consoles', description: '24 joueurs, une file par console, défilement', state: (a) => sbConsoles(a) },
+  { cle: 't-projo-sb-consoles', surface: 'projo', label: 'Smash 2 consoles', description: 'A1 au Projo, B2 au Salon, la file à suivre', state: (a) => sbConsoles(a) },
+  { cle: 't-gm-sb-consoles', surface: 'gm', label: 'Smash 2 consoles', description: 'Saisie par console, classement complet', state: (a) => sbConsoles(a) },
+  { cle: 't-tel-sb-inscription', surface: 'joueur', label: 'Smash inscription', description: 'Pseudo puis manette filaire ou sans fil', state: (a) => ({ ...sbConsoles(a), phase: 'registration', status: 'lobby', waves: [], phaseEndsAt: a + 4 * 60_000 }), you: null },
+  { cle: 't-tel-sb-console', surface: 'joueur', label: 'Smash console', description: 'Match B2 au Salon (filaire)', state: (a) => sbConsoles(a), you: 'p8' },
   { cle: 't-bar-mk-vainqueur', surface: 'bar', label: 'MK vainqueur', description: 'Champion sur la TV du comptoir', state: (a) => mkWinner(a) },
   // ---- tables
   { cle: 't-table-pastilles', surface: 'table', label: 'Pastilles tournoi', description: 'Modales, partie, récap', state: (a) => midTournament(a, a - 60_000, 13) },
