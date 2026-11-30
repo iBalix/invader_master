@@ -373,7 +373,12 @@ function SessionLauncher({ onLaunched }: { onLaunched: (id: string) => void }) {
     void (async () => {
       try {
         const { data } = await api.get('/api/quizzes');
-        setQuizzes((data.items ?? []) as QuizChoice[]);
+        const list = data?.items ?? data?.quizzes ?? data;
+        // Seuls les quiz actifs (toggle "Publié" de Contenus > Quiz) sont
+        // lancables en live : les drafts restent masques ici.
+        setQuizzes(
+          (Array.isArray(list) ? (list as QuizChoice[]) : []).filter((q) => q.published !== false),
+        );
       } catch {
         toast.error('Impossible de charger les quiz');
       } finally {
@@ -460,7 +465,9 @@ function SessionLauncher({ onLaunched }: { onLaunched: (id: string) => void }) {
             </div>
           ))}
           {quizzes.length === 0 && (
-            <p className="text-slate-500">Aucun quiz : crée-en un dans Contenus &gt; Quiz.</p>
+            <p className="text-slate-500">
+              Aucun quiz actif : crée-en un ou publie-le dans Contenus &gt; Quiz.
+            </p>
           )}
         </div>
       )}
