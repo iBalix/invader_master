@@ -10,6 +10,7 @@ import {
   supportsLights,
 } from '../websocket/agent-bridge.js';
 import { areLightsEnabled, sendManualCue, setLightsEnabled } from '../games/lights.js';
+import { colonneInterfaceEnvPresente } from '../lib/tableDevicesColumns.js';
 
 export const barRoutes = Router();
 
@@ -44,6 +45,47 @@ barRoutes.post('/execute-command', async (req, res) => {
 
 barRoutes.get('/ping-status', (_req, res) => {
   res.json({ status: 'success', results: getPingStatus() });
+});
+
+// ── Environnement qui sert chaque dalle ─────────────────────────────
+
+/** Au-dela, la dalle n'est plus consideree comme affichee (battement : 30 s) */
+const INTERFACE_FRESH_MS = 90_000;
+
+/**
+ * Pour chaque dalle vue recemment : l'environnement qui la sert ("production",
+ * "staging"). Sert a signaler sur le plan les tables basculees sur staging.
+ *
+ * Une dalle absente de la reponse n'a pas donne signe de vie depuis 90 s :
+ * eteinte, ou sur l'ancienne interface PHP, qui n'envoie aucun battement. La
+ * fraicheur est jugee ICI, avec l'horloge de la base cote ecriture et celle du
+ * serveur cote lecture, pas avec celle du navigateur de l'equipe.
+ *
+ * `tracked: false` tant que docs/migration-063-table-devices-interface-env.sql
+ * n'est pas appliquee : l'interface ne doit alors rien affirmer, ni « staging »
+ * ni « inconnue ».
+ */
+barRoutes.get('/table-interfaces', async (_req, res) => {
+  try {
+    if (!(await colonneInterfaceEnvPresente())) {
+      res.json({ status: 'success', tracked: false, results: {} });
+      return;
+    }
+    const since = new Date(Date.now() - INTERFACE_FRESH_MS).toISOString();
+    const { data, error } = await supabaseAdmin
+      .from('table_devices')
+      .select('hostname, interface_env')
+      .gte('last_seen_at', since)
+      .not('interface_env', 'is', null);
+    if (error) throw error;
+
+    const results: Record<string, string> = {};
+    for (const row of data ?? []) results[row.hostname] = row.interface_env;
+    res.json({ status: 'success', tracked: true, results });
+  } catch (err) {
+    console.error('Table interfaces error:', err);
+    res.status(500).json({ status: 'error', message: 'Erreur serveur' });
+  }
 });
 
 // ── Lumieres Hue (pilotees par l'agent du bar) ──────────────────────

@@ -550,6 +550,35 @@ export function detachLeaver(state: TournamentState, playerId: string): void {
   }
 }
 
+/** on peut encore supprimer un joueur tant que la phase finale n'a pas commencé */
+export function canPurgeWavePlayer(state: TournamentState): boolean {
+  return !state.bracket && state.phase !== 'bracket' && state.phase !== 'final';
+}
+
+/**
+ * Supprime un joueur du tournoi en salves (départ du joueur ou bouton
+ * « Supprimer » du GM) : il disparaît du roster, du classement et de tous les
+ * groupes, y compris ceux déjà joués. Les points des autres ne bougent pas.
+ * Un groupe pas encore joué qui tombe à moins de 2 joueurs se recompose (GM).
+ */
+export function purgeWavePlayer(state: TournamentState, playerId: string): void {
+  for (const wave of state.waves ?? []) {
+    wave.sitOuts = wave.sitOuts.filter((id) => id !== playerId);
+    for (const g of wave.groups) {
+      const had = g.playerIds.includes(playerId);
+      g.playerIds = g.playerIds.filter((id) => id !== playerId);
+      // propositions d'un groupe à jouer : elles citaient le joueur, à refaire
+      if (had && !g.places) g.claims = [];
+      if (g.places) g.places = g.places.filter((id) => id !== playerId);
+      if (g.scores) delete g.scores[playerId];
+      delete g.points[playerId];
+      g.claims = (g.claims ?? []).filter((c) => c.playerId !== playerId);
+    }
+  }
+  delete state.roster[playerId];
+  delete state.adjustments[playerId];
+}
+
 export function startBarrage(state: TournamentState, ctx: WaveCtx, rawGroups: string[][]): WaveRound {
   if (ctx.cfg.format !== 'waves') throw httpErr('error_tournament_bad_config: pas un tournoi en salves', 400);
   if (state.phase !== 'wave_done') throw httpErr('error_tournament_round_in_progress', 409);

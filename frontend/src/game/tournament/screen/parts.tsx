@@ -730,6 +730,7 @@ export function BigCountdown({
   waitingSub = 'Il faut au moins deux inscrits pour lancer le tournoi',
   label = 'Départ dans',
   digits = 'text-[8.5rem]',
+  holdAtZero = false,
 }: {
   endsAt: number | null;
   now: number;
@@ -737,6 +738,8 @@ export function BigCountdown({
   waitingSub?: string;
   label?: string;
   digits?: string;
+  /** salves : à l'échéance on reste sur 0:00, c'est le GM qui lance */
+  holdAtZero?: boolean;
 }) {
   if (waiting || !endsAt) {
     return (
@@ -747,7 +750,7 @@ export function BigCountdown({
     );
   }
   const reste = Math.max(0, endsAt - now);
-  if (reste <= 0) {
+  if (reste <= 0 && !holdAtZero) {
     return (
       <div className="ia-px ia-px--lg ia-px--gold ia-glow-gold inline-flex items-center gap-6 px-10 py-7">
         <PixelSprite sprite={HOURGLASS} scale={7} className="text-ia-gold" />
@@ -798,7 +801,7 @@ export function LobbyScreen({
         </h1>
         <p className="mt-3 text-3xl text-ia-soft">{summary}</p>
         <div className="mt-9">
-          <BigCountdown endsAt={state.phaseEndsAt} now={now} waiting={state.waitingForPlayers} />
+          <BigCountdown endsAt={state.phaseEndsAt} now={now} waiting={state.waitingForPlayers} holdAtZero={state.format === 'waves'} />
         </div>
         <div className="mt-9 flex min-h-0 flex-1 flex-col">
           <p className="mb-5 flex items-baseline gap-4">

@@ -40,8 +40,11 @@ import {
   SPECIAL_LABELS,
   TimerRing,
   mediaLabel,
-  TYPE_LABELS,
+  typeLabel,
   FullscreenVideo,
+  FullscreenVideoFile,
+  BanniereFdp,
+  isQuestionFdp,
 } from '../ui/bits';
 import { BattlePlayerScreen } from './BattlePlayer';
 import QuizRules from './QuizRules';
@@ -573,8 +576,11 @@ export function PlayerScreen(props: ScreenProps) {
   // meme mecanique que le projecteur : montee des l'annonce pour precharger,
   // jouee pendant 'media', et JAMAIS demontee entre les deux (cf. FullscreenVideo)
   const q = state.question;
+  const enPhaseVideo = state.status === 'announce' || state.status === 'media';
   const videoLayer =
-    videoDalle && q?.videoYoutube && (state.status === 'announce' || state.status === 'media') ? (
+    videoDalle && q?.videoUrl && enPhaseVideo ? (
+      <FullscreenVideoFile src={q.videoUrl} active={state.status === 'media'} muted />
+    ) : videoDalle && q?.videoYoutube && enPhaseVideo ? (
       <FullscreenVideo spec={q.videoYoutube} active={state.status === 'media'} muted />
     ) : null;
 
@@ -747,12 +753,13 @@ function AnnounceScreen({ state, you, sessionRef, playerToken, refresh, embedded
         <p className="text-xs font-semibold uppercase tracking-[0.3em] text-white/40">
           Question {q.index + 1}/{q.total}
         </p>
+        {isQuestionFdp(q.difficulty) && <BanniereFdp className="mt-3" />}
         <h2 className="mt-2 text-balance text-2xl font-black">{q.theme ?? 'Culture générale'}</h2>
         <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
           <DifficultyBadge difficulty={q.difficulty} />
           <PointsBadge points={q.points} upTo={q.type === 'estimation'} />
           <span className="rounded-full border border-white/15 bg-white/5 px-3 py-1 text-sm text-white/60">
-            {TYPE_LABELS[q.type]}
+            {typeLabel(q)}
           </span>
           {mediaLabel(q) && (
             <span className={`rounded-full border border-cyan-400/30 bg-cyan-400/10 font-bold uppercase text-cyan-300 ${embedded ? 'px-4 py-1.5 text-lg' : 'px-2.5 py-1 text-xs'}`}>
@@ -813,6 +820,13 @@ export const ANSWER_COLORS = [
   'border-amber-400/50 bg-amber-400/10 active:bg-amber-400/25',
   'border-rose-400/50 bg-rose-400/10 active:bg-rose-400/25',
 ];
+
+/** Vrai ou faux : vert / rouge, deux gros boutons au lieu de quatre lignes */
+const TRUE_FALSE_COLORS = [
+  'border-emerald-400/60 bg-emerald-400/15 active:bg-emerald-400/30',
+  'border-rose-400/60 bg-rose-400/15 active:bg-rose-400/30',
+];
+const TRUE_FALSE_EMOJI = ['✅', '❌'];
 
 function QuestionScreen({ state, you, sessionRef, playerToken, refresh, embedded }: ScreenProps & { you: You }) {
   const remaining = usePhaseCountdown(state.phaseEndsAt);
@@ -961,7 +975,9 @@ function QuestionScreen({ state, you, sessionRef, playerToken, refresh, embedded
       ) : q.type === 'qcm' ? (
         <div
           className={`grid min-h-0 flex-1 ${
-            embedded ? 'grid-cols-2 grid-rows-2 gap-5' : 'grid-rows-4 gap-2'
+            q.trueFalse
+              ? embedded ? 'grid-cols-2 grid-rows-1 gap-8' : 'grid-rows-2 gap-3'
+              : embedded ? 'grid-cols-2 grid-rows-2 gap-5' : 'grid-rows-4 gap-2'
           }`}
           style={fonduReponses(reponsesVisibles)}
         >
@@ -979,12 +995,16 @@ function QuestionScreen({ state, you, sessionRef, playerToken, refresh, embedded
                   setSelected(i);
                   void send({ choice: i });
                 }}
-                className={`relative flex min-h-[52px] items-center overflow-hidden rounded-xl border-2 text-left font-semibold leading-snug transition-transform active:scale-[0.98] ${
-                  embedded ? 'px-8 text-3xl' : 'px-4 py-2 text-base'
+                className={`relative flex min-h-[52px] items-center overflow-hidden rounded-xl border-2 leading-snug transition-transform active:scale-[0.98] ${
+                  q.trueFalse
+                    ? `justify-center text-center font-black uppercase ${embedded ? 'gap-4 text-6xl' : 'gap-3 text-4xl'}`
+                    : `text-left font-semibold ${embedded ? 'px-8 text-3xl' : 'px-4 py-2 text-base'}`
                 } ${
                   selected === i
                     ? 'border-white bg-white/20'
-                    : ANSWER_COLORS[i % 4]
+                    : q.trueFalse
+                      ? TRUE_FALSE_COLORS[i % 2]
+                      : ANSWER_COLORS[i % 4]
                 } ${answered && selected !== i ? 'opacity-40' : ''} ${
                   retiree ? 'opacity-25 grayscale' : ''
                 }`}
@@ -996,7 +1016,11 @@ function QuestionScreen({ state, you, sessionRef, playerToken, refresh, embedded
                     style={{ width: `${pct}%`, transition: 'width 600ms ease-out' }}
                   />
                 )}
-                <span className="relative mr-2 font-black text-white/50">{String.fromCharCode(65 + i)}</span>
+                {q.trueFalse ? (
+                  <span className="relative">{TRUE_FALSE_EMOJI[i] ?? ''}</span>
+                ) : (
+                  <span className="relative mr-2 font-black text-white/50">{String.fromCharCode(65 + i)}</span>
+                )}
                 <span className={`relative ${retiree ? 'line-through' : ''}`}>{a}</span>
                 {pct !== null && !retiree && (
                   <span className={`absolute right-2 top-1 font-black tabular-nums text-cyan-200/90 ${embedded ? 'text-xl' : 'text-xs'}`}>

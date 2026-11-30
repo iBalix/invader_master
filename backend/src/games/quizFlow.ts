@@ -87,7 +87,20 @@ export function questionWindowMs(q: QuestionSnapshot, config: SessionConfig): nu
  */
 const MEDIA_TAIL_MS = 1200;
 
+/** video fichier dont la duree n'a pas pu etre lue a l'upload */
+const VIDEO_FILE_FALLBACK_MS = 30_000;
+
+/** la question a-t-elle une phase video plein ecran (YouTube ou fichier) ? */
+export function hasVideo(q: QuestionSnapshot): boolean {
+  return Boolean(q.videoUrl || q.videoYoutube);
+}
+
 function mediaWindowMs(q: QuestionSnapshot): number {
+  // video fichier : jouee en entier, sa duree a ete lue a l'upload
+  if (q.videoUrl) {
+    const d = q.videoDurationSec;
+    return (d && d > 0 ? d * 1000 : VIDEO_FILE_FALLBACK_MS) + MEDIA_TAIL_MS;
+  }
   const m = q.videoYoutube?.match(/duration=(\d+)/);
   return (m ? parseInt(m[1], 10) * 1000 : 15000) + MEDIA_TAIL_MS;
 }
@@ -120,7 +133,7 @@ function quizAdvance(session: SessionRow): boolean {
       if (!q) return false;
       // Question video : la salle regarde d'abord l'extrait plein ecran, la
       // fenetre de reponse (et son chrono) n'ouvre qu'apres.
-      if (q.videoYoutube) {
+      if (hasVideo(q)) {
         setPhase(session, 'media', mediaWindowMs(q));
         return true;
       }
@@ -266,7 +279,9 @@ export async function createQuizSession(
   for (const link of (links ?? []) as unknown as Array<{ questions: Record<string, unknown> | null }>) {
     const q = link.questions;
     if (!q) continue;
-    const type = ((q.type as string) ?? 'qcm') as QuestionSnapshot['type'];
+    // Vrai ou faux : un QCM a deux reponses fixes (cf. QuestionSnapshot.trueFalse)
+    const trueFalse = q.type === 'true_false';
+    const type = (trueFalse ? 'qcm' : ((q.type as string) ?? 'qcm')) as QuestionSnapshot['type'];
     const rawDifficulty = q.difficulty;
     const difficulty = Array.isArray(rawDifficulty)
       ? ((rawDifficulty[0] as string) ?? 'Moyen')
@@ -285,7 +300,12 @@ export async function createQuizSession(
     // QCM : mélange des réponses figé pour la session
     let answers = (q.answers as string[]) ?? [];
     let correctIndex = (q.correct_answer_index as number) ?? 0;
-    if (type === 'qcm' && answers.length > 0) {
+    if (trueFalse) {
+      // ordre fixe, jamais melange : « Vrai » toujours a gauche. Les libelles
+      // sont imposes ici, la base ne fait foi que pour la bonne reponse.
+      correctIndex = correctIndex === 1 ? 1 : 0;
+      answers = ['Vrai', 'Faux'];
+    } else if (type === 'qcm' && answers.length > 0) {
       const correctAnswer = answers[correctIndex];
       answers = shuffle(answers);
       correctIndex = answers.indexOf(correctAnswer);
@@ -307,6 +327,9 @@ export async function createQuizSession(
       helpAnimator: (q.help_animator as string) ?? null,
       musicUrl: (q.music_url as string) ?? null,
       videoYoutube: (q.video_youtube as string) ?? null,
+      videoUrl: (q.video_url as string | null | undefined)?.trim() || null,
+      videoDurationSec:
+        typeof q.video_duration === 'number' && q.video_duration > 0 ? q.video_duration : null,
       imageQuestionUrl: (q.image_question_url as string) ?? null,
       imageAnswerUrl: (q.image_answer_url as string) ?? null,
       expectedAnswer: (q.expected_answer as string) ?? null,
@@ -314,6 +337,7 @@ export async function createQuizSession(
         ? Number(q.expected_number)
         : null,
       estimationScoring: (q.estimation_scoring as QuestionSnapshot['estimationScoring']) ?? null,
+      ...(trueFalse ? { trueFalse: true } : {}),
     });
   }
 
@@ -1179,6 +1203,10 @@ export async function playJoker(
     }
     const q = currentQuestion(session);
     if ((type === 'fifty' || type === 'audience') && q?.type !== 'qcm') {
+      throw Object.assign(new Error('error_joker_type'), { httpStatus: 409 });
+    }
+    // sur un Vrai ou faux, retirer « 2 mauvaises reponses » donnerait la bonne
+    if (type === 'fifty' && q?.trueFalse) {
       throw Object.assign(new Error('error_joker_type'), { httpStatus: 409 });
     }
 

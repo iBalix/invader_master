@@ -149,6 +149,7 @@ function hydrateRoom(room: Room, session: SessionRow): void {
     index: round.index,
     startsAt: round.startsAt,
     capAt: round.capAt,
+    recordScore: round.recordScore ?? 0,
     participants: [...round.participants],
   };
   room.participants = new Set(round.participants);

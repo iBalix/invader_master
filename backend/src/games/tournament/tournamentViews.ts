@@ -83,7 +83,8 @@ export function buildTournamentPublicState(session: SessionRow): Record<string, 
     createdAt: ms(session.created_at),
     startedAt: ms(session.started_at),
     phaseStartedAt: ms(session.phase_started_at),
-    phaseEndsAt: ms(session.phase_ends_at),
+    // salves : une fois écoulé, le compte à rebours reste affiché à 0
+    phaseEndsAt: ms(session.phase_ends_at) ?? (st.phase === 'registration' ? ms(st.countdownEndedAt ?? null) : null),
     ended: Boolean(session.ended_at),
     title: cfg.title,
     format: cfg.format,
@@ -231,6 +232,9 @@ function gmAlerts(session: SessionRow, liveInfo: Record<string, LiveGameInfo>): 
   const round = st.rounds[st.rounds.length - 1];
   if (st.phase === 'registration' && st.waitingForPlayers) {
     alerts.push('Compte à rebours écoulé avec moins de 2 inscrits : démarre à la main ou ajoute du temps.');
+  }
+  if (st.phase === 'registration' && st.countdownEndedAt && !session.phase_ends_at) {
+    alerts.push('Compte à rebours écoulé : appuie sur « Lancer la salve » quand tout le monde est prêt.');
   }
   if (round && st.phase === 'round') {
     if (round.waiting) {

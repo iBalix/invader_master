@@ -2,10 +2,40 @@ import { useState, useEffect } from 'react';
 import { X, Check } from 'lucide-react';
 import FileUpload from './FileUpload';
 
-const DIFFICULTIES = ['Facile', 'Moyen', 'Difficile'] as const;
+const DIFFICULTIES = ['Facile', 'Moyen', 'Difficile', 'Impossible'] as const;
+
+/** Couleur de chaque niveau quand il est selectionne (Impossible en noir). */
+const DIFFICULTY_ACTIVE: Record<string, string> = {
+  Facile: 'bg-green-500 text-white border-green-500',
+  Moyen: 'bg-yellow-500 text-white border-yellow-500',
+  Difficile: 'bg-red-500 text-white border-red-500',
+  Impossible: 'bg-black text-white border-black',
+};
+
+/** Points possibles sur une question (contrainte SQL 1..10, migration 064). */
+const POINTS = Array.from({ length: 10 }, (_, i) => i + 1);
+
+/** Duree d'un fichier video, lue dans le navigateur (en secondes, arrondie). */
+function lireDureeVideo(url: string): Promise<number | null> {
+  return new Promise((resolve) => {
+    const v = document.createElement('video');
+    v.preload = 'metadata';
+    v.muted = true;
+    const fin = (d: number | null) => {
+      v.removeAttribute('src');
+      v.load();
+      resolve(d);
+    };
+    v.onloadedmetadata = () =>
+      fin(Number.isFinite(v.duration) && v.duration > 0 ? Math.ceil(v.duration) : null);
+    v.onerror = () => fin(null);
+    v.src = url;
+  });
+}
 
 const TYPES = [
   { value: 'qcm', label: 'QCM', hint: '4 réponses, une bonne' },
+  { value: 'true_false', label: 'Vrai ou faux', hint: 'Affirmation, Vrai ou Faux' },
   { value: 'estimation', label: 'Estimation', hint: 'Réponse chiffrée, points par écart' },
   { value: 'free_text', label: 'Réponse libre', hint: 'Champ libre, jugé par IA' },
 ] as const;
@@ -18,7 +48,7 @@ export interface EstimationTier {
 export interface QuestionData {
   id?: string;
   question: string;
-  type: 'qcm' | 'estimation' | 'free_text';
+  type: 'qcm' | 'true_false' | 'estimation' | 'free_text';
   points_override: number | null;
   difficulty: string[];
   answers: string[];
@@ -29,6 +59,10 @@ export interface QuestionData {
   help_animator: string;
   music_url: string | null;
   video_youtube: string;
+  /** video uploadee en fichier (prioritaire sur YouTube) */
+  video_url?: string | null;
+  /** duree du fichier video en secondes (fixe la phase plein ecran) */
+  video_duration?: number | null;
   image_question_url: string | null;
   image_answer_url: string | null;
 }
@@ -52,6 +86,8 @@ const EMPTY: QuestionData = {
   help_animator: '',
   music_url: null,
   video_youtube: '',
+  video_url: null,
+  video_duration: null,
   image_question_url: null,
   image_answer_url: null,
 };
@@ -68,7 +104,9 @@ export default function QuestionModal({ initial, onSave, onClose, saving }: Prop
 
   useEffect(() => {
     if (initial) {
-      const ans = [...initial.answers];
+      // un Vrai ou faux stocke ['Vrai', 'Faux'] : on repart de 4 champs vides
+      // si l'animateur le repasse en QCM
+      const ans = initial.type === 'true_false' ? [] : [...initial.answers];
       while (ans.length < 4) ans.push('');
       setForm({ ...EMPTY, ...initial, type: initial.type ?? 'qcm', answers: ans });
     } else {
@@ -100,25 +138,49 @@ export default function QuestionModal({ initial, onSave, onClose, saving }: Prop
     form.difficulty.length > 0 &&
     (form.type === 'qcm'
       ? form.answers.length === 4 && form.answers.every((a) => a.trim() !== '')
-      : form.type === 'estimation'
+      : form.type === 'true_false'
+        ? form.correct_answer_index === 0 || form.correct_answer_index === 1
+        : form.type === 'estimation'
         ? form.expected_number !== null &&
           tiers.length > 0 &&
           tiers.every((t) => t.maxGap >= 0 && t.points >= 0)
         : (form.expected_answer ?? '').trim() !== '');
 
+  const setVideoFichier = async (url: string | null) => {
+    setForm((prev) => ({ ...prev, video_url: url, video_duration: null }));
+    if (!url) return;
+    const duree = await lireDureeVideo(url);
+    setForm((prev) => (prev.video_url === url ? { ...prev, video_duration: duree } : prev));
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!valid) return;
-    onSave({
+    const data: QuestionData = {
       ...form,
-      answers: form.type === 'qcm' ? form.answers.filter((a) => a.trim()) : [],
+      answers:
+        form.type === 'qcm'
+          ? form.answers.filter((a) => a.trim())
+          : form.type === 'true_false'
+            ? ['Vrai', 'Faux']
+            : [],
+      correct_answer_index:
+        form.type === 'true_false' ? (form.correct_answer_index === 1 ? 1 : 0) : form.correct_answer_index,
       expected_answer: form.type === 'free_text' ? form.expected_answer : null,
       expected_number: form.type === 'estimation' ? form.expected_number : null,
       estimation_scoring:
         form.type === 'estimation'
           ? [...tiers].sort((a, b) => a.maxGap - b.maxGap)
           : null,
-    });
+    };
+    // Pas de video fichier, ni avant ni apres : on n'envoie pas ces colonnes
+    // (une question sans video reste enregistrable meme si la migration 064
+    // n'est pas encore passee).
+    if (!data.video_url && !initial?.video_url) {
+      delete data.video_url;
+      delete data.video_duration;
+    }
+    onSave(data);
   };
 
   return (
@@ -147,12 +209,20 @@ export default function QuestionModal({ initial, onSave, onClose, saving }: Prop
           {/* Type de question */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">Type de question *</label>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
               {TYPES.map((t) => (
                 <button
                   key={t.value}
                   type="button"
-                  onClick={() => set('type', t.value)}
+                  onClick={() =>
+                    setForm((prev) => ({
+                      ...prev,
+                      type: t.value,
+                      // Vrai ou faux n'a que deux reponses : index 2/3 d'un QCM -> Vrai
+                      correct_answer_index:
+                        t.value === 'true_false' && prev.correct_answer_index > 1 ? 0 : prev.correct_answer_index,
+                    }))
+                  }
                   className={`rounded-lg border px-3 py-2 text-left transition ${
                     form.type === t.value
                       ? 'border-primary-500 bg-primary-50 ring-1 ring-primary-500'
@@ -170,7 +240,7 @@ export default function QuestionModal({ initial, onSave, onClose, saving }: Prop
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">Difficulté *</label>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 {DIFFICULTIES.map((d) => (
                   <button
                     key={d}
@@ -178,8 +248,10 @@ export default function QuestionModal({ initial, onSave, onClose, saving }: Prop
                     onClick={() => setDifficulty(d)}
                     className={`px-3 py-1.5 rounded-full text-sm font-medium border transition ${
                       form.difficulty[0] === d
-                        ? 'bg-primary-500 text-white border-primary-500'
-                        : 'bg-white text-gray-600 border-gray-300 hover:border-primary-400'
+                        ? DIFFICULTY_ACTIVE[d]
+                        : d === 'Impossible'
+                          ? 'bg-white text-gray-900 border-gray-900 hover:bg-gray-100'
+                          : 'bg-white text-gray-600 border-gray-300 hover:border-primary-400'
                     }`}
                   >
                     {d}
@@ -198,8 +270,8 @@ export default function QuestionModal({ initial, onSave, onClose, saving }: Prop
                 }
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
               >
-                <option value="">Auto (Facile 1 / Moyen 2 / Difficile 3)</option>
-                {[1, 2, 3, 4, 5].map((n) => (
+                <option value="">Auto (Facile 1 / Moyen 2 / Difficile 3 / Impossible 4)</option>
+                {POINTS.map((n) => (
                   <option key={n} value={n}>{n} point{n > 1 ? 's' : ''}</option>
                 ))}
               </select>
@@ -237,6 +309,38 @@ export default function QuestionModal({ initial, onSave, onClose, saving }: Prop
                   </div>
                 ))}
               </div>
+            </div>
+          )}
+
+          {/* Vrai ou faux : choix de la bonne réponse */}
+          {form.type === 'true_false' && (
+            <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Bonne réponse * <span className="text-gray-400 font-normal">(la question est une affirmation)</span>
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                {(['Vrai', 'Faux'] as const).map((label, i) => (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => set('correct_answer_index', i)}
+                    className={`flex items-center justify-center gap-2 rounded-lg border-2 px-4 py-3 text-base font-bold transition ${
+                      form.correct_answer_index === i
+                        ? i === 0
+                          ? 'border-green-500 bg-green-50 text-green-700'
+                          : 'border-red-500 bg-red-50 text-red-700'
+                        : 'border-gray-300 bg-white text-gray-500 hover:border-gray-400'
+                    }`}
+                  >
+                    {form.correct_answer_index === i && <Check className="w-4 h-4" />}
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-2 text-xs text-gray-400">
+                Ex : « Freddie Mercury chante sur cet extrait. » Les joueurs voient deux boutons Vrai / Faux.
+                Le joker 50/50 n'est pas jouable sur ce type.
+              </p>
             </div>
           )}
 
@@ -364,6 +468,19 @@ export default function QuestionModal({ initial, onSave, onClose, saving }: Prop
           {/* Media uploads */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <FileUpload label="Musique" accept="audio/*" value={form.music_url} onChange={(v) => set('music_url', v)} />
+            <div>
+              <FileUpload
+                label="Vidéo (fichier)"
+                accept="video/*"
+                value={form.video_url ?? null}
+                onChange={(v) => void setVideoFichier(v)}
+              />
+              <p className="mt-1 text-xs text-gray-400">
+                MP4 / WebM, 50 Mo max. Jouée plein écran avant la question, en entier
+                {form.video_url && form.video_duration ? ` (${form.video_duration} s)` : ''}.
+                Remplace la vidéo YouTube si les deux sont remplies.
+              </p>
+            </div>
             <FileUpload label="Image (question)" accept="image/*" value={form.image_question_url} onChange={(v) => set('image_question_url', v)} />
             <FileUpload label="Image (réponse)" accept="image/*" value={form.image_answer_url} onChange={(v) => set('image_answer_url', v)} />
           </div>

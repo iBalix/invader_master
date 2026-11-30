@@ -6,6 +6,7 @@ type MediaPreview =
   | { type: 'image'; url: string; label: string }
   | { type: 'audio'; url: string; label: string }
   | { type: 'video'; url: string; label: string }
+  | { type: 'video_file'; url: string; label: string }
   | null;
 
 interface YtInfo { id: string; start?: number }
@@ -33,7 +34,7 @@ function parseYouTube(url: string): YtInfo | null {
   return { id, start };
 }
 
-type TypeQuestion = 'qcm' | 'estimation' | 'free_text';
+type TypeQuestion = 'qcm' | 'true_false' | 'estimation' | 'free_text';
 
 interface EstimationTier {
   maxGap: number;
@@ -53,24 +54,27 @@ interface Question {
   difficulty: string[];
   music_url: string | null;
   video_youtube: string;
+  video_url?: string | null;
   image_question_url: string | null;
   image_answer_url: string | null;
 }
 
 const LIBELLES_TYPE: Record<TypeQuestion, string> = {
   qcm: 'QCM',
+  true_false: 'Vrai ou faux',
   estimation: 'Estimation',
   free_text: 'Réponse libre',
 };
 
 const COULEURS_TYPE: Record<TypeQuestion, string> = {
   qcm: 'bg-blue-100 text-blue-700',
+  true_false: 'bg-amber-100 text-amber-700',
   estimation: 'bg-violet-100 text-violet-700',
   free_text: 'bg-teal-100 text-teal-700',
 };
 
 function typeDe(q: Question): TypeQuestion {
-  return q.type === 'estimation' || q.type === 'free_text' ? q.type : 'qcm';
+  return q.type === 'estimation' || q.type === 'free_text' || q.type === 'true_false' ? q.type : 'qcm';
 }
 
 interface QuizDetail {
@@ -117,6 +121,11 @@ function verifierQuestion(q: Question): { ok: boolean; probleme?: string } {
       if (paliers.some((t) => !(t.maxGap >= 0) || !(t.points >= 0))) {
         return { ok: false, probleme: 'Palier de points invalide' };
       }
+      return { ok: true };
+    }
+    case 'true_false': {
+      const idx = q.correct_answer_index;
+      if (idx !== 0 && idx !== 1) return { ok: false, probleme: 'Pas de bonne réponse désignée' };
       return { ok: true };
     }
     case 'free_text': {
@@ -168,7 +177,7 @@ export default function QuizRecapModal({ quizId, quizName, onClose }: Props) {
     return acc;
   }, {});
   const incomplete = total - complete;
-  const withVideo = questions.filter((q) => q.video_youtube?.trim()).length;
+  const withVideo = questions.filter((q) => q.video_youtube?.trim() || q.video_url?.trim()).length;
   const withAudio = questions.filter((q) => q.music_url?.trim()).length;
   const withImage = questions.filter((q) => q.image_question_url?.trim() || q.image_answer_url?.trim()).length;
   const allComplete = total > 0 && incomplete === 0;
@@ -303,6 +312,16 @@ export default function QuizRecapModal({ quizId, quizName, onClose }: Props) {
                                     <Video className="w-3.5 h-3.5" /> Vidéo
                                   </button>
                                 )}
+                                {q.video_url?.trim() && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setPreview({ type: 'video_file', url: q.video_url!, label: `Q${i + 1} — Vidéo (fichier)` })}
+                                    className="inline-flex items-center gap-1 text-xs text-purple-600 hover:text-purple-800 hover:underline cursor-pointer"
+                                    title="Voir la vidéo"
+                                  >
+                                    <Video className="w-3.5 h-3.5" /> Vidéo (fichier)
+                                  </button>
+                                )}
                                 {q.music_url?.trim() && (
                                   <button
                                     type="button"
@@ -381,6 +400,13 @@ function ResumeReponse({ question, type }: { question: Question; type: TypeQuest
       </span>
     );
   }
+  if (type === 'true_false') {
+    return (
+      <span className="inline-flex items-center gap-1 text-xs text-green-700 bg-green-50 px-2 py-0.5 rounded-full">
+        <CheckCircle2 className="w-3 h-3" /> {question.correct_answer_index === 1 ? 'Faux' : 'Vrai'}
+      </span>
+    );
+  }
   if (type === 'free_text') {
     return (
       <span className="inline-flex items-center gap-1 text-xs text-green-700 bg-green-50 px-2 py-0.5 rounded-full">
@@ -444,6 +470,10 @@ function MediaLightbox({ preview, onClose }: { preview: NonNullable<MediaPreview
                 <source src={preview.url} />
               </audio>
             </div>
+          )}
+
+          {preview.type === 'video_file' && (
+            <video src={preview.url} controls autoPlay className="w-full aspect-video rounded-lg bg-black" />
           )}
 
           {preview.type === 'video' && yt && (

@@ -23,8 +23,12 @@ import {
   SPECIAL_LABELS,
   TimerRing,
   mediaLabel,
-  TYPE_LABELS,
+  typeLabel,
   FullscreenVideo,
+  FullscreenVideoFile,
+  BanniereFdp,
+  isQuestionFdp,
+  QUESTION_FDP,
   MEDIA_ANNONCE,
 } from '../ui/bits';
 import { gameAudio } from './audio';
@@ -346,7 +350,9 @@ function ProjectorScreen({
     if (state.mode === 'battle') return;
     switch (to) {
       case 'announce':
-        gameAudio.announceSting();
+        // question Impossible : le son « question FDP » remplace le jingle
+        // (il est programme par l'effet dedie plus bas, a 2 s dans l'annonce)
+        if (!isQuestionFdp(state.question?.difficulty)) gameAudio.announceSting();
         break;
       case 'question':
         gameAudio.questionSting();
@@ -406,6 +412,24 @@ function ProjectorScreen({
     gameAudio.startAnswerTimer(state.phaseEndsAt - serverNow(), String(state.phaseEndsAt));
     return () => gameAudio.stopAnswerTimer();
   }, [state.status, state.phaseEndsAt, soundOn, state.mode]);
+
+  // Son « question FDP » : 2 s apres le debut de l'annonce, sur l'horloge
+  // serveur. Un ecran recharge apres ce moment ne le rejoue pas ; quitter
+  // l'annonce avant (GM qui saute) annule le son programme ou le coupe.
+  const annonceFdp =
+    state.mode !== 'battle' &&
+    state.status === 'announce' &&
+    isQuestionFdp(state.question?.difficulty);
+  useEffect(() => {
+    if (!annonceFdp || state.phaseStartedAt === null) return;
+    const delai = state.phaseStartedAt + QUESTION_FDP.sonDelaiMs - serverNow();
+    if (delai < -500) return;
+    const t = setTimeout(() => gameAudio.sample(QUESTION_FDP.son, { volume: 1 }), Math.max(0, delai));
+    return () => {
+      clearTimeout(t);
+      gameAudio.stopSample(QUESTION_FDP.son);
+    };
+  }, [annonceFdp, state.phaseStartedAt, soundOn]);
 
   // décompte de reprise après la pause, même mécanique de programmation
   useEffect(() => {
@@ -539,8 +563,16 @@ export function ProjectorBody({
   // le meme element React, sinon le lecteur se recharge et on perd le
   // demarrage instantane.
   const q = state.question;
+  const enPhaseVideo = state.status === 'announce' || state.status === 'media';
   const videoLayer =
-    q?.videoYoutube && (state.status === 'announce' || state.status === 'media') ? (
+    q?.videoUrl && enPhaseVideo ? (
+      <FullscreenVideoFile
+        src={q.videoUrl}
+        active={state.status === 'media'}
+        volume={state.config.mediaVolume ?? 0.9}
+        onEnded={onMediaEnded}
+      />
+    ) : q?.videoYoutube && enPhaseVideo ? (
       <FullscreenVideo
         spec={q.videoYoutube}
         active={state.status === 'media'}
@@ -897,6 +929,7 @@ function AnnounceProjo({ state, remaining }: { state: PublicState; remaining: nu
       <p className="text-3xl font-semibold uppercase tracking-[0.3em] text-white/40">
         Question {q.index + 1} / {q.total}
       </p>
+      {isQuestionFdp(q.difficulty) && <BanniereFdp grand className="mt-6" />}
       <h1 className="anim-pop mt-6 text-balance text-center text-7xl font-black">{q.theme ?? 'Culture générale'}</h1>
       <div className="mt-8 flex items-center gap-4">
         <DifficultyBadge difficulty={q.difficulty} className="!px-6 !py-2 !text-2xl" />
@@ -904,7 +937,7 @@ function AnnounceProjo({ state, remaining }: { state: PublicState; remaining: nu
           {q.type === 'estimation' ? 'JUSQU\u2019À ' : ''}{q.points} POINT{q.points > 1 ? 'S' : ''}
         </span>
         <span className="rounded-full border border-white/15 bg-white/5 px-6 py-2 text-2xl text-white/70">
-          {TYPE_LABELS[q.type]}
+          {typeLabel(q)}
         </span>
         {media && !bandeau && (
           <span className="rounded-full border border-cyan-400/30 bg-cyan-400/10 px-6 py-2 text-2xl font-bold uppercase text-cyan-300">
@@ -1108,7 +1141,22 @@ function QuestionProjo({
             transition: 'opacity 700ms ease, transform 700ms cubic-bezier(0.3, 1.1, 0.4, 1)',
           }}
         >
-          {q.type === 'qcm' ? (
+          {q.type === 'qcm' && q.trueFalse ? (
+            // Vrai ou faux : deux grands panneaux vert / rouge, sans lettre
+            (q.answers ?? []).map((a, i) => (
+              <div
+                key={i}
+                className={`flex items-center justify-center gap-5 rounded-3xl border-4 text-center font-black uppercase ${
+                  i === 0
+                    ? 'border-emerald-400/60 bg-emerald-400/15 text-emerald-200'
+                    : 'border-rose-400/60 bg-rose-400/15 text-rose-200'
+                } ${hasImage || q.musicUrl ? 'px-8 py-8 text-6xl' : 'px-10 py-16 text-8xl'}`}
+              >
+                <span>{i === 0 ? '✅' : '❌'}</span>
+                {a}
+              </div>
+            ))
+          ) : q.type === 'qcm' ? (
             (q.answers ?? []).map((a, i) => (
               <div
                 key={i}
@@ -1338,7 +1386,7 @@ function RevealProjo({ state }: { state: PublicState }) {
             </span>
           )}
           <span className="rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-xl font-bold text-white/50">
-            {TYPE_LABELS[q.type]}
+            {typeLabel(q)}
           </span>
           {mediaLabel(q) && (
             <span className="rounded-full border border-cyan-400/30 bg-cyan-400/10 px-4 py-1.5 text-xl font-bold uppercase text-cyan-300">
@@ -1353,7 +1401,7 @@ function RevealProjo({ state }: { state: PublicState }) {
           {(q.answers ?? []).map((a, i) => (
             <LigneReponseProjo
               key={i}
-              lettre={String.fromCharCode(65 + i)}
+              lettre={q.trueFalse ? (i === 0 ? 'V' : 'F') : String.fromCharCode(65 + i)}
               texte={a}
               pourcent={reveal.percents?.[i] ?? 0}
               pourcentMax={Math.max(1, ...(reveal.percents ?? [0]))}

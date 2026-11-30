@@ -4,7 +4,7 @@
 
 import { Router } from 'express';
 import { supabaseAdmin } from '../config/supabase.js';
-import { OR_ACTIFS_OU_STAGING, filtreVisibiliteJeux } from '../lib/gamesColumns.js';
+import { categoriesAvecJeuListe, filtreVisibiliteJeux, OR_ACTIFS_OU_STAGING } from '../lib/gamesColumns.js';
 
 export const publicRoutes = Router();
 
@@ -376,8 +376,16 @@ publicRoutes.get('/games', async (req, res) => {
       };
     });
 
+    // Categories sans aucun jeu liste : non servies (cf. categoriesAvecJeuListe).
+    const catsServies = categoriesAvecJeuListe(
+      catLinks ?? [],
+      (games ?? []).map((g) => g.id as string),
+    );
+
     res.json({
-      categories: localizedCats.map((c) => toCamel(c as Record<string, unknown>)),
+      categories: localizedCats
+        .filter((c) => catsServies.has(c.id as string))
+        .map((c) => toCamel(c as Record<string, unknown>)),
       consoles: (consoles ?? []).map((c) => toCamel(c)),
       games: gameItems,
     });
