@@ -341,6 +341,8 @@ export interface TournamentState {
   pin: { view: 'standings' | 'round' | 'match'; matchId: string | null; until: string } | null;
   /** compte à rebours écoulé avec moins de 2 joueurs : on attend le GM */
   waitingForPlayers: boolean;
+  /** salves : fin du compte à rebours écoulé, affiché à 0 jusqu'au lancement par le GM */
+  countdownEndedAt?: string | null;
   lastMutationAt: string;
   finishedAt: string | null;
   closeReason: CloseReason | null;
