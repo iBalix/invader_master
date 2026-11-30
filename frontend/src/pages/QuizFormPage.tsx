@@ -87,6 +87,8 @@ export default function QuizFormPage() {
           help_animator: qn.help_animator ?? '',
           music_url: qn.music_url ?? null,
           video_youtube: qn.video_youtube ?? '',
+          video_url: qn.video_url ?? null,
+          video_duration: qn.video_duration ?? null,
           image_question_url: qn.image_question_url ?? null,
           image_answer_url: qn.image_answer_url ?? null,
         }))

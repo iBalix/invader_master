@@ -92,6 +92,8 @@ export interface PublicQuestion {
   answers?: string[];
   musicUrl?: string | null;
   videoYoutube?: string | null;
+  /** video uploadee en fichier (prioritaire sur videoYoutube) */
+  videoUrl?: string | null;
   imageQuestionUrl?: string | null;
   imageAnswerUrl?: string | null;
 }

@@ -201,6 +201,7 @@ const DIFF_BADGES: Record<string, string> = {
   Facile: 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30',
   Moyen: 'bg-amber-500/15 text-amber-300 border-amber-400/30',
   Difficile: 'bg-rose-500/15 text-rose-300 border-rose-400/30',
+  Impossible: 'bg-black text-white border-white/40',
 };
 
 type Tab = 'pilotage' | 'questions' | 'classement' | 'reglages';
