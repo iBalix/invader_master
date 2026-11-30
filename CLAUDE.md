@@ -103,6 +103,14 @@ Il y a **2 dépôts/dossiers liés** qu'il ne faut pas confondre :
   (`categoriesAvecJeuListe`). Une catégorie qui ne contient que des jeux
   inactifs ou « staging uniquement » n'apparaît donc pas au bar, sans option
   à cocher.
+- **Table en staging** : la fiche d'une table dans Gestion du bar a un bouton
+  « Passer en staging », qui envoie ses deux dalles sur le front de staging par
+  le même chemin que la bascule V1/V2 (agent du comptoir, `forceURL.txt`).
+  L'agent n'est connecté qu'au backend de production : la bascule se fait donc
+  depuis le back-office de production, pas depuis celui de staging. Le
+  battement de cœur des dalles note quel environnement les sert
+  (`table_devices.interface_env`, migration 063) et le plan affiche un badge
+  « STAGING » sur les tables concernées (`GET /api/bar/table-interfaces`).
 - Healthcheck backend : `GET /health`
 
 ---

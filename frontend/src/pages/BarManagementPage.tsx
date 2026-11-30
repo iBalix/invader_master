@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
-import { AlertTriangle, Wifi, WifiOff, ChevronDown, ChevronUp, Zap } from 'lucide-react';
+import { AlertTriangle, Wifi, WifiOff, ChevronDown, ChevronUp, Zap, TestTube2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api } from '../lib/api';
 import MachineActionModal from '../components/Bar/MachineActionModal';
@@ -93,6 +93,9 @@ export default function BarManagementPage() {
   const [bottomTab, setBottomTab] = useState<'incidents' | 'actions'>('incidents');
   const [machineLabels, setMachineLabels] = useState<Record<string, MachineLabels>>({});
   const [pingStatus, setPingStatus] = useState<Record<string, boolean>>({});
+  // environnement qui sert chaque dalle vue recemment ('TABLE05-1' -> 'staging')
+  const [tableInterfaces, setTableInterfaces] = useState<Record<string, string>>({});
+  const [interfacesTracked, setInterfacesTracked] = useState(false);
 
   const loadIncidents = useCallback(async () => {
     try {
@@ -117,6 +120,27 @@ export default function BarManagementPage() {
     } catch { /* silent */ }
   }, []);
 
+  const loadTableInterfaces = useCallback(async () => {
+    try {
+      const { data } = await api.get<{ tracked?: boolean; results?: Record<string, string> }>(
+        '/api/bar/table-interfaces',
+      );
+      setInterfacesTracked(data?.tracked === true);
+      setTableInterfaces(data?.results ?? {});
+    } catch { /* silent */ }
+  }, []);
+
+  /**
+   * Apres une bascule, la dalle ne se declare qu'une fois son navigateur
+   * relance et son premier battement parti : on relit tout de suite, puis deux
+   * fois encore, au lieu de laisser le plan faux jusqu'au sondage suivant.
+   */
+  const refreshInterfacesSoon = useCallback(() => {
+    loadTableInterfaces();
+    window.setTimeout(loadTableInterfaces, 12_000);
+    window.setTimeout(loadTableInterfaces, 40_000);
+  }, [loadTableInterfaces]);
+
   const loadActionLogs = useCallback(async () => {
     try {
       const { data } = await api.get<{ items: ActionLog[] }>('/api/bar/action-logs');
@@ -139,13 +163,16 @@ export default function BarManagementPage() {
     loadLabels();
     checkAgentStatus();
     loadPingStatus();
+    loadTableInterfaces();
     const agentInterval = setInterval(checkAgentStatus, 15_000);
     const pingInterval = setInterval(loadPingStatus, 30_000);
+    const interfacesInterval = setInterval(loadTableInterfaces, 30_000);
     return () => {
       clearInterval(agentInterval);
       clearInterval(pingInterval);
+      clearInterval(interfacesInterval);
     };
-  }, [loadIncidents, loadActionLogs, loadLabels, checkAgentStatus, loadPingStatus]);
+  }, [loadIncidents, loadActionLogs, loadLabels, checkAgentStatus, loadPingStatus, loadTableInterfaces]);
 
   const hasPingData = Object.keys(pingStatus).length > 0;
 
@@ -168,6 +195,14 @@ export default function BarManagementPage() {
     return alive ? null : '';
   };
 
+  /** dalles d'une table actuellement servies par staging : ['1'], ['1','2'], [] */
+  const getStagingSides = (machine: MachineConfig): string[] => {
+    if (machine.type !== 'table') return [];
+    return ['1', '2'].filter((side) => tableInterfaces[`${machine.name}-${side}`] === 'staging');
+  };
+
+  const stagingTables = MACHINES.filter((m) => getStagingSides(m).length > 0);
+
   const unresolvedByMachine = incidents
     .filter((i) => !i.resolved)
     .reduce<Record<string, number>>((acc, i) => {
@@ -179,13 +214,25 @@ export default function BarManagementPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-gray-900">Gestion bar</h1>
-        <div className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium ${
-          agentConnected
-            ? 'bg-green-100 text-green-700'
-            : 'bg-red-100 text-red-700'
-        }`}>
-          {agentConnected ? <Wifi className="w-4 h-4" /> : <WifiOff className="w-4 h-4" />}
-          Agent {agentConnected ? 'connecté' : 'déconnecté'}
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {stagingTables.length > 0 && (
+            <div
+              className="flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium bg-amber-100 text-amber-900"
+              title="Ces tables affichent la version en essai, pas celle du bar"
+            >
+              <TestTube2 className="w-4 h-4" />
+              En staging :{' '}
+              {stagingTables.map((m) => machineLabels[m.name]?.display_name || m.label).join(', ')}
+            </div>
+          )}
+          <div className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-medium ${
+            agentConnected
+              ? 'bg-green-100 text-green-700'
+              : 'bg-red-100 text-red-700'
+          }`}>
+            {agentConnected ? <Wifi className="w-4 h-4" /> : <WifiOff className="w-4 h-4" />}
+            Agent {agentConnected ? 'connecté' : 'déconnecté'}
+          </div>
         </div>
       </div>
 
@@ -206,6 +253,7 @@ export default function BarManagementPage() {
             const displayName = labels?.display_name || machine.label;
             const techName = labels?.technical_name || '';
             const downSides = getDownSides(machine);
+            const stagingSides = getStagingSides(machine);
             return (
               <button
                 key={machine.name}
@@ -229,6 +277,19 @@ export default function BarManagementPage() {
                   >
                     <Zap className="w-3 h-3" />
                     {downSides && <span className="text-[9px] font-bold leading-none">{downSides}</span>}
+                  </span>
+                )}
+                {stagingSides.length > 0 && (
+                  <span
+                    className="absolute bottom-1 left-1/2 -translate-x-1/2 flex items-center gap-0.5 whitespace-nowrap bg-amber-300 text-amber-950 rounded-full shadow px-1.5 py-0.5 text-[9px] font-bold leading-none"
+                    title={
+                      stagingSides.length === 2
+                        ? 'Table sur l\'interface de staging'
+                        : `Écran ${stagingSides[0]} sur l'interface de staging`
+                    }
+                  >
+                    <TestTube2 className="w-3 h-3" />
+                    STAGING{stagingSides.length === 1 ? ` ${stagingSides[0]}` : ''}
                   </span>
                 )}
               </button>
@@ -302,6 +363,9 @@ export default function BarManagementPage() {
           agentConnected={agentConnected}
           labels={machineLabels[selectedMachine.name]}
           pingStatus={pingStatus}
+          tableInterfaces={tableInterfaces}
+          interfacesTracked={interfacesTracked}
+          onInterfaceSwitched={refreshInterfacesSoon}
           onClose={() => { setSelectedMachine(null); loadActionLogs(); }}
           onIncidentCreated={loadIncidents}
           onLabelsUpdated={loadLabels}
