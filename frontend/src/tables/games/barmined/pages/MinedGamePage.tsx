@@ -36,7 +36,7 @@ const LOBBY_PATH = '/table/games/barmined';
 /** sans aucune entrée pendant ce temps, retour au choix du niveau */
 const IDLE_MS = 5 * 60_000;
 /** délai avant le panneau de fin : le joueur voit d'abord la grille dévoilée */
-const END_PANEL_MS = { won: 700, lost: 1200 } as const;
+const END_PANEL_MS = { won: 1000, lost: 1200 } as const;
 /** le panneau de fin ignore les touchers un court instant (pas de « rejouer » involontaire) */
 const END_PANEL_ARM_MS = 600;
 

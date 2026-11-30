@@ -65,8 +65,14 @@ ne fait rien.
 - **Plein écran adaptatif** : la taille des cases est recalculée par un
   `ResizeObserver` pour remplir l'écran en 16:9 comme en 4:3, sans barre de
   défilement. Sous 1500 px de large le logo du bandeau disparaît.
+- **Ouverture progressive** : une zone découverte s'ouvre en vague à partir
+  de la case touchée, dans l'ordre de la cascade (éclat cyan par case). La
+  vague dure au plus 0,7 s, quelle que soit la taille de la zone ; en défaite,
+  les shots se dévoilent de la même façon autour du shot avalé. C'est une
+  animation CSS ponctuelle décalée case par case (`animation-delay`), sans
+  boucle JS.
 - **Mode réduit** (`usePerfMode` : mini-PC faible, `prefers-reduced-motion`,
-  `?perf=lite`) : plus de secousse ni de lueurs.
+  `?perf=lite`) : plus de secousse, de lueurs ni de vague d'ouverture.
 - **Veille** : la page de partie est en « plein écran » dans `TableLayout`
   (pas de bascule en veille au milieu d'une réflexion), mais revient seule au
   choix du niveau après 5 min sans aucun toucher ; le lobby repasse ensuite
