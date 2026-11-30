@@ -99,6 +99,10 @@ Il y a **2 dépôts/dossiers liés** qu'il ne faut pas confondre :
 - **Jeu « staging uniquement »** (`games.staging_only`, migration 058) : option
   de la fiche d'un jeu. Le jeu est alors toujours inactif, donc masqué au bar,
   et seul staging le liste (cf. `backend/src/lib/gamesColumns.ts`).
+- **Catégorie de jeux sans jeu listé** : `GET /public/games` ne la sert pas
+  (`categoriesAvecJeuListe`). Une catégorie qui ne contient que des jeux
+  inactifs ou « staging uniquement » n'apparaît donc pas au bar, sans option
+  à cocher.
 - Healthcheck backend : `GET /health`
 
 ---
