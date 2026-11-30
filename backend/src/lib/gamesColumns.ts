@@ -111,3 +111,25 @@ export async function filtreVisibiliteJeux(): Promise<FiltreVisibiliteJeux> {
 
 /** Expression PostgREST du filtre 'actifs-ou-staging', a passer a .or(). */
 export const OR_ACTIFS_OU_STAGING = 'active.eq.true,staging_only.eq.true';
+
+/**
+ * Identifiants des categories qui ont au moins un jeu dans la liste renvoyee.
+ *
+ * Une categorie sans aucun jeu LISTE n'est pas servie aux tables : leur menu
+ * affiche toutes les categories recues, donc une categorie vide y devient un
+ * ecran sans rien a toucher. Le cas se presente des qu'une categorie ne contient
+ * que des jeux inactifs ou "staging uniquement" (la categorie Solo a ses debuts :
+ * visible sur staging, absente du bar tant qu'aucun de ses jeux n'est actif).
+ * La regle suit donc toute seule la visibilite des jeux, sans option a cocher.
+ */
+export function categoriesAvecJeuListe(
+  liens: Array<{ game_id: string; category_id: string }>,
+  jeuxListes: Iterable<string>,
+): Set<string> {
+  const listes = new Set(jeuxListes);
+  const categories = new Set<string>();
+  for (const lien of liens) {
+    if (listes.has(lien.game_id)) categories.add(lien.category_id);
+  }
+  return categories;
+}
