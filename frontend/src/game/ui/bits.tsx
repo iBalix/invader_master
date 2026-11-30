@@ -89,6 +89,8 @@ export const QUESTION_FDP = {
   titre: 'C’est la question FDP !',
   sous: '(Fils De Pomme, on vous a vus, hein !)',
   son: '/sounds/quiz/question-fdp.mp3',
+  /** le son part a 2 s dans l'annonce (extrait de 4 s : il finit a 6 s) */
+  sonDelaiMs: 2000,
 } as const;
 
 export function isQuestionFdp(difficulty: string | null | undefined): boolean {

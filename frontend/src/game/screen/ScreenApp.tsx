@@ -351,8 +351,8 @@ function ProjectorScreen({
     switch (to) {
       case 'announce':
         // question Impossible : le son « question FDP » remplace le jingle
-        if (isQuestionFdp(state.question?.difficulty)) gameAudio.sample(QUESTION_FDP.son, { volume: 1 });
-        else gameAudio.announceSting();
+        // (il est programme par l'effet dedie plus bas, a 2 s dans l'annonce)
+        if (!isQuestionFdp(state.question?.difficulty)) gameAudio.announceSting();
         break;
       case 'question':
         gameAudio.questionSting();
@@ -412,6 +412,24 @@ function ProjectorScreen({
     gameAudio.startAnswerTimer(state.phaseEndsAt - serverNow(), String(state.phaseEndsAt));
     return () => gameAudio.stopAnswerTimer();
   }, [state.status, state.phaseEndsAt, soundOn, state.mode]);
+
+  // Son « question FDP » : 2 s apres le debut de l'annonce, sur l'horloge
+  // serveur. Un ecran recharge apres ce moment ne le rejoue pas ; quitter
+  // l'annonce avant (GM qui saute) annule le son programme ou le coupe.
+  const annonceFdp =
+    state.mode !== 'battle' &&
+    state.status === 'announce' &&
+    isQuestionFdp(state.question?.difficulty);
+  useEffect(() => {
+    if (!annonceFdp || state.phaseStartedAt === null) return;
+    const delai = state.phaseStartedAt + QUESTION_FDP.sonDelaiMs - serverNow();
+    if (delai < -500) return;
+    const t = setTimeout(() => gameAudio.sample(QUESTION_FDP.son, { volume: 1 }), Math.max(0, delai));
+    return () => {
+      clearTimeout(t);
+      gameAudio.stopSample(QUESTION_FDP.son);
+    };
+  }, [annonceFdp, state.phaseStartedAt, soundOn]);
 
   // décompte de reprise après la pause, même mécanique de programmation
   useEffect(() => {
