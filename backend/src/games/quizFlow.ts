@@ -533,9 +533,12 @@ async function applyReveal(session: SessionRow): Promise<void> {
           : (p.stats.missStreak ?? 0) + 1;
       // Spread impératif : le litteral nu perdait manualPoints (points GM) et
       // roundBonusPoints a chaque reveal.
+      const strikeAvant = p.stats.strike ?? 0;
       const stats = {
         ...p.stats,
-        strike: r.correct ? (p.stats.strike ?? 0) + 1 : 0,
+        strike: r.correct ? strikeAvant + 1 : 0,
+        // serie cassee : on garde de quoi la rendre (cf. 'restore-streak')
+        ...(!r.correct && strikeAvant > 0 ? { strikePerdue: { qi, valeur: strikeAvant } } : {}),
         bestStrike: Math.max(p.stats.bestStrike ?? 0, r.correct ? (p.stats.strike ?? 0) + 1 : 0),
         correctCount: (p.stats.correctCount ?? 0) + (r.correct ? 1 : 0),
         answerCount: (p.stats.answerCount ?? 0) + (r.answered ? 1 : 0),
@@ -678,7 +681,9 @@ async function rebuildPlayersFromAnswers(session: SessionRow, rolledBackQi?: num
       let correctCount = 0;
       let totalTimeMs = 0;
       // Le strike se reconstruit sur la séquence des questions RÉPONDUES jugées ;
-      // approximation fidèle au comportement courant.
+      // approximation fidèle au comportement courant. Une casse annulée par le
+      // GM ('restore-streak') ne remet pas la série à 0.
+      const rendus = new Set(p.stats.strikeRendus ?? []);
       for (const r of list) {
         score += r.points_awarded;
         if (r.is_correct) {
@@ -686,7 +691,7 @@ async function rebuildPlayersFromAnswers(session: SessionRow, rolledBackQi?: num
           bestStrike = Math.max(bestStrike, strike);
           correctCount += 1;
           totalTimeMs += r.elapsed_ms ?? 0;
-        } else {
+        } else if (!rendus.has(r.question_index)) {
           strike = 0;
         }
       }
@@ -1016,6 +1021,34 @@ export async function gmAction(
         await supabaseAdmin
           .from('game_players')
           .update({ score: target.score + params.points, stats })
+          .eq('id', target.id);
+        markDirty(session);
+        break;
+      }
+      case 'restore-streak': {
+        // Rend une serie de bonnes reponses cassee a tort (bug de telephone ou
+        // de table) : tout se passe comme si la question qui l'a cassee ne
+        // l'avait pas interrompue. Les bonnes reponses donnees depuis s'ajoutent.
+        // Les points perdus, eux, se rendent a part (give-points).
+        if (!params.playerId) throw Object.assign(new Error('playerId requis'), { httpStatus: 400 });
+        const players = await loadPlayers(session.id);
+        const target = players.find((p) => p.id === params.playerId);
+        const perdue = target?.stats.strikePerdue;
+        if (!target || !perdue) {
+          throw Object.assign(new Error('Aucune série à rendre pour ce joueur'), { httpStatus: 409 });
+        }
+        const strike = perdue.valeur + (target.stats.strike ?? 0);
+        await supabaseAdmin
+          .from('game_players')
+          .update({
+            stats: {
+              ...target.stats,
+              strike,
+              bestStrike: Math.max(target.stats.bestStrike ?? 0, strike),
+              strikePerdue: null,
+              strikeRendus: [...(target.stats.strikeRendus ?? []), perdue.qi],
+            },
+          })
           .eq('id', target.id);
         markDirty(session);
         break;

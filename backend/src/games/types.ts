@@ -631,6 +631,18 @@ export interface PlayerStats {
    * même question sans lui.
    */
   lastMissQi?: number | null;
+  /**
+   * Derniere serie cassee (quiz) : longueur avant la casse et question qui l'a
+   * cassee. Permet au GM de la rendre (action 'restore-streak') quand la casse
+   * vient d'un bug de telephone ou de table. Effacee une fois rendue.
+   */
+  strikePerdue?: { qi: number; valeur: number } | null;
+  /**
+   * Questions dont la casse de serie a ete annulee par le GM. Le rebuild
+   * (rollback) ne remet pas le strike a 0 sur ces questions-la, sinon la serie
+   * rendue serait reperdue a la premiere question annulee.
+   */
+  strikeRendus?: number[];
 }
 
 export interface PlayerRow {
