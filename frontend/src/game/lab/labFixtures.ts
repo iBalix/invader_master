@@ -607,6 +607,33 @@ export const SCENARIOS: LabScenario[] = [
     state: () => baseState({ status: 'rules' }),
   },
   {
+    cle: 'projo-annonce-fdp',
+    jeu: 'quiz',
+    surface: 'projo',
+    label: 'Annonce question FDP (projo)',
+    description: 'Question Impossible : bannière « question FDP » et son dédié.',
+    state: () =>
+      baseState({
+        status: 'announce',
+        phaseEndsAt: serverNow() + 8000,
+        question: { ...QUESTION_QCM, difficulty: 'Impossible', points: 4, question: undefined, answers: undefined },
+      }),
+  },
+  {
+    cle: 'annonce-fdp',
+    jeu: 'quiz',
+    surface: 'joueur',
+    label: 'Annonce question FDP',
+    description: 'Question Impossible vue du téléphone.',
+    state: () =>
+      baseState({
+        status: 'announce',
+        phaseEndsAt: serverNow() + 8000,
+        question: { ...QUESTION_QCM, difficulty: 'Impossible', points: 4, question: undefined, answers: undefined },
+      }),
+    you: () => baseYou({ jokers: ['all_in', 'fifty'] }),
+  },
+  {
     cle: 'projo-media',
     jeu: 'quiz',
     surface: 'projo',
