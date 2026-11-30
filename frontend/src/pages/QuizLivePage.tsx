@@ -101,7 +101,13 @@ interface GmPlayer {
   score: number;
   status: string;
   jokers: JokerType[];
-  stats: { strike?: number; correctCount?: number; answerCount?: number };
+  stats: {
+    strike?: number;
+    correctCount?: number;
+    answerCount?: number;
+    /** derniere serie cassee, que le GM peut rendre (action restore-streak) */
+    strikePerdue?: { qi: number; valeur: number } | null;
+  };
 }
 
 interface GmState {
@@ -1047,9 +1053,12 @@ function StandingsPanel({
   state: GmState;
   action: (name: string, params?: Record<string, unknown>, confirm?: string) => Promise<void>;
 }) {
-  const [selected, setSelected] = useState<GmPlayer | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [points, setPoints] = useState('1');
   const players = [...state.gm.players].sort((a, b) => b.score - a.score);
+  // toujours la version a jour du joueur (serie rendue, points donnes...)
+  const selected = players.find((p) => p.id === selectedId) ?? null;
+  const setSelected = (p: GmPlayer | null) => setSelectedId(p?.id ?? null);
   const changes = new Map(
     (state.gm.standings ?? state.standings ?? []).map((s) => [s.pseudo, s.positionChange]),
   );
@@ -1079,6 +1088,15 @@ function StandingsPanel({
                   </span>
                 )}
                 <span className="truncate font-semibold">{p.pseudo}</span>
+                {/* serie cassee a la question en cours : reperable d'un coup d'oeil */}
+                {p.stats.strikePerdue && p.stats.strikePerdue.qi === state.currentQuestionIndex && (
+                  <span
+                    className="shrink-0 rounded-full border border-orange-400/40 bg-orange-400/10 px-1.5 py-0.5 text-[9px] font-black text-orange-300"
+                    title="Série cassée à cette question : clique le joueur pour la rendre"
+                  >
+                    💔{p.stats.strikePerdue.valeur}
+                  </span>
+                )}
                 {p.status === 'afk' && (
                   <span className="shrink-0 rounded-full border border-amber-400/40 bg-amber-400/10 px-1.5 py-0.5 text-[9px] font-black text-amber-300">
                     AFK
@@ -1103,7 +1121,7 @@ function StandingsPanel({
       {selected && (
         <div className="mt-3 rounded-xl border border-indigo-400/30 bg-indigo-500/10 p-3">
           <p className="mb-2 text-sm font-bold">
-            {selected.pseudo} · {selected.score} pts ·{' '}
+            {selected.pseudo} · {selected.score} pts · 🔥 série {selected.stats.strike ?? 0} ·{' '}
             {selected.jokers.map((j) => JOKER_DEFS[j].emoji).join(' ') || 'aucun joker'}
           </p>
           <div className="flex flex-wrap items-center gap-2">
@@ -1134,6 +1152,23 @@ function StandingsPanel({
                 className="min-h-[44px] rounded-lg border border-yellow-400/40 bg-yellow-400/10 px-3 py-2 text-sm font-bold text-yellow-200 hover:bg-yellow-400/20 disabled:opacity-40"
               >
                 🎁 Joker
+              </button>
+            )}
+            {selected.stats.strikePerdue && (
+              <button
+                type="button"
+                onClick={() => {
+                  const perdue = selected.stats.strikePerdue!;
+                  void action(
+                    'restore-streak',
+                    { playerId: selected.id },
+                    `Rendre à ${selected.pseudo} sa série de ${perdue.valeur} bonne${perdue.valeur > 1 ? 's' : ''} réponse${perdue.valeur > 1 ? 's' : ''}, perdue à la question ${perdue.qi + 1} ?`,
+                  );
+                }}
+                className="min-h-[44px] rounded-lg border border-orange-400/40 bg-orange-400/10 px-3 py-2 text-sm font-bold text-orange-200 hover:bg-orange-400/20"
+                title="La série a été cassée par un bug (téléphone, table) : on la rend comme si de rien n'était"
+              >
+                🔥 Rendre la série ({selected.stats.strikePerdue.valeur})
               </button>
             )}
             <button
