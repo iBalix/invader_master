@@ -53,6 +53,7 @@ export function WavesGmBody({
   const mk = state.game === 'mariokart';
   const [ref, narrow] = useMeasuredNarrow();
   const [qr, setQr] = useState(false);
+  const [rosterPseudo, setRosterPseudo] = useState('');
 
   return (
     <div ref={ref} className="mx-auto max-w-[1200px] space-y-3 px-3 pb-16 pt-0 sm:px-5">
@@ -84,6 +85,10 @@ export function WavesGmBody({
       )}
       {state.phase === 'wave_done' && <Suite state={state} busy={busy} act={act} actifs={actifs} mk={mk} readOnly={readOnly} />}
       {state.phase === 'bracket' && <Tableau state={state} busy={busy} act={act} mk={mk} readOnly={readOnly} />}
+      {/* en cours de salve aussi : le GM doit pouvoir supprimer un joueur */}
+      {(state.phase === 'wave' || state.phase === 'barrage' || state.phase === 'wave_done') && (
+        <Roster state={state} busy={busy} act={act} readOnly={readOnly} pseudo={rosterPseudo} setPseudo={setRosterPseudo} />
+      )}
       {state.phase === 'final' && (
         <Card tone="gold">
           <div className="flex items-center gap-4">
