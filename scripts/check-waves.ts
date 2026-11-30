@@ -492,6 +492,138 @@ function scoreAll(state: TournamentState, cfg: TournamentConfig, now: number): v
   check(computeWaveStandings(loaded).find((s) => s.playerId === next.playerIds[0])?.points === 30, 'nouveau groupe : points saisis');
 }
 
+// ---------------------------------------------------------------------------
+// Smash : joueur sans match à tour de rôle, consoles A (Projo) / B (Salon)
+// ---------------------------------------------------------------------------
+
+/** joueurs Smash avec leur manette : `wired` = indices (1-based) en filaire */
+function smashPlayers(n: number, wired: number[]): TournamentState {
+  const state = core.createInitialState(1_000);
+  const c = ctx(sb);
+  for (let i = 1; i <= n; i += 1) {
+    core.addPlayer(state, { ...c, now: 1_000 + i }, {
+      playerId: `p${i}`,
+      pseudo: `J${i}`,
+      key: `j${i}`,
+      device: 'mobile',
+      controller: wired.includes(i) ? 'wired' : 'wireless',
+    });
+  }
+  return state;
+}
+
+// 7 joueurs, 6 salves : jamais deux fois le même sans match tant qu'un autre ne l'a pas été
+for (const seed of [1, 2, 3, 4, 5]) {
+  const state = smashPlayers(7, []);
+  const sat = new Map<string, number>();
+  for (let w = 0; w < 6; w += 1) {
+    const c = { cfg: sb, now: 100_000 + w * 1_000, rng: mulberry32(seed * 31 + w) };
+    startPoolWave(state, c);
+    core.commit(state, c);
+    const wave = state.waves[state.waves.length - 1];
+    check(wave.sitOuts.length === 1, 'smash 7 : un seul sans match');
+    for (const id of wave.sitOuts) sat.set(id, (sat.get(id) ?? 0) + 1);
+    scoreAll(state, sb, c.now);
+  }
+  check(sat.size === 6 && [...sat.values()].every((n) => n === 1), `smash 7 / graine ${seed} : 6 salves, 6 joueurs différents sans match`);
+  check(!sat.has('p7') || sat.size === 6, 'le dernier inscrit ne reste pas toujours de côté');
+}
+
+// un retardataire n'est pas mis de côté à sa première salve
+{
+  const state = smashPlayers(6, []);
+  const c = ctx(sb, 200_000);
+  startPoolWave(state, c);
+  scoreAll(state, sb, 200_000);
+  core.addPlayer(state, c, { playerId: 'late', pseudo: 'Tard', key: 'tard', device: 'mobile' });
+  startPoolWave(state, { ...c, now: 201_000 });
+  check(!state.waves[1].sitOuts.includes('late'), 'retardataire : il joue sa première salve');
+}
+
+// consoles : un filaire est toujours sur B, une console = un match à la fois
+for (const seed of [11, 12, 13, 14]) {
+  const state = smashPlayers(12, [2, 5, 9]);
+  const c = { cfg: sb, now: 300_000, rng: mulberry32(seed) };
+  startPoolWave(state, c);
+  const wave = state.waves[0];
+  for (const g of wave.groups) {
+    const wired = g.playerIds.some((id) => state.roster[id].controller === 'wired');
+    check(g.station === 'A' || g.station === 'B', 'smash : chaque match a sa console');
+    if (wired) check(g.station === 'B', `filaire hors du Salon : ${g.playerIds.join(',')} sur ${g.station}`);
+  }
+  const onA = wave.groups.filter((g) => g.station === 'A');
+  const onB = wave.groups.filter((g) => g.station === 'B');
+  check(Math.abs(onA.length - onB.length) <= 1, `12 joueurs dont 3 filaires : files équilibrées (${onA.length}/${onB.length})`);
+  check(onA.map((g) => g.slot).join() === onA.map((_, i) => i + 1).join(), 'file A numérotée A1, A2...');
+  check(onB.map((g) => g.slot).join() === onB.map((_, i) => i + 1).join(), 'file B numérotée B1, B2...');
+  check(wave.groups.filter((g) => g.status === 'playing').map((g) => `${g.station}${g.slot}`).sort().join() === 'A1,B1', 'A1 et B1 en jeu');
+  // B1 terminé : B2 entre, A ne bouge pas
+  const b1 = onB[0];
+  scoreGroup(state, c, b1.id, { scores: ladder(b1.playerIds, 3, 2) });
+  check(onB[1]?.status === 'playing' && onA[0].status === 'playing' && onA[1]?.status === 'queued', 'file B avance seule');
+}
+
+// beaucoup de filaires : regroupés entre eux plutôt que de tout envoyer au Salon
+{
+  const state = smashPlayers(8, [1, 2, 3, 4]);
+  const c = { cfg: sb, now: 400_000, rng: mulberry32(5) };
+  startPoolWave(state, c);
+  const wave = state.waves[0];
+  const onB = wave.groups.filter((g) => g.station === 'B').length;
+  check(onB === 2, `8 joueurs dont 4 filaires : 2 matchs au Salon, pas ${onB}`);
+  check(wave.groups.every((g) => g.station === 'B' || g.playerIds.every((id) => state.roster[id].controller !== 'wired')), 'aucun filaire au Projo');
+}
+
+// une seule console (Salon) : tout sur B, un match à la fois
+{
+  const one = patchTournamentConfig(sb, { parallelSlots: 1 });
+  const state = smashPlayers(6, [1]);
+  const c = { cfg: one, now: 500_000, rng: mulberry32(9) };
+  startPoolWave(state, c);
+  const wave = state.waves[0];
+  check(wave.groups.every((g) => g.station === 'B'), '1 console : tout au Salon');
+  check(wave.groups.filter((g) => g.status === 'playing').length === 1, '1 console : un match à la fois');
+}
+
+// recomposition : les matchs saisis gardent leur numéro, la suite continue la file
+{
+  const state = smashPlayers(9, [3]);
+  const c = { cfg: sb, now: 600_000, rng: mulberry32(21) };
+  startPoolWave(state, c);
+  const wave = state.waves[0];
+  const sitter = wave.sitOuts[0];
+  const first = wave.groups.find((g) => g.status === 'playing') as WaveGroup;
+  scoreGroup(state, c, first.id, { scores: ladder(first.playerIds, 3, 1) });
+  recomposeWave(state, c);
+  const again = wave.groups.filter((g) => g.station === first.station).map((g) => g.slot);
+  check(new Set(again).size === again.length, 'recomposition : pas deux fois le même numéro sur une console');
+  check(wave.sitOuts.length === 1 && wave.sitOuts[0] === sitter, 'recomposition : le même joueur reste sans match');
+  check(wave.groups.every((g) => !g.playerIds.includes('p3') || g.station === 'B'), 'recomposition : le filaire reste au Salon');
+}
+
+// barrage : plus de deux matchs, et une mêlée à 3 en Smash (5 ex aequo)
+{
+  const state = smashPlayers(10, [4]);
+  const c = { cfg: sb, now: 700_000, rng: mulberry32(3) };
+  startPoolWave(state, c);
+  scoreAll(state, sb, 700_000);
+  startBarrage(state, c, [['p1', 'p2'], ['p3', 'p4', 'p5'], ['p6', 'p7'], ['p8', 'p9']]);
+  const wave = state.waves[state.waves.length - 1];
+  check(wave.groups.length === 4, 'barrage : 4 matchs acceptés');
+  check(wave.groups.find((g) => g.playerIds.includes('p4'))?.station === 'B', 'barrage : le filaire au Salon');
+  const trio = wave.groups.find((g) => g.playerIds.length === 3) as WaveGroup;
+  for (const g of [...wave.groups].sort((a, b) => (a.status === 'playing' ? -1 : 1) - (b.status === 'playing' ? -1 : 1))) {
+    if (g.status !== 'playing') continue;
+    scoreGroup(state, c, g.id, { places: [...g.playerIds].reverse() });
+  }
+  while (wave.groups.some((g) => !g.places)) {
+    const g = wave.groups.find((x) => x.status === 'playing') as WaveGroup;
+    scoreGroup(state, c, g.id, { places: [...g.playerIds].reverse() });
+  }
+  check(trio.places?.length === 3 && state.phase === 'wave_done', 'barrage à 3 : classé, barrage terminé');
+  expectCode(() => startBarrage(state, c, [['p1', 'p2', 'p3', 'p5', 'p6']]), 'error_tournament_bad_result');
+}
+
 // un échecs par défaut ne gagne pas de salves vides qui casseraient le classement suisse
 {
   const chess = { ...DEFAULT_TOURNAMENT_CONFIG };
