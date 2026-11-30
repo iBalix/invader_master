@@ -25,6 +25,7 @@ import {
   mediaLabel,
   TYPE_LABELS,
   FullscreenVideo,
+  FullscreenVideoFile,
   MEDIA_ANNONCE,
 } from '../ui/bits';
 import { gameAudio } from './audio';
@@ -539,8 +540,16 @@ export function ProjectorBody({
   // le meme element React, sinon le lecteur se recharge et on perd le
   // demarrage instantane.
   const q = state.question;
+  const enPhaseVideo = state.status === 'announce' || state.status === 'media';
   const videoLayer =
-    q?.videoYoutube && (state.status === 'announce' || state.status === 'media') ? (
+    q?.videoUrl && enPhaseVideo ? (
+      <FullscreenVideoFile
+        src={q.videoUrl}
+        active={state.status === 'media'}
+        volume={state.config.mediaVolume ?? 0.9}
+        onEnded={onMediaEnded}
+      />
+    ) : q?.videoYoutube && enPhaseVideo ? (
       <FullscreenVideo
         spec={q.videoYoutube}
         active={state.status === 'media'}

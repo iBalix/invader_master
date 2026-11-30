@@ -42,6 +42,7 @@ import {
   mediaLabel,
   TYPE_LABELS,
   FullscreenVideo,
+  FullscreenVideoFile,
 } from '../ui/bits';
 import { BattlePlayerScreen } from './BattlePlayer';
 import QuizRules from './QuizRules';
@@ -573,8 +574,11 @@ export function PlayerScreen(props: ScreenProps) {
   // meme mecanique que le projecteur : montee des l'annonce pour precharger,
   // jouee pendant 'media', et JAMAIS demontee entre les deux (cf. FullscreenVideo)
   const q = state.question;
+  const enPhaseVideo = state.status === 'announce' || state.status === 'media';
   const videoLayer =
-    videoDalle && q?.videoYoutube && (state.status === 'announce' || state.status === 'media') ? (
+    videoDalle && q?.videoUrl && enPhaseVideo ? (
+      <FullscreenVideoFile src={q.videoUrl} active={state.status === 'media'} muted />
+    ) : videoDalle && q?.videoYoutube && enPhaseVideo ? (
       <FullscreenVideo spec={q.videoYoutube} active={state.status === 'media'} muted />
     ) : null;
 

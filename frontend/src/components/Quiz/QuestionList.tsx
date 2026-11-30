@@ -5,10 +5,12 @@ const DIFF_COLORS: Record<string, string> = {
   Facile: 'bg-green-100 text-green-700',
   Moyen: 'bg-yellow-100 text-yellow-700',
   Difficile: 'bg-red-100 text-red-700',
+  Impossible: 'bg-black text-white',
 };
 
 const TYPE_BADGES: { key: keyof QuestionData; label: string; style: string }[] = [
   { key: 'video_youtube', label: 'Vidéo', style: 'bg-red-50 text-red-600' },
+  { key: 'video_url', label: 'Vidéo (fichier)', style: 'bg-red-50 text-red-600' },
   { key: 'music_url', label: 'Musique', style: 'bg-purple-50 text-purple-600' },
   { key: 'image_question_url', label: 'Image', style: 'bg-sky-50 text-sky-600' },
 ];

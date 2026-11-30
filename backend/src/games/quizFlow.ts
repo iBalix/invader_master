@@ -87,7 +87,20 @@ export function questionWindowMs(q: QuestionSnapshot, config: SessionConfig): nu
  */
 const MEDIA_TAIL_MS = 1200;
 
+/** video fichier dont la duree n'a pas pu etre lue a l'upload */
+const VIDEO_FILE_FALLBACK_MS = 30_000;
+
+/** la question a-t-elle une phase video plein ecran (YouTube ou fichier) ? */
+export function hasVideo(q: QuestionSnapshot): boolean {
+  return Boolean(q.videoUrl || q.videoYoutube);
+}
+
 function mediaWindowMs(q: QuestionSnapshot): number {
+  // video fichier : jouee en entier, sa duree a ete lue a l'upload
+  if (q.videoUrl) {
+    const d = q.videoDurationSec;
+    return (d && d > 0 ? d * 1000 : VIDEO_FILE_FALLBACK_MS) + MEDIA_TAIL_MS;
+  }
   const m = q.videoYoutube?.match(/duration=(\d+)/);
   return (m ? parseInt(m[1], 10) * 1000 : 15000) + MEDIA_TAIL_MS;
 }
@@ -120,7 +133,7 @@ function quizAdvance(session: SessionRow): boolean {
       if (!q) return false;
       // Question video : la salle regarde d'abord l'extrait plein ecran, la
       // fenetre de reponse (et son chrono) n'ouvre qu'apres.
-      if (q.videoYoutube) {
+      if (hasVideo(q)) {
         setPhase(session, 'media', mediaWindowMs(q));
         return true;
       }
@@ -307,6 +320,9 @@ export async function createQuizSession(
       helpAnimator: (q.help_animator as string) ?? null,
       musicUrl: (q.music_url as string) ?? null,
       videoYoutube: (q.video_youtube as string) ?? null,
+      videoUrl: (q.video_url as string | null | undefined)?.trim() || null,
+      videoDurationSec:
+        typeof q.video_duration === 'number' && q.video_duration > 0 ? q.video_duration : null,
       imageQuestionUrl: (q.image_question_url as string) ?? null,
       imageAnswerUrl: (q.image_answer_url as string) ?? null,
       expectedAnswer: (q.expected_answer as string) ?? null,

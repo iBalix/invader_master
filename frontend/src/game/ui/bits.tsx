@@ -76,6 +76,8 @@ export const DIFFICULTY_COLORS: Record<string, string> = {
   Facile: 'text-emerald-300 border-emerald-400/40 bg-emerald-400/10',
   Moyen: 'text-amber-300 border-amber-400/40 bg-amber-400/10',
   Difficile: 'text-rose-300 border-rose-400/40 bg-rose-400/10',
+  // noir : liseré clair pour rester lisible sur les fonds sombres du jeu
+  Impossible: 'text-white border-white/50 bg-black',
 };
 
 export function DifficultyBadge({ difficulty, className = '' }: { difficulty: string; className?: string }) {
@@ -128,9 +130,10 @@ export const TYPE_LABELS: Record<string, string> = {
 export function mediaLabel(q: {
   musicUrl?: string | null;
   videoYoutube?: string | null;
+  videoUrl?: string | null;
   imageQuestionUrl?: string | null;
 }): string | null {
-  if (q.videoYoutube) return 'vidéo';
+  if (q.videoYoutube || q.videoUrl) return 'vidéo';
   if (q.musicUrl) return 'audio';
   if (q.imageQuestionUrl) return 'image';
   return null;
@@ -340,6 +343,76 @@ export function FullscreenVideo({
           clignote attirerait l'oeil au pire moment. */}
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[12vh] bg-gradient-to-b from-black via-black/90 to-transparent" />
       <div className="pointer-events-none absolute bottom-0 right-0 h-16 w-64 bg-gradient-to-tl from-black via-black/95 to-transparent" />
+    </div>
+  );
+}
+
+/**
+ * Video uploadee en fichier (questions.video_url), pendant de FullscreenVideo
+ * pour YouTube : meme contrat. Montee des l'annonce (preload), lancee depuis le
+ * debut quand `active` passe a vrai, mise en pause sinon, fondu au noir a la
+ * fin. Jouee en entier : la phase 'media' cote serveur dure la duree du fichier.
+ */
+export function FullscreenVideoFile({
+  src,
+  active,
+  muted = false,
+  volume,
+  onEnded,
+}: {
+  src: string;
+  active: boolean;
+  muted?: boolean;
+  volume?: number;
+  onEnded?: () => void;
+}) {
+  const ref = useRef<HTMLVideoElement | null>(null);
+  const [finie, setFinie] = useState(false);
+  const onEndedRef = useRef(onEnded);
+  onEndedRef.current = onEnded;
+
+  useEffect(() => {
+    const v = ref.current;
+    if (!v) return;
+    if (active) {
+      setFinie(false);
+      v.currentTime = 0;
+      // autoplay refuse (politique navigateur) : on retente en muet plutot
+      // que de laisser un ecran noir a la salle
+      v.play().catch(() => {
+        v.muted = true;
+        void v.play().catch(() => undefined);
+      });
+    } else {
+      v.pause();
+      setFinie(false);
+    }
+  }, [active]);
+
+  useEffect(() => {
+    const v = ref.current;
+    if (!v || muted || volume === undefined) return;
+    v.volume = Math.min(1, Math.max(0, volume));
+  }, [volume, muted]);
+
+  return (
+    <div
+      className={`fixed inset-0 z-30 bg-black transition-opacity duration-300 ${
+        active ? 'opacity-100' : 'pointer-events-none opacity-0'
+      }`}
+    >
+      <video
+        ref={ref}
+        src={src}
+        preload="auto"
+        playsInline
+        muted={muted}
+        className={`h-full w-full object-contain transition-opacity duration-500 ${finie ? 'opacity-0' : 'opacity-100'}`}
+        onEnded={() => {
+          setFinie(true);
+          onEndedRef.current?.();
+        }}
+      />
     </div>
   );
 }
