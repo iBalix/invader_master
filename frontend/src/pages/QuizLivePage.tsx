@@ -743,6 +743,11 @@ function QuestionCard({
         <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${DIFF_BADGES[q.difficulty] ?? 'border-white/15 text-slate-300'}`}>
           {q.difficulty} · {q.points} pt{q.points > 1 ? 's' : ''}
         </span>
+        {q.difficulty === 'Impossible' && (
+          <span className="rounded-full border border-white/40 bg-black px-2 py-0.5 text-[10px] font-black text-white">
+            🍎 QUESTION FDP
+          </span>
+        )}
         {q.theme && <span className="text-xs text-slate-400">{q.theme}</span>}
         {state.gm.special && (
           <span className="rounded-full border border-amber-400/40 bg-amber-400/15 px-2 py-0.5 text-[10px] font-black text-amber-300">

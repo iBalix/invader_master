@@ -43,6 +43,8 @@ import {
   TYPE_LABELS,
   FullscreenVideo,
   FullscreenVideoFile,
+  BanniereFdp,
+  isQuestionFdp,
 } from '../ui/bits';
 import { BattlePlayerScreen } from './BattlePlayer';
 import QuizRules from './QuizRules';
@@ -751,6 +753,7 @@ function AnnounceScreen({ state, you, sessionRef, playerToken, refresh, embedded
         <p className="text-xs font-semibold uppercase tracking-[0.3em] text-white/40">
           Question {q.index + 1}/{q.total}
         </p>
+        {isQuestionFdp(q.difficulty) && <BanniereFdp className="mt-3" />}
         <h2 className="mt-2 text-balance text-2xl font-black">{q.theme ?? 'Culture générale'}</h2>
         <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
           <DifficultyBadge difficulty={q.difficulty} />

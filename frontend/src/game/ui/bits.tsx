@@ -80,6 +80,37 @@ export const DIFFICULTY_COLORS: Record<string, string> = {
   Impossible: 'text-white border-white/50 bg-black',
 };
 
+/**
+ * Question « Impossible » : annoncee partout comme LA question FDP.
+ * Le son est un mp3 fourni par le bar, a deposer dans
+ * frontend/public/sounds/quiz/question-fdp.mp3 ; absent, l'ecran reste muet.
+ */
+export const QUESTION_FDP = {
+  titre: 'C’est la question FDP !',
+  sous: '(Fils De Pomme, on vous a vus, hein !)',
+  son: '/sounds/quiz/question-fdp.mp3',
+} as const;
+
+export function isQuestionFdp(difficulty: string | null | undefined): boolean {
+  return difficulty === 'Impossible';
+}
+
+/** Banniere « question FDP », en grand (projecteur) ou compacte (telephone, console). */
+export function BanniereFdp({ grand = false, className = '' }: { grand?: boolean; className?: string }) {
+  return (
+    <div
+      className={`anim-stomp rounded-3xl border-4 border-white bg-black text-center text-white shadow-[0_0_60px_rgba(255,255,255,0.35)] ${
+        grand ? 'px-16 py-8' : 'px-4 py-3'
+      } ${className}`}
+    >
+      <p className={`font-black uppercase leading-none tracking-wide ${grand ? 'text-8xl' : 'text-2xl'}`}>
+        🍎 {QUESTION_FDP.titre}
+      </p>
+      <p className={`font-bold text-white/80 ${grand ? 'mt-4 text-4xl' : 'mt-1 text-sm'}`}>{QUESTION_FDP.sous}</p>
+    </div>
+  );
+}
+
 export function DifficultyBadge({ difficulty, className = '' }: { difficulty: string; className?: string }) {
   return (
     <span

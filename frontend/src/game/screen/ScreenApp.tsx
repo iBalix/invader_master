@@ -26,6 +26,9 @@ import {
   TYPE_LABELS,
   FullscreenVideo,
   FullscreenVideoFile,
+  BanniereFdp,
+  isQuestionFdp,
+  QUESTION_FDP,
   MEDIA_ANNONCE,
 } from '../ui/bits';
 import { gameAudio } from './audio';
@@ -347,7 +350,9 @@ function ProjectorScreen({
     if (state.mode === 'battle') return;
     switch (to) {
       case 'announce':
-        gameAudio.announceSting();
+        // question Impossible : le son « question FDP » remplace le jingle
+        if (isQuestionFdp(state.question?.difficulty)) gameAudio.sample(QUESTION_FDP.son, { volume: 1 });
+        else gameAudio.announceSting();
         break;
       case 'question':
         gameAudio.questionSting();
@@ -906,6 +911,7 @@ function AnnounceProjo({ state, remaining }: { state: PublicState; remaining: nu
       <p className="text-3xl font-semibold uppercase tracking-[0.3em] text-white/40">
         Question {q.index + 1} / {q.total}
       </p>
+      {isQuestionFdp(q.difficulty) && <BanniereFdp grand className="mt-6" />}
       <h1 className="anim-pop mt-6 text-balance text-center text-7xl font-black">{q.theme ?? 'Culture générale'}</h1>
       <div className="mt-8 flex items-center gap-4">
         <DifficultyBadge difficulty={q.difficulty} className="!px-6 !py-2 !text-2xl" />
