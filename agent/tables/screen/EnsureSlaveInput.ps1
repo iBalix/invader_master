@@ -1,4 +1,6 @@
-# EnsureSlaveInput.ps1 - v2 du 2026-09-28 - tourne sur les SLAVES (TABLExx-2)
+# EnsureSlaveInput.ps1 - v3 du 2026-12-01 - tourne sur les SLAVES (TABLExx-2)
+# v3 : un jeu web en duplication sur le master (Bar-Man, verrou
+#      C:\INVADER\webmirror.lock) est une partie en cours, comme RetroArch.
 #
 # ROLE
 #   Garantit que la dalle partagee affiche bien l'entree du slave
@@ -71,7 +73,12 @@ function Set-InputToSlave {
 function Test-GameOnMaster {
     try {
         return [bool](Invoke-Command -ComputerName $master -ScriptBlock {
-            [bool](Get-Process -Name retroarch -ErrorAction SilentlyContinue)
+            if (Get-Process -Name retroarch -ErrorAction SilentlyContinue) { return $true }
+            $lock = 'C:\INVADER\webmirror.lock'
+            if (Test-Path $lock) {
+                return (((Get-Date) - (Get-Item $lock).LastWriteTime).TotalHours -lt 4)
+            }
+            return $false
         } -ErrorAction Stop)
     } catch { return $false }
 }

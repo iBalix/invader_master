@@ -97,6 +97,10 @@ function Start-Kiosk {
 Start-Process -FilePath "C:\INVADER\WEBSERVER\PHP\php-cgi.exe" -ArgumentList "-b 127.0.0.1:9000" -WorkingDirectory "C:\INVADER\WEBSERVER\PHP" -NoNewWindow
 Start-Process -FilePath "C:\INVADER\WEBSERVER\NGINX\nginx.exe" -WorkingDirectory "C:\INVADER\WEBSERVER\NGINX\" -NoNewWindow
 
+# Un verrou de duplication (jeu web Bar-Man, cf. WebCall.ps1) ne survit pas a un
+# redemarrage : aucun jeu ne tourne encore, la dalle partagee revient au slave.
+Remove-Item -Path "C:\INVADER\webmirror.lock" -Force -ErrorAction SilentlyContinue
+
 & "C:\Windows\System32\DisplaySwitch.exe" /clone
 
 Start-Sleep -Seconds 5

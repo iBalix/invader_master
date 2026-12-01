@@ -7,7 +7,12 @@ $clients = @("SALON01", "TABLE01-1", "TABLE01-2", "TABLE02-1", "TABLE02-2", "TAB
 $filteredClients = $clients | Where-Object { $_ -like "*$TargetName*" }
 
 if ($filteredClients) {
-    Invoke-Command -ScriptBlock { Stop-Process -Name *retroarch* -Force } -ComputerName $filteredClients
+    # Ferme aussi un jeu web en duplication (Bar-Man) : retirer le verrou suffit,
+    # le processus WebCall qui tient la dalle la rend au slave dans les 2 s.
+    Invoke-Command -ScriptBlock {
+        Stop-Process -Name *retroarch* -Force
+        Remove-Item -Path 'C:\INVADER\webmirror.lock' -Force -ErrorAction SilentlyContinue
+    } -ComputerName $filteredClients
 } else {
     Write-Host "Aucun client ne correspond a la table specifiee: $TableName"
 }
