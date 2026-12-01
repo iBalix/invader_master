@@ -15,6 +15,7 @@ import { chessApi } from '../games/chess/lib/chessApi';
 import { bjApi } from '../games/blackjack/lib/bjApi';
 import { flapApi } from '../games/flappybar/lib/flapApi';
 import { invApi } from '../games/barinvaders/lib/invApi';
+import { slitherApi } from '../games/slitherbar/lib/slitherApi';
 import type { WebGameLive } from '../lib/webGameGuides';
 
 const POLL_MS = 5_000;
@@ -24,7 +25,7 @@ export interface WebGameLiveInfo {
   waiting: number;
   /** parties lancées (on peut les regarder) */
   playing: number;
-  /** unit : 'm' (Flappy Bar, mètres) ou 'pts' (Bar Invaders) */
+  /** unit : 'm' (Flappy Bar, mètres) ou 'pts' (Bar Invaders, Slither Bar) */
   record: { pseudo: string; score: number; unit: 'm' | 'pts' } | null;
 }
 
@@ -44,6 +45,20 @@ async function lire(kind: WebGameLive): Promise<WebGameLiveInfo> {
       waiting: items.filter((i) => i.status === 'lobby' && i.joinable).length,
       playing: items.filter((i) => i.status === 'playing').length,
       record: null,
+    };
+  }
+  if (kind === 'slitherbar') {
+    const [items, records] = await Promise.all([
+      slitherApi.lobby(),
+      // le record est un bonus : son absence ne doit pas masquer les arènes
+      slitherApi.records(1).catch(() => []),
+    ]);
+    const best = records[0];
+    return {
+      // une arène est ouverte en continu : « en attente » = on peut y entrer
+      waiting: items.filter((i) => i.joinable).length,
+      playing: items.length,
+      record: best ? { pseudo: best.pseudo, score: best.score, unit: 'pts' } : null,
     };
   }
   if (kind === 'barinvaders') {
