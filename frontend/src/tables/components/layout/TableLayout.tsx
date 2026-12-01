@@ -58,6 +58,8 @@ function getRouteKind(pathname: string): RouteKind {
   if (pathname.startsWith('/table/games/blackjack/')) return 'fullscreen';
   if (pathname.startsWith('/table/games/flappybar/')) return 'fullscreen';
   if (pathname.startsWith('/table/games/barinvaders/')) return 'fullscreen';
+  // Bar-Man n'a pas de lobby tactile : toute la route est une partie, à la manette
+  if (pathname.startsWith('/table/games/barman')) return 'fullscreen';
   if (pathname.startsWith('/table/setup')) return 'setup';
   return 'sub';
 }

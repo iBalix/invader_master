@@ -13,6 +13,7 @@
  *   /table/menu         -> carte (commande)
  *   /table/games        -> liste jeux
  *   /table/play         -> partie quiz/battle jouee depuis la borne
+ *   /table/games/barman -> Bar-Man (manettes, master + duplication sur le slave)
  *
  * Si aucun hostname n'est connu (URL ni localStorage), on force /table/setup.
  */
@@ -42,6 +43,8 @@ import { useSansZoom } from '../hooks/useSansZoom';
 const FlapGamePage = lazy(() => import('./games/flappybar/pages/FlapGamePage'));
 // Bar Invaders : la page de partie embarque la sim et le moteur de rendu, chargée à la demande
 const InvGamePage = lazy(() => import('./games/barinvaders/pages/InvGamePage'));
+// Bar-Man : jeu à la manette joué sur le master, la dalle du slave duplique son image
+const BarManPage = lazy(() => import('./games/barman/pages/BarManPage'));
 
 function LazyFallback() {
   return (
@@ -127,6 +130,14 @@ export default function TablesApp() {
           element={
             <Suspense fallback={<LazyFallback />}>
               <InvGamePage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="games/barman"
+          element={
+            <Suspense fallback={<LazyFallback />}>
+              <BarManPage />
             </Suspense>
           }
         />
