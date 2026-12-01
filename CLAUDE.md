@@ -301,6 +301,7 @@ URLs locales :
 - `docs/setup-bar-agent.md` : installation agent Windows comptoir
 - `docs/agent-windows-tables-setup.md` : config bornes tactiles
 - `docs/supabase-schema.sql` + `docs/migration-NNN-*.sql` : schéma BDD
+- `docs/slither-bar/README.md` : Slither Bar (arène multijoueur partagée entre tables, simulation serveur faisant foi sur `/ws/slitherbar`, Hall of Fame du bar)
 
 ---
 
