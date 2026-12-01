@@ -9,6 +9,11 @@
 .barman-root * {
   cursor: none !important;
 }
+/* le bouton « Quitter » du lobby reste utilisable au doigt et à la souris */
+.barman-root [data-barman-allow] {
+  cursor: pointer !important;
+  touch-action: manipulation;
+}
 
 .barman-title {
   font-family: 'Orbitron', 'Bebas Neue', sans-serif;

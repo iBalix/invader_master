@@ -20,6 +20,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
+import { LogOut } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useT, type TFunction } from '../../../i18n/useT';
 import { leaveGameScreen, useLaunchOrder } from '../../../hooks/useLaunchOrder';
@@ -86,6 +87,8 @@ export default function BarManPage() {
   const { order } = useLaunchOrder();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [snap, setSnap] = useState<Snapshot | null>(null);
+  // sortie hors manette (bouton du lobby), branchée sur la boucle de jeu
+  const quitRef = useRef<() => void>(() => undefined);
 
   // l'ordre courant, lu par la sortie sans relancer la boucle
   const orderRef = useRef(order);
@@ -97,6 +100,9 @@ export default function BarManPage() {
   useEffect(() => {
     const block = (e: Event) => {
       if (keyboard && e instanceof KeyboardEvent && KEYMAP[e.code]) return;
+      // seul passe-droit : le bouton « Quitter » du lobby (data-barman-allow)
+      const target = e.target as Element | null;
+      if (!(e instanceof KeyboardEvent) && target?.closest?.('[data-barman-allow]')) return;
       e.preventDefault();
       e.stopPropagation();
     };
@@ -145,6 +151,7 @@ export default function BarManPage() {
       onTick: () => sfx.jingle('tick'),
       onEvents: (ev) => sfx.play(ev),
     });
+    quitRef.current = () => game.requestExit();
 
     // clavier : deux manettes virtuelles, démo et développement seulement
     const virtual = [newVirtual(), newVirtual()];
@@ -233,7 +240,7 @@ export default function BarManPage() {
         height={VIEW_H}
         className="absolute inset-0 h-full w-full"
       />
-      {snap && (snap.phase === 'lobby' || snap.phase === 'countdown') && <Lobby snap={snap} t={t} demo={demo} />}
+      {snap && (snap.phase === 'lobby' || snap.phase === 'countdown') && <Lobby snap={snap} t={t} demo={demo} onQuit={() => quitRef.current()} />}
       {snap && snap.phase === 'results' && <Results snap={snap} t={t} />}
       {snap && snap.phase === 'exiting' && (
         <div className="absolute inset-0 flex items-center justify-center">
@@ -265,7 +272,7 @@ function ExitGauge({ snap, t }: { snap: Snapshot; t: TFunction }) {
   );
 }
 
-function Lobby({ snap, t, demo }: { snap: Snapshot; t: TFunction; demo: boolean }) {
+function Lobby({ snap, t, demo, onQuit }: { snap: Snapshot; t: TFunction; demo: boolean; onQuit: () => void }) {
   const blocker =
     snap.blocker === 'nobody'
       ? t('table.barman.lobby.nobody', 'Branchez jusqu’à 4 manettes sur l’écran principal')
@@ -278,6 +285,16 @@ function Lobby({ snap, t, demo }: { snap: Snapshot; t: TFunction; demo: boolean 
   const spirits = snap.seats.filter((s) => s.joined && s.role === 'spirit').length;
   return (
     <div className="absolute inset-0 z-20 flex flex-col items-center justify-center">
+      {/* Sortie sans manette : lobby seulement, jamais pendant la partie */}
+      <button
+        type="button"
+        data-barman-allow
+        onClick={onQuit}
+        className="absolute right-8 top-8 flex items-center gap-3 rounded-2xl border-2 border-white/25 bg-black/60 px-6 py-4 font-display text-3xl uppercase tracking-widest text-white transition active:scale-95"
+      >
+        <LogOut className="h-8 w-8" />
+        {t('table.barman.lobby.quit', 'Quitter')}
+      </button>
       <div className="barman-title text-[120px] leading-none">BAR-MAN</div>
       <div className="mt-3 font-display text-3xl uppercase tracking-[0.3em] text-[#ffd36b]">
         {t('table.barman.tagline', 'Vide les verres, fuis les Spiritueux')}
