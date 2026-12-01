@@ -1,4 +1,4 @@
--- Migration 059 : visibilite des categories de jeux (active / staging_only)
+-- Migration 065 : visibilite des categories de jeux (active / staging_only)
 --
 -- POURQUOI. Meme besoin que la migration 058 pour les jeux : pouvoir masquer
 -- une categorie des tables tactiles, ou la montrer uniquement sur

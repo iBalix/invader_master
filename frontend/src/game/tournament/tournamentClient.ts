@@ -6,6 +6,9 @@
 import { API_URL, ApiError, updateClock } from '../lib/gameClient';
 import type {
   ChessSide,
+  ControllerKind,
+  SmashStation,
+  TWaveGroup,
   TMatch,
   TournamentPublicState,
   TournamentYou,
@@ -52,7 +55,7 @@ export const tournamentApi = {
         }`,
       ),
     ),
-  join: (idOrCode: string, body: { pseudo?: string; playerToken?: string; device?: string }) =>
+  join: (idOrCode: string, body: { pseudo?: string; playerToken?: string; device?: string; controller?: ControllerKind }) =>
     timed(() =>
       request<StateResponse & { playerToken: string; sessionId: string }>(
         `/public/tournament/${encodeURIComponent(idOrCode)}/join`,
@@ -300,6 +303,20 @@ export function qualifyCountFor(game: string, activePlayers: number): number {
   return 0;
 }
 
+export const STATION_NAMES: Record<SmashStation, string> = { A: 'Projo', B: 'Salon' };
+
+/** nom court d'un match de salve : « B2 » en Smash, la lettre en Mario Kart */
+export function groupName(group: Pick<TWaveGroup, 'board' | 'station' | 'slot' | 'label'>): string {
+  if (group.label) return group.label;
+  if (group.station) return `${group.station}${group.slot ?? ''}`;
+  return String.fromCharCode(64 + group.board);
+}
+
+/** « Console Salon » pour un match Smash, null sinon */
+export function stationLabel(group: Pick<TWaveGroup, 'station'>): string | null {
+  return group.station ? `Console ${STATION_NAMES[group.station]}` : null;
+}
+
 /** maximum de points d'un joueur sur une salve de poule : 30 en MK, 3 en Smash */
 export function poolMaxFor(game: string | undefined, configured?: number): number {
   if (typeof configured === 'number' && Number.isInteger(configured) && configured > 0) return configured;
@@ -381,6 +398,7 @@ const ERROR_LABELS: Record<string, string> = {
   error_tournament_claim_closed: 'Ce résultat ne peut plus être saisi',
   error_tournament_bad_result: 'Ordre ou score invalide',
   error_tournament_bad_points: 'Points hors limites',
+  error_tournament_bracket_started: 'Phase finale lancée : le joueur ne peut plus être supprimé',
 };
 
 export function tournamentErrorLabel(err: unknown): string {

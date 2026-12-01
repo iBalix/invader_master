@@ -4,7 +4,7 @@
 
 import { Router } from 'express';
 import { supabaseAdmin } from '../config/supabase.js';
-import { OR_ACTIFS_OU_STAGING, filtreVisibiliteCategories, filtreVisibiliteJeux } from '../lib/gamesColumns.js';
+import { categoriesAvecJeuListe, filtreVisibiliteCategories, filtreVisibiliteJeux, OR_ACTIFS_OU_STAGING } from '../lib/gamesColumns.js';
 
 export const publicRoutes = Router();
 
@@ -295,7 +295,7 @@ publicRoutes.get('/games', async (req, res) => {
   try {
     const locale = (req.query.locale as string) === 'en' ? 'en' : 'fr';
 
-    // Categories masquees (active / staging_only, docs/migration-059) : meme
+    // Categories masquees (active / staging_only, docs/migration-065) : meme
     // regle que les jeux. Tri secondaire par nom : a display_order egal,
     // Postgres ne garantit aucun ordre et les boutons changeaient de place.
     // Le filtre est applique en JS et non dans la requete : la regle "Bornes"
@@ -390,8 +390,16 @@ publicRoutes.get('/games', async (req, res) => {
       };
     });
 
+    // Categories sans aucun jeu liste : non servies (cf. categoriesAvecJeuListe).
+    const catsServies = categoriesAvecJeuListe(
+      catLinks ?? [],
+      (games ?? []).map((g) => g.id as string),
+    );
+
     res.json({
-      categories: localizedCats.map((c) => toCamel(c as Record<string, unknown>)),
+      categories: localizedCats
+        .filter((c) => catsServies.has(c.id as string))
+        .map((c) => toCamel(c as Record<string, unknown>)),
       consoles: (consoles ?? []).map((c) => toCamel(c)),
       games: gameItems,
     });

@@ -16,9 +16,12 @@ export const BACKGROUND_JOBS_ENABLED =
   (process.env.BACKGROUND_JOBS ?? '').trim().toLowerCase() !== 'off';
 
 /**
- * Vrai sur l'environnement staging. Railway renseigne tout seul
- * RAILWAY_ENVIRONMENT_NAME ("production" ou "staging") ; APP_ENV permet de
- * forcer la valeur ailleurs, par exemple APP_ENV=staging sur un poste de dev.
+ * Nom de l'environnement : "production", "staging", ou "local" quand rien ne
+ * le dit (poste de dev). Railway renseigne tout seul RAILWAY_ENVIRONMENT_NAME ;
+ * APP_ENV permet de forcer la valeur ailleurs, par exemple APP_ENV=staging sur
+ * un poste de dev. IS_STAGING est vrai sur l'environnement staging.
  */
-export const IS_STAGING =
-  (process.env.APP_ENV ?? process.env.RAILWAY_ENVIRONMENT_NAME ?? '').trim().toLowerCase() === 'staging';
+export const APP_ENV_NAME =
+  (process.env.APP_ENV ?? process.env.RAILWAY_ENVIRONMENT_NAME ?? '').trim().toLowerCase() || 'local';
+
+export const IS_STAGING = APP_ENV_NAME === 'staging';

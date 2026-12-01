@@ -92,7 +92,7 @@ function buildPlayers(state: InvPublicState, myId: string | null, pseudos: Map<s
  */
 function bridgeRound(state: InvPublicState, current: BridgeRound | null): BridgeRound | null {
   const r = state.round;
-  const fromState = r ? { index: r.index, startsAt: r.startsAt, capAt: r.capAt, participants: r.participants } : null;
+  const fromState = r ? { index: r.index, startsAt: r.startsAt, capAt: r.capAt, recordScore: r.recordScore ?? 0, participants: r.participants } : null;
   if (current && (!fromState || current.index > fromState.index)) {
     const finished = (state.lastRound?.index ?? -1) >= current.index || state.status === 'end';
     if (!finished) return current;

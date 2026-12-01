@@ -5,15 +5,18 @@ const DIFF_COLORS: Record<string, string> = {
   Facile: 'bg-green-100 text-green-700',
   Moyen: 'bg-yellow-100 text-yellow-700',
   Difficile: 'bg-red-100 text-red-700',
+  Impossible: 'bg-black text-white',
 };
 
 const TYPE_BADGES: { key: keyof QuestionData; label: string; style: string }[] = [
   { key: 'video_youtube', label: 'Vidéo', style: 'bg-red-50 text-red-600' },
+  { key: 'video_url', label: 'Vidéo (fichier)', style: 'bg-red-50 text-red-600' },
   { key: 'music_url', label: 'Musique', style: 'bg-purple-50 text-purple-600' },
   { key: 'image_question_url', label: 'Image', style: 'bg-sky-50 text-sky-600' },
 ];
 
 const KIND_BADGES: Record<string, { label: string; style: string }> = {
+  true_false: { label: 'Vrai ou faux', style: 'bg-amber-50 text-amber-700' },
   estimation: { label: 'Estimation', style: 'bg-indigo-50 text-indigo-600' },
   free_text: { label: 'Réponse libre', style: 'bg-teal-50 text-teal-600' },
 };
@@ -26,6 +29,7 @@ function answerSummary(q: QuestionData): string | null {
       : null;
   }
   if (q.type === 'free_text') return q.expected_answer?.trim() || null;
+  if (q.type === 'true_false') return q.correct_answer_index === 1 ? 'Faux' : 'Vrai';
   return q.answers[q.correct_answer_index]?.trim() || null;
 }
 

@@ -56,9 +56,9 @@ interface CategoryRow {
   color: string | null;
   texture_url: string | null;
   gameCount: number;
-  /** absent tant que migration-059 n'est pas appliquee : traite comme actif */
+  /** absent tant que migration-065 n'est pas appliquee : traite comme actif */
   active?: boolean;
-  /** true = visible uniquement en staging (jamais avec active). Migration 059. */
+  /** true = visible uniquement en staging (jamais avec active). Migration 065. */
   staging_only?: boolean;
 }
 
@@ -190,7 +190,7 @@ export default function GamesListPage() {
       const reel: boolean = data?.category?.active ?? true;
       if (reel !== cible) {
         majLocale(reel, data?.category?.staging_only);
-        toast.error('Colonne "active" absente en base : appliquer docs/migration-059-game-categories-visibilite.sql');
+        toast.error('Colonne "active" absente en base : appliquer docs/migration-065-game-categories-visibilite.sql');
         return;
       }
       toast.success(cible ? 'Catégorie visible sur les tables' : 'Catégorie masquée des tables');
@@ -296,9 +296,9 @@ export default function GamesListPage() {
         saved = res.data?.category;
         toast.success('Catégorie créée');
       }
-      // le backend ignore la visibilite tant que la migration 059 manque
+      // le backend ignore la visibilite tant que la migration 065 manque
       if ((data.staging_only && saved?.staging_only !== true) || (data.active === false && saved?.active !== false)) {
-        toast.error('Visibilité non enregistrée : appliquer docs/migration-059-game-categories-visibilite.sql');
+        toast.error('Visibilité non enregistrée : appliquer docs/migration-065-game-categories-visibilite.sql');
       }
       setCatModal({ open: false, editing: null });
       loadCategories();

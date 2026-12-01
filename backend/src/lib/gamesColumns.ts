@@ -56,10 +56,10 @@ export function colonneStagingOnlyPresente(): Promise<boolean> {
 
 /**
  * Les colonnes game_categories.active et .staging_only existent-elles ?
- * Ajoutees ensemble par docs/migration-059-game-categories-visibilite.sql.
+ * Ajoutees ensemble par docs/migration-065-game-categories-visibilite.sql.
  */
 export function colonnesVisibiliteCategoriesPresentes(): Promise<boolean> {
-  return colonnePresente('game_categories', 'staging_only', 'migration-059-game-categories-visibilite.sql');
+  return colonnePresente('game_categories', 'staging_only', 'migration-065-game-categories-visibilite.sql');
 }
 
 /**
@@ -82,7 +82,7 @@ export async function reglerVisibilite(fields: Record<string, unknown>): Promise
   if (!(await colonneActivePresente())) delete fields.active;
 }
 
-/** Meme regle pour une categorie de jeux (migration 059). */
+/** Meme regle pour une categorie de jeux (migration 065). */
 export async function reglerVisibiliteCategorie(fields: Record<string, unknown>): Promise<void> {
   if (!(await colonnesVisibiliteCategoriesPresentes())) {
     delete fields.active;
@@ -137,10 +137,32 @@ export async function filtreVisibiliteJeux(): Promise<FiltreVisibiliteJeux> {
 export const OR_ACTIFS_OU_STAGING = 'active.eq.true,staging_only.eq.true';
 
 /**
- * Meme filtre pour les categories de jeux (migration 059). 'aucun' tant que
+ * Meme filtre pour les categories de jeux (migration 065). 'aucun' tant que
  * les colonnes manquent : toutes les categories restent visibles.
  */
 export async function filtreVisibiliteCategories(): Promise<FiltreVisibiliteJeux> {
   if (!(await colonnesVisibiliteCategoriesPresentes())) return 'aucun';
   return IS_STAGING ? 'actifs-ou-staging' : 'actifs';
+}
+
+/**
+ * Identifiants des categories qui ont au moins un jeu dans la liste renvoyee.
+ *
+ * Une categorie sans aucun jeu LISTE n'est pas servie aux tables : leur menu
+ * affiche toutes les categories recues, donc une categorie vide y devient un
+ * ecran sans rien a toucher. Le cas se presente des qu'une categorie ne contient
+ * que des jeux inactifs ou "staging uniquement" (la categorie Solo a ses debuts :
+ * visible sur staging, absente du bar tant qu'aucun de ses jeux n'est actif).
+ * La regle suit donc toute seule la visibilite des jeux, sans option a cocher.
+ */
+export function categoriesAvecJeuListe(
+  liens: Array<{ game_id: string; category_id: string }>,
+  jeuxListes: Iterable<string>,
+): Set<string> {
+  const listes = new Set(jeuxListes);
+  const categories = new Set<string>();
+  for (const lien of liens) {
+    if (listes.has(lien.game_id)) categories.add(lien.category_id);
+  }
+  return categories;
 }

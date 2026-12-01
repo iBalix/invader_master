@@ -167,8 +167,10 @@ export interface BjState {
   shoeRefilled: boolean;
   roundIndex: number; // 0-based, -1 avant la première manche
   seats: BjSeat[];
-  /** ordre du tour de la manche courante (playerIds triés par ringPos) */
+  /** ordre du tour de la manche courante (anneau du bar, ouvreur tournant à chaque manche) */
   order: string[];
+  /** place dans l'anneau de l'ouvreur de la manche courante (rotation) */
+  orderStart?: { ringPos: number; joinedSeq: number } | null;
   turn: { playerId: string; hand: number } | null;
   /** identifiant de fenêtre de décision : incrémenté à chaque changement */
   windowSeq: number;

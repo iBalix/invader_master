@@ -60,7 +60,8 @@
   "difficultyColors": {
     "Facile": "CYAN",
     "Moyen": "JAUNE",
-    "Difficile": "ROUGE"
+    "Difficile": "ROUGE",
+    "Impossible": "VIOLET"
   },
   "scenes": {
     "idle": {

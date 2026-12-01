@@ -11,9 +11,9 @@ export interface GameCategoryData {
   icon_name: string | null;
   color: string | null;
   texture_url: string | null;
-  /** absent tant que la migration 059 n'est pas appliquee : traite comme actif */
+  /** absent tant que la migration 065 n'est pas appliquee : traite comme actif */
   active?: boolean;
-  /** true = visible uniquement en staging (jamais avec active). Migration 059. */
+  /** true = visible uniquement en staging (jamais avec active). Migration 065. */
   staging_only?: boolean;
 }
 

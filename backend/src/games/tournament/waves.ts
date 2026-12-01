@@ -7,6 +7,16 @@
  * restent en file et passent dès qu'une place se libère. Le barrage et le
  * tableau n'ajoutent pas de points de poule.
  *
+ * Smash : deux consoles, chacune avec SA file (cf. SmashStation). A = Projo,
+ * manettes sans fil seulement ; B = Salon, filaires et sans fil. Un match
+ * dont un joueur a choisi la manette filaire passe donc toujours sur B, et
+ * les matchs sans fil équilibrent les deux files.
+ *
+ * Nombre impair : le joueur sans match est celui qui a été le moins souvent
+ * mis de côté (puis celui qui a le plus joué), au hasard à égalité. Jamais
+ * « le dernier de la liste » : il finissait dernier sans avoir joué et
+ * ressortait à chaque salve.
+ *
  * Points de poule : chaque joueur marque ses points de la salve (0 à 30 en
  * MK, 0 à 3 en Smash, cf. poolMaxOf) et le classement en fait la somme. Le
  * barrage et le tableau se saisissent toujours en places (ordre d'arrivée,
@@ -23,6 +33,7 @@ import {
   type ScoreClaim,
   type BracketSeeding,
   type BracketState,
+  type SmashStation,
   type TournamentConfig,
   type TournamentState,
   type WaveGroup,
@@ -30,6 +41,7 @@ import {
   type WaveKind,
   type WaveRound,
   type StandingRow,
+  controllerOf,
 } from './types.js';
 
 export interface WaveCtx {
@@ -176,7 +188,15 @@ export function placesFromScores(playerIds: string[], scores: Record<string, num
   return [...playerIds].sort((a, b) => (scores[b] ?? 0) - (scores[a] ?? 0) || playerIds.indexOf(a) - playerIds.indexOf(b));
 }
 
-function makeGroup(waveNumber: number, board: number, playerIds: string[], counts: boolean, prefix: string): WaveGroup {
+function makeGroup(
+  waveNumber: number,
+  board: number,
+  playerIds: string[],
+  counts: boolean,
+  prefix: string,
+  station: SmashStation | null = null,
+  slot: number | null = null,
+): WaveGroup {
   return {
     id: `${prefix}${waveNumber}g${board}`,
     wave: waveNumber,
@@ -189,11 +209,128 @@ function makeGroup(waveNumber: number, board: number, playerIds: string[], count
     counts,
     scoredAt: null,
     claims: [],
+    ...(station ? { station, slot } : {}),
   };
+}
+
+/**
+ * Qui ne joue pas cette salve (nombre impair en Smash) : le moins souvent mis
+ * de côté jusqu'ici, puis celui qui a joué le plus de matchs de poule. À
+ * égalité, au hasard. Un retardataire ou un joueur déjà mis de côté passe
+ * donc après les autres. `skip` : salve à ne pas compter (recomposition).
+ */
+export function pickSitOuts(
+  state: TournamentState,
+  ids: string[],
+  count: number,
+  rng: () => number,
+  skip: WaveRound | null = null,
+): string[] {
+  if (count <= 0) return [];
+  const sat = new Map<string, number>();
+  const played = new Map<string, number>();
+  for (const w of state.waves ?? []) {
+    if (w.kind !== 'pool' || w === skip) continue;
+    for (const id of w.sitOuts) sat.set(id, (sat.get(id) ?? 0) + 1);
+    for (const g of w.groups) {
+      if (!g.places) continue;
+      for (const id of g.playerIds) played.set(id, (played.get(id) ?? 0) + 1);
+    }
+  }
+  // le tri est stable : le mélange préalable départage les égalités
+  return shuffle(ids, rng)
+    .sort((a, b) => (sat.get(a) ?? 0) - (sat.get(b) ?? 0) || (played.get(b) ?? 0) - (played.get(a) ?? 0))
+    .slice(0, count);
+}
+
+/** consoles Smash en service : les deux, ou le Salon seul (accepte toutes les manettes) */
+export function smashStations(cfg: Pick<TournamentConfig, 'game' | 'parallelSlots'>): SmashStation[] {
+  if (cfg.game !== 'smash') return [];
+  return cfg.parallelSlots >= 2 ? ['A', 'B'] : ['B'];
+}
+
+/**
+ * Smash : console de chaque match.
+ * - un match avec au moins une manette filaire va sur B (Salon) ;
+ * - `repair` (poule) : tant que B a plus d'un match d'avance sur A, deux
+ *   matchs mixtes voisins dans l'ordre s'échangent leurs joueurs pour mettre
+ *   les filaires ensemble (B perd un match, A en gagne un) ;
+ * - puis des matchs tout sans fil passent sur B si A est la plus chargée.
+ * L'ordre des matchs ne change pas : c'est l'ordre de passage de chaque file.
+ */
+export function assignStations(
+  groups: string[][],
+  isWired: (id: string) => boolean,
+  stations: SmashStation[],
+  repair: boolean,
+): Array<{ playerIds: string[]; station: SmashStation }> {
+  const list = groups.map((g) => [...g]);
+  if (stations.length < 2) return list.map((playerIds) => ({ playerIds, station: stations[0] ?? 'B' }));
+  const wired = (g: string[]): boolean => g.some(isWired);
+  if (repair) {
+    for (;;) {
+      const onB = list.filter(wired).length;
+      if (onB - (list.length - onB) <= 1) break;
+      const mixed = list
+        .map((g, i) => i)
+        .filter((i) => list[i].length === 2 && list[i].filter(isWired).length === 1);
+      if (mixed.length < 2) break;
+      let best: [number, number] = [mixed[0], mixed[1]];
+      for (let k = 1; k < mixed.length - 1; k += 1) {
+        if (mixed[k + 1] - mixed[k] < best[1] - best[0]) best = [mixed[k], mixed[k + 1]];
+      }
+      const [i, j] = best;
+      const wi = list[i].find(isWired) as string;
+      const xi = list[i].find((id) => !isWired(id)) as string;
+      const wj = list[j].find(isWired) as string;
+      const xj = list[j].find((id) => !isWired(id)) as string;
+      list[i] = [wi, wj];
+      list[j] = [xi, xj];
+    }
+  }
+  const station: SmashStation[] = list.map((g) => (wired(g) ? 'B' : 'A'));
+  let onA = station.filter((s) => s === 'A').length;
+  let onB = station.length - onA;
+  for (let i = station.length - 1; i >= 0 && onA - onB > 1; i -= 1) {
+    if (station[i] !== 'A') continue;
+    station[i] = 'B';
+    onA -= 1;
+    onB += 1;
+  }
+  return list.map((playerIds, i) => ({ playerIds, station: station[i] }));
+}
+
+/**
+ * Groupes d'une salve à partir de leurs joueurs : consoles et rangs dans
+ * chaque file en Smash, rien de plus en Mario Kart. `firstBoard` et
+ * `slotsTaken` : la suite d'une salve recomposée.
+ */
+function layoutGroups(
+  state: TournamentState,
+  ctx: WaveCtx,
+  playerGroups: string[][],
+  opts: { wave: number; prefix: string; counts: boolean; repair: boolean; firstBoard?: number; slotsTaken?: Partial<Record<SmashStation, number>> },
+): WaveGroup[] {
+  const firstBoard = opts.firstBoard ?? 1;
+  const stations = smashStations(ctx.cfg);
+  if (stations.length === 0) {
+    return playerGroups.map((ids, i) => makeGroup(opts.wave, firstBoard + i, ids, opts.counts, opts.prefix));
+  }
+  const isWired = (id: string): boolean => controllerOf(state.roster[id]) === 'wired';
+  const placed = assignStations(playerGroups, isWired, stations, opts.repair);
+  const next: Record<SmashStation, number> = { A: opts.slotsTaken?.A ?? 0, B: opts.slotsTaken?.B ?? 0 };
+  return placed.map((p, i) => {
+    next[p.station] += 1;
+    return makeGroup(opts.wave, firstBoard + i, p.playerIds, opts.counts, opts.prefix, p.station, next[p.station]);
+  });
 }
 
 /** les `parallel` premiers groupes ouverts jouent, le reste attend */
 export function armQueue(wave: WaveRound): void {
+  if (wave.groups.some((g) => g.station)) {
+    armStations(wave);
+    return;
+  }
   const parallel = Math.max(1, wave.parallel);
   let playing = wave.groups.filter((g) => !g.places && g.status === 'playing').length;
   for (const g of wave.groups) {
@@ -207,6 +344,29 @@ export function armQueue(wave: WaveRound): void {
       playing += 1;
     } else {
       g.status = 'queued';
+    }
+  }
+}
+
+/** Smash : un match à la fois par console, chacune dans l'ordre de sa file */
+function armStations(wave: WaveRound): void {
+  const busy = new Set<string>();
+  for (const g of wave.groups) {
+    if (!g.places && g.status === 'playing') busy.add(g.station ?? '-');
+  }
+  const queue = [...wave.groups].sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0) || a.board - b.board);
+  for (const g of queue) {
+    if (g.places) {
+      g.status = 'done';
+      continue;
+    }
+    if (g.status === 'playing') continue;
+    const key = g.station ?? '-';
+    if (busy.has(key)) {
+      g.status = 'queued';
+    } else {
+      g.status = 'playing';
+      busy.add(key);
     }
   }
 }
@@ -236,19 +396,21 @@ function buildWave(
   grouping: WaveGrouping,
   counts: boolean,
 ): WaveRound {
-  const order = orderPlayers(state, ids, grouping, ctx.rng);
-  const sizes = partitionSizes(order.length, ctx.cfg.groupSize);
+  const sizes = partitionSizes(ids.length, ctx.cfg.groupSize);
   const used = sizes.reduce((sum, n) => sum + n, 0);
+  const sitOuts = pickSitOuts(state, ids, ids.length - used, ctx.rng);
+  const order = orderPlayers(state, ids.filter((id) => !sitOuts.includes(id)), grouping, ctx.rng);
   const prefix = kind === 'barrage' ? 'b' : 'w';
-  const groups = chunk(order, sizes).map((playerIds, i) => makeGroup(number, i + 1, playerIds, counts, prefix));
+  const groups = layoutGroups(state, ctx, chunk(order, sizes), { wave: number, prefix, counts, repair: true });
+  const stations = smashStations(ctx.cfg);
   const wave: WaveRound = {
     number,
     kind,
     startedAt: iso(ctx),
     finishedAt: null,
     grouping,
-    parallel: ctx.cfg.parallelSlots,
-    sitOuts: order.slice(used),
+    parallel: stations.length > 0 ? stations.length : ctx.cfg.parallelSlots,
+    sitOuts,
     groups,
   };
   armQueue(wave);
@@ -344,16 +506,34 @@ export function recomposeWave(state: TournamentState, ctx: WaveCtx, grouping?: W
   }
   const ids = [...new Set(pool)];
   if (ids.length < 2) throw httpErr('error_tournament_not_enough_players', 409);
-  const order = orderPlayers(state, ids, mode, ctx.rng);
-  const sizes = partitionSizes(order.length, ctx.cfg.groupSize);
+  const sizes = partitionSizes(ids.length, ctx.cfg.groupSize);
   const used = sizes.reduce((sum, n) => sum + n, 0);
+  // qui attendait déjà continue d'attendre ; on ne tire que s'il en manque
+  const sitCount = wave.kind === 'pool' ? ids.length - used : 0;
+  const kept = wave.sitOuts.filter((id) => ids.includes(id)).slice(0, sitCount);
+  const sitOuts = [
+    ...kept,
+    ...pickSitOuts(state, ids.filter((id) => !kept.includes(id)), sitCount - kept.length, ctx.rng, wave),
+  ];
+  const rest = ids.filter((id) => !sitOuts.includes(id));
+  const order = orderPlayers(state, rest, mode, ctx.rng);
   const done = wave.groups.filter((g) => g.places);
   const prefix = wave.kind === 'barrage' ? 'b' : 'w';
-  const fresh = chunk(order, sizes).map((playerIds, i) =>
-    makeGroup(wave.number, done.length + i + 1, playerIds, wave.kind === 'pool', prefix),
-  );
+  const slotsTaken: Partial<Record<SmashStation, number>> = {};
+  for (const g of done) {
+    if (g.station) slotsTaken[g.station] = Math.max(slotsTaken[g.station] ?? 0, g.slot ?? 0);
+  }
+  const fresh = layoutGroups(state, ctx, chunk(order, sizes), {
+    wave: wave.number,
+    prefix,
+    counts: wave.kind === 'pool',
+    repair: true,
+    firstBoard: Math.max(0, ...wave.groups.map((g) => g.board)) + 1,
+    slotsTaken,
+  });
   wave.groups = [...done, ...fresh];
-  wave.sitOuts = order.slice(used);
+  // barrage recomposé à effectif impair : le dernier attend
+  wave.sitOuts = [...sitOuts, ...order.slice(used)];
   wave.grouping = mode;
   armQueue(wave);
   pushFeed(state, ctx, 'Groupes recomposés');
@@ -370,6 +550,35 @@ export function detachLeaver(state: TournamentState, playerId: string): void {
   }
 }
 
+/** on peut encore supprimer un joueur tant que la phase finale n'a pas commencé */
+export function canPurgeWavePlayer(state: TournamentState): boolean {
+  return !state.bracket && state.phase !== 'bracket' && state.phase !== 'final';
+}
+
+/**
+ * Supprime un joueur du tournoi en salves (départ du joueur ou bouton
+ * « Supprimer » du GM) : il disparaît du roster, du classement et de tous les
+ * groupes, y compris ceux déjà joués. Les points des autres ne bougent pas.
+ * Un groupe pas encore joué qui tombe à moins de 2 joueurs se recompose (GM).
+ */
+export function purgeWavePlayer(state: TournamentState, playerId: string): void {
+  for (const wave of state.waves ?? []) {
+    wave.sitOuts = wave.sitOuts.filter((id) => id !== playerId);
+    for (const g of wave.groups) {
+      const had = g.playerIds.includes(playerId);
+      g.playerIds = g.playerIds.filter((id) => id !== playerId);
+      // propositions d'un groupe à jouer : elles citaient le joueur, à refaire
+      if (had && !g.places) g.claims = [];
+      if (g.places) g.places = g.places.filter((id) => id !== playerId);
+      if (g.scores) delete g.scores[playerId];
+      delete g.points[playerId];
+      g.claims = (g.claims ?? []).filter((c) => c.playerId !== playerId);
+    }
+  }
+  delete state.roster[playerId];
+  delete state.adjustments[playerId];
+}
+
 export function startBarrage(state: TournamentState, ctx: WaveCtx, rawGroups: string[][]): WaveRound {
   if (ctx.cfg.format !== 'waves') throw httpErr('error_tournament_bad_config: pas un tournoi en salves', 400);
   if (state.phase !== 'wave_done') throw httpErr('error_tournament_round_in_progress', 409);
@@ -378,12 +587,8 @@ export function startBarrage(state: TournamentState, ctx: WaveCtx, rawGroups: st
   const groups = rawGroups.map((ids) => {
     if (!Array.isArray(ids)) throw httpErr('error_tournament_bad_result', 400);
     const clean = [...new Set(ids.map((id) => String(id)))];
-    if (ctx.cfg.game === 'smash' && clean.length !== 2) {
-      throw httpErr('error_tournament_bad_result', 400);
-    }
-    if (ctx.cfg.game === 'mariokart' && (clean.length < 2 || clean.length > ctx.cfg.groupSize)) {
-      throw httpErr('error_tournament_bad_result', 400);
-    }
+    // Smash : un duel, ou une mêlée jusqu'à 4 (5 ex aequo : 3 + 2) ; Mario Kart : 2 à 4
+    if (clean.length < 2 || clean.length > 4) throw httpErr('error_tournament_bad_result', 400);
     for (const id of clean) {
       if (seen.has(id)) throw httpErr('error_tournament_player_busy', 409);
       seen.add(id);
@@ -398,9 +603,9 @@ export function startBarrage(state: TournamentState, ctx: WaveCtx, rawGroups: st
     startedAt: iso(ctx),
     finishedAt: null,
     grouping: 'swiss',
-    parallel: ctx.cfg.parallelSlots,
+    parallel: smashStations(ctx.cfg).length || ctx.cfg.parallelSlots,
     sitOuts: [],
-    groups: groups.map((playerIds, i) => makeGroup(number, i + 1, playerIds, false, 'b')),
+    groups: layoutGroups(state, ctx, groups, { wave: number, prefix: 'b', counts: false, repair: false }),
   };
   armQueue(wave);
   state.waves.push(wave);
