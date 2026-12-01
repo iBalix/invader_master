@@ -190,6 +190,11 @@ enchaîner les parties sans jamais quitter le jeu.
   du tactile (attribut `data-barman-allow`). Il fait exactement la même sortie
   que START maintenu. Il se touche sur la dalle du **master** : sur celle du
   slave, l'image est celle du master, mais le tactile va au PC du slave.
+- **Ce bouton est une option** de la fiche du jeu dans le back-office
+  (Contenus > Jeux > Bar-Man) : « Bouton « Quitter » sur le lobby du jeu ».
+  Activée, le bouton est là ; désactivée, il disparaît et seul START maintenu
+  fait sortir. Elle est activée par défaut (`games.lobby_quit_button`,
+  migration 067). Les tables la lisent à l'ouverture du jeu.
 - Dès que START est tenu plus de 0,25 s, une jauge discrète apparaît en haut :
   « Maintenir START pour quitter… 3s », avec le décompte et une barre qui se
   remplit. En dessous de 0,25 s, c'est un appui normal (rejoindre), sans jauge.
@@ -236,6 +241,7 @@ enchaîner les parties sans jamais quitter le jeu.
 | Nettoyage du verrou au démarrage | `agent/tables/edge-master.ps1` |
 | « Fermer le jeu » du back-office | `agent/scripts/close_game.ps1` |
 | Catalogue (jeu, jaquette, catégorie) | `docs/migration-066-barman.sql` |
+| Option du bouton « Quitter » du lobby | `docs/migration-067-games-lobby-quit-button.sql`, `frontend/src/pages/GameFormPage.tsx`, `backend/src/routes/gameRoutes.ts` |
 | Jaquette 1280x720 (WebP) | `frontend/public/covers/bar-man.webp`, générée par `scripts/barman-cover.mjs` |
 | Contrôles de la simulation | `scripts/barman-sim-check.ts` (dans `npm run lint`) |
 
@@ -243,8 +249,9 @@ enchaîner les parties sans jamais quitter le jeu.
 
 ## 8. Mise en service
 
-1. **Base** : exécuter `docs/migration-066-barman.sql` dans le SQL Editor Supabase.
-   Le jeu est créé en « staging uniquement » : invisible au bar.
+1. **Base** : exécuter `docs/migration-066-barman.sql` puis
+   `docs/migration-067-games-lobby-quit-button.sql` dans le SQL Editor
+   Supabase. Le jeu est créé en « staging uniquement » : invisible au bar.
 2. **PC des tables** : `C:\INVADER\SCRIPTS` n'est **pas** synchronisé par la GPO.
    Il faut copier à la main, à l'emplacement actuel de chaque script :
    - sur chaque **master** : `WebCall.ps1`, `edge-master.ps1` (sous le nom
