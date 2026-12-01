@@ -313,6 +313,7 @@ URLs locales :
 - `docs/snake-shots.md` : snake solo des tables (tactile, croix directionnelle ; classement du bar par rejeu serveur, moteur en 2 copies identiques)
 - `docs/supabase-schema.sql` + `docs/migration-NNN-*.sql` : schéma BDD
 - `docs/solibar.md` : Soli Bar (Solitaire solo des tables ; serveur limité à la donne signée et au classement au nombre de coups)
+- `docs/slither-bar/README.md` : Slither Bar (arène multijoueur partagée entre tables, simulation serveur faisant foi sur `/ws/slitherbar`, Hall of Fame du bar)
 
 ---
 
