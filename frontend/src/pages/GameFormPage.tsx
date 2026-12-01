@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Loader2, X, Youtube } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api } from '../lib/api';
+import { isMirrorGamePath } from '../tables/lib/mirror';
 import FileUpload from '../components/Quiz/FileUpload';
 import GameRecordsSection from '../components/Games/GameRecordsSection';
 
@@ -26,6 +27,8 @@ interface GameForm {
   active: boolean;
   /** true = visible uniquement sur l'environnement staging (jamais avec active) */
   staging_only: boolean;
+  /** jeu à la manette (Bar-Man) : bouton tactile « Quitter » sur son lobby */
+  lobby_quit_button: boolean;
   /** configurations de joueurs cochees ('1' | '2' | '3' | '4' | '4+') */
   player_counts: string[];
   youtube_url: string;
@@ -63,6 +66,7 @@ const EMPTY: GameForm = {
   competition_link: '',
   active: true,
   staging_only: false,
+  lobby_quit_button: true,
   player_counts: [],
   youtube_url: '',
   youtube_video_id: null,
@@ -161,6 +165,9 @@ export default function GameFormPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
+  // jeu à la manette joué sur le master (Bar-Man) : il a des options à lui
+  const mirrorGame = form.game_type === 'web' && isMirrorGamePath(form.game_url.trim());
+
   const set = <K extends keyof GameForm>(key: K, val: GameForm[K]) =>
     setForm((prev) => ({ ...prev, [key]: val }));
 
@@ -220,6 +227,8 @@ export default function GameFormPage() {
         active: g.active ?? true,
         // absent tant que migration-058 n'est pas appliquee
         staging_only: g.staging_only ?? false,
+        // absent tant que migration-067 n'est pas appliquee : bouton affiché
+        lobby_quit_button: g.lobby_quit_button ?? true,
         player_counts: configsInitiales(g),
         youtube_url: videoId ? `https://youtu.be/${videoId}` : '',
         youtube_video_id: videoId,
@@ -301,6 +310,8 @@ export default function GameFormPage() {
         competition_link: form.competition_link || null,
         active: form.active,
         staging_only: form.staging_only,
+        // option des seuls jeux à la manette : inutile de l'écrire pour les autres
+        ...(mirrorGame ? { lobby_quit_button: form.lobby_quit_button } : {}),
         cover_url: coverUrl,
         player_counts: form.player_counts,
         youtube_video_id: form.youtube_video_id,
@@ -541,6 +552,23 @@ export default function GameFormPage() {
               Masqué sur les tables du bar, affiché sur l'environnement de staging pour l'essayer. Pour le sortir au bar, repassez-le en « actif ».
             </p>
           </div>
+
+          {mirrorGame && (
+            <div>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <button type="button" aria-pressed={form.lobby_quit_button}
+                  onClick={() => set('lobby_quit_button', !form.lobby_quit_button)}
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition ${form.lobby_quit_button ? 'bg-primary-500' : 'bg-gray-300'}`}>
+                  <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${form.lobby_quit_button ? 'translate-x-6' : 'translate-x-1'}`} />
+                </button>
+                <span className="text-sm text-gray-700">Bouton « Quitter » sur le lobby du jeu</span>
+              </label>
+              <p className="mt-1 text-xs text-gray-500">
+                Activé : un bouton tactile permet de quitter le jeu depuis son lobby, sans manette.
+                Désactivé : le bouton disparaît, seul START maintenu 3 s fait sortir. Jamais de bouton pendant la partie.
+              </p>
+            </div>
+          )}
 
           <div className="flex items-center gap-6">
             <label className="flex items-center gap-2 cursor-pointer">

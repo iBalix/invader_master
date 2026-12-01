@@ -25,7 +25,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useT, type TFunction } from '../../../i18n/useT';
 import { leaveGameScreen, useLaunchOrder } from '../../../hooks/useLaunchOrder';
 import { endOrder } from '../../../lib/gameLaunch';
-import { releaseMirror } from '../../../lib/mirror';
+import { isMirrorGamePath, releaseMirror } from '../../../lib/mirror';
+import { useGames } from '../../../hooks/useGames';
 import { BM_COLORS, PLAYER_COLORS, PLAYER_NAMES } from '../art/palette';
 import { warmSprites } from '../art/sprites';
 import { createSfx } from '../audio/sfx';
@@ -87,6 +88,12 @@ export default function BarManPage() {
   const { order } = useLaunchOrder();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [snap, setSnap] = useState<Snapshot | null>(null);
+  // Option de la fiche du jeu (back-office) : bouton « Quitter » du lobby.
+  // Masqué le temps du chargement, pour ne pas le montrer puis le retirer ;
+  // catalogue injoignable ou jeu absent : affiché (on ne bloque personne).
+  const games = useGames();
+  const quitButton =
+    !games.loading && (games.data?.games ?? []).find((g) => isMirrorGamePath(g.gameUrl))?.lobbyQuitButton !== false;
   // sortie hors manette (bouton du lobby), branchée sur la boucle de jeu
   const quitRef = useRef<() => void>(() => undefined);
 
@@ -240,7 +247,7 @@ export default function BarManPage() {
         height={VIEW_H}
         className="absolute inset-0 h-full w-full"
       />
-      {snap && (snap.phase === 'lobby' || snap.phase === 'countdown') && <Lobby snap={snap} t={t} demo={demo} onQuit={() => quitRef.current()} />}
+      {snap && (snap.phase === 'lobby' || snap.phase === 'countdown') && <Lobby snap={snap} t={t} demo={demo} onQuit={quitButton ? () => quitRef.current() : null} />}
       {snap && snap.phase === 'results' && <Results snap={snap} t={t} />}
       {snap && snap.phase === 'exiting' && (
         <div className="absolute inset-0 flex items-center justify-center">
@@ -272,7 +279,7 @@ function ExitGauge({ snap, t }: { snap: Snapshot; t: TFunction }) {
   );
 }
 
-function Lobby({ snap, t, demo, onQuit }: { snap: Snapshot; t: TFunction; demo: boolean; onQuit: () => void }) {
+function Lobby({ snap, t, demo, onQuit }: { snap: Snapshot; t: TFunction; demo: boolean; onQuit: (() => void) | null }) {
   const blocker =
     snap.blocker === 'nobody'
       ? t('table.barman.lobby.nobody', 'Branchez jusqu’à 4 manettes sur l’écran principal')
@@ -285,16 +292,19 @@ function Lobby({ snap, t, demo, onQuit }: { snap: Snapshot; t: TFunction; demo: 
   const spirits = snap.seats.filter((s) => s.joined && s.role === 'spirit').length;
   return (
     <div className="absolute inset-0 z-20 flex flex-col items-center justify-center">
-      {/* Sortie sans manette : lobby seulement, jamais pendant la partie */}
-      <button
-        type="button"
-        data-barman-allow
-        onClick={onQuit}
-        className="absolute right-8 top-8 flex items-center gap-3 rounded-2xl border-2 border-white/25 bg-black/60 px-6 py-4 font-display text-3xl uppercase tracking-widest text-white transition active:scale-95"
-      >
-        <LogOut className="h-8 w-8" />
-        {t('table.barman.lobby.quit', 'Quitter')}
-      </button>
+      {/* Sortie sans manette : lobby seulement, jamais pendant la partie,
+          et seulement si l'option de la fiche du jeu est activée */}
+      {onQuit && (
+        <button
+          type="button"
+          data-barman-allow
+          onClick={onQuit}
+          className="absolute right-8 top-8 flex items-center gap-3 rounded-2xl border-2 border-white/25 bg-black/60 px-6 py-4 font-display text-3xl uppercase tracking-widest text-white transition active:scale-95"
+        >
+          <LogOut className="h-8 w-8" />
+          {t('table.barman.lobby.quit', 'Quitter')}
+        </button>
+      )}
       <div className="barman-title text-[120px] leading-none">BAR-MAN</div>
       <div className="mt-3 font-display text-3xl uppercase tracking-[0.3em] text-[#ffd36b]">
         {t('table.barman.tagline', 'Vide les verres, fuis les Spiritueux')}
