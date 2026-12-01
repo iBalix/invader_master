@@ -34,6 +34,9 @@ const BOARDS_BY_URL: Record<string, RecordBoard[]> = {
   '/table/games/barinvaders': [
     { mode: 'barinvaders', label: 'Classement', better: 'high', topic: 'barinvaders:records' },
   ],
+  '/table/games/slitherbar': [
+    { mode: 'slitherbar', label: 'Classement', better: 'high', topic: 'slitherbar:records' },
+  ],
   '/table/games/solibar': [
     { mode: 'solibar', label: 'Classement', better: 'low', topic: 'solibar:records' },
   ],
