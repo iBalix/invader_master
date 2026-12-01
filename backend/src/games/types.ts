@@ -2,7 +2,15 @@
  * Moteur de jeu — types partagés (modes quiz / battle / chess)
  */
 
-export type GameMode = 'quiz' | 'battle' | 'chess' | 'blackjack' | 'flappybar' | 'barinvaders' | 'tournament';
+export type GameMode =
+  | 'quiz'
+  | 'battle'
+  | 'chess'
+  | 'blackjack'
+  | 'flappybar'
+  | 'barinvaders'
+  | 'slitherbar'
+  | 'tournament';
 
 export type QuizStatus =
   | 'lobby'

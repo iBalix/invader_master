@@ -28,6 +28,9 @@ import { buildFlapPublicState } from '../games/flappybar/flapViews.js';
 // idem : enregistre l'advancer 'barinvaders'
 import { invGmAction } from '../games/barinvaders/invFlow.js';
 import { buildInvPublicState } from '../games/barinvaders/invViews.js';
+// idem : enregistre l'advancer 'slitherbar'
+import { slitherGmAction } from '../games/slitherbar/slitherFlow.js';
+import { buildSlitherPublicState } from '../games/slitherbar/slitherViews.js';
 import { buildGmState } from '../games/views.js';
 // idem : enregistre l'advancer 'tournament' (et l'écouteur des parties d'échecs)
 import {
@@ -193,6 +196,10 @@ gameSessionRoutes.get('/:id/state', async (req, res) => {
       res.json({ status: 'success', data: buildInvPublicState(session) });
       return;
     }
+    if (session.mode === 'slitherbar') {
+      res.json({ status: 'success', data: buildSlitherPublicState(session) });
+      return;
+    }
     const players = await loadPlayers(session.id);
     res.json({ status: 'success', data: buildGmState(session, players) });
   } catch (err) {
@@ -295,6 +302,12 @@ gameSessionRoutes.post('/:id/action', async (req, res) => {
       // seule action staff : terminer la partie (la manche en cours est classée)
       const session = await invGmAction(existing.id, action);
       res.json({ status: 'success', data: buildInvPublicState(session) });
+      return;
+    }
+    if (existing.mode === 'slitherbar') {
+      // seule action staff : fermer l'arène
+      const session = await slitherGmAction(existing.id, action);
+      res.json({ status: 'success', data: buildSlitherPublicState(session) });
       return;
     }
     const session =

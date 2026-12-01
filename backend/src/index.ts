@@ -32,6 +32,7 @@ import { chessPublicRoutes } from './routes/chessPublic.js';
 import { blackjackPublicRoutes } from './routes/blackjackPublic.js';
 import { flappybarPublicRoutes } from './routes/flappybarPublic.js';
 import { barinvadersPublicRoutes } from './routes/barinvadersPublic.js';
+import { slitherbarPublicRoutes } from './routes/slitherbarPublic.js';
 import { tournamentPublicRoutes } from './routes/tournamentPublic.js';
 import { competitionTemplateRoutes } from './routes/competitionTemplates.js';
 import { gameSessionRoutes } from './routes/game.js';
@@ -55,6 +56,7 @@ import { initAgentBridge } from './websocket/agent-bridge.js';
 import { attachUpgradeRouter } from './websocket/upgrade-router.js';
 import { initFlappybarBridge } from './websocket/flappybar-bridge.js';
 import { initBarinvadersBridge } from './websocket/barinvaders-bridge.js';
+import { initSlitherbarBridge } from './websocket/slitherbar-bridge.js';
 import { startLaunchScheduler } from './services/tableLaunch.js';
 import { BACKGROUND_JOBS_ENABLED } from './config/runtime.js';
 
@@ -88,6 +90,7 @@ app.use('/public/chess', cors(), chessPublicRoutes);
 app.use('/public/blackjack', cors(), blackjackPublicRoutes);
 app.use('/public/flappybar', cors(), flappybarPublicRoutes);
 app.use('/public/barinvaders', cors(), barinvadersPublicRoutes);
+app.use('/public/slitherbar', cors(), slitherbarPublicRoutes);
 app.use('/public/tournament', cors(), tournamentPublicRoutes);
 app.use('/public', cors(), publicRoutes);
 app.use('/public/tables', cors(), tablesRoutes);
@@ -148,6 +151,7 @@ attachUpgradeRouter(server);
 initAgentBridge(server);
 initFlappybarBridge();
 initBarinvadersBridge();
+initSlitherbarBridge();
 
 server.listen(PORT, () => {
   console.log(`[invader-backend] Listening on port ${PORT}`);
