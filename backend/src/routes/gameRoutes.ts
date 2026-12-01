@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { supabaseAdmin } from '../config/supabase.js';
-import { reglerVisibilite } from '../lib/gamesColumns.js';
+import { boardsForGame, clearBoard, summarizeBoard, type RecordBoard } from '../games/recordBoards.js';
+import { idsValides, renumeroter } from '../lib/displayOrder.js';
+import { normaliserDrapeaux, reglerVisibilite } from '../lib/gamesColumns.js';
 import { authMiddleware } from '../middleware/auth.js';
 import { requireRole } from '../middleware/rbac.js';
 
@@ -31,16 +33,8 @@ function pick(body: Record<string, unknown>): Record<string, unknown> {
   if ('game_type' in out && out.game_type !== 'emulator' && out.game_type !== 'web') {
     delete out.game_type;
   }
-  // active : booleen strict. Le back-office envoie true/false, on tolere aussi
-  // 'true'/'false' et 1/0 ; toute autre valeur est ignoree plutot que de laisser
-  // PostgREST repondre un 500 opaque ("invalid input syntax for type boolean").
-  for (const flag of ['active', 'staging_only'] as const) {
-    if (!(flag in out)) continue;
-    const v = out[flag];
-    if (v === true || v === 'true' || v === 1) out[flag] = true;
-    else if (v === false || v === 'false' || v === 0) out[flag] = false;
-    else delete out[flag];
-  }
+  // active / staging_only : booleens stricts (cf. normaliserDrapeaux)
+  normaliserDrapeaux(out);
   // Clamp max_players to 1-20 (Flappy Bar accueille tout le bar, CHECK releve
   // a 20 par docs/migration-051-flappybar.sql)
   if (out.max_players != null) {
@@ -85,7 +79,8 @@ gameRoutes.get('/', async (req, res) => {
     let query = supabaseAdmin
       .from('games')
       .select('*')
-      .order('display_order', { ascending: true });
+      .order('display_order', { ascending: true })
+      .order('name', { ascending: true });
 
     if (typeof search === 'string' && search.trim()) {
       query = query.ilike('name', `%${search.trim()}%`);
@@ -129,6 +124,23 @@ gameRoutes.get('/', async (req, res) => {
     res.json({ status: 'success', items });
   } catch (err) {
     console.error('List games error:', err);
+    res.status(500).json({ status: 'error', message: 'Erreur serveur' });
+  }
+});
+
+// POST /api/games/reorder { ids: [...] } : ordre complet apres glisser-deposer,
+// renumerote en 10, 20, 30... (cf. lib/displayOrder.ts).
+gameRoutes.post('/reorder', async (req, res) => {
+  const ids = idsValides(req.body);
+  if (!ids) {
+    res.status(400).json({ status: 'error', message: 'ids attendus (liste non vide, sans doublon)' });
+    return;
+  }
+  try {
+    await renumeroter('games', ids);
+    res.json({ status: 'success' });
+  } catch (err) {
+    console.error('Reorder games error:', err);
     res.status(500).json({ status: 'error', message: 'Erreur serveur' });
   }
 });
@@ -328,6 +340,67 @@ gameRoutes.put('/:id', async (req, res) => {
     res.json({ status: 'success', game });
   } catch (err) {
     console.error('Update game error:', err);
+    res.status(500).json({ status: 'error', message: 'Erreur serveur' });
+  }
+});
+
+/** classements du jeu :id ; null si le jeu n'existe pas */
+async function boardsOfGame(id: string): Promise<RecordBoard[] | null> {
+  const { data, error } = await supabaseAdmin
+    .from('games')
+    .select('game_type, game_url')
+    .eq('id', id)
+    .maybeSingle();
+  if (error) throw error;
+  return data ? boardsForGame(data) : null;
+}
+
+/**
+ * Classements du jeu (table game_records). items = [] pour un jeu sans
+ * classement : la fiche n'affiche alors rien.
+ */
+gameRoutes.get('/:id/records', async (req, res) => {
+  try {
+    const boards = await boardsOfGame(req.params.id);
+    if (!boards) {
+      res.status(404).json({ status: 'error', message: 'Jeu introuvable' });
+      return;
+    }
+    const items = await Promise.all(boards.map((b) => summarizeBoard(b)));
+    res.json({ status: 'success', items });
+  } catch (err) {
+    console.error('Get game records error:', err);
+    res.status(500).json({ status: 'error', message: 'Erreur serveur' });
+  }
+});
+
+/**
+ * Remise a zero d'un classement du jeu (irreversible, confirmee cote front).
+ * ?mode=<game_records.mode> obligatoire quand le jeu en a plusieurs
+ * (Snake & Shots) ; facultatif sinon.
+ */
+gameRoutes.delete('/:id/records', async (req, res) => {
+  try {
+    const boards = await boardsOfGame(req.params.id);
+    if (!boards) {
+      res.status(404).json({ status: 'error', message: 'Jeu introuvable' });
+      return;
+    }
+    if (boards.length === 0) {
+      res.status(400).json({ status: 'error', message: "Ce jeu n'a pas de classement" });
+      return;
+    }
+    const mode = typeof req.query.mode === 'string' ? req.query.mode : null;
+    const board = mode ? boards.find((b) => b.mode === mode) : boards.length === 1 ? boards[0] : undefined;
+    if (!board) {
+      res.status(400).json({ status: 'error', message: 'Classement inconnu pour ce jeu' });
+      return;
+    }
+    const deleted = await clearBoard(board);
+    console.log(`[games] classement "${board.mode}" vide par ${req.user?.email ?? '?'} (${deleted} ligne(s))`);
+    res.json({ status: 'success', data: { mode: board.mode, deleted } });
+  } catch (err) {
+    console.error('Clear game records error:', err);
     res.status(500).json({ status: 'error', message: 'Erreur serveur' });
   }
 });

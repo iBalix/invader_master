@@ -112,9 +112,22 @@ export default function TemplateForm({
         {cfg.format === 'waves' && (
           <Card title={cfg.game === 'mariokart' ? 'Courses' : 'Matchs Smash'}>
             <div className={pair}>
-              <Field label="En même temps" hint="Le reste attend dans la file, affiché sur les écrans">
-                <NumberInput value={cfg.parallelSlots} min={1} max={12} onChange={(v) => set('parallelSlots', Math.max(1, Math.min(12, Math.round(v))))} />
-              </Field>
+              {cfg.game === 'smash' ? (
+                <Field label="Consoles" hint="Projo : sans fil seulement. Salon : filaires et sans fil. Chaque console a sa file.">
+                  <Segmented
+                    value={cfg.parallelSlots >= 2 ? '2' : '1'}
+                    options={[
+                      { value: '2', label: 'Projo + Salon' },
+                      { value: '1', label: 'Salon seul' },
+                    ]}
+                    onChange={(v) => set('parallelSlots', Number(v))}
+                  />
+                </Field>
+              ) : (
+                <Field label="En même temps" hint="Le reste attend dans la file, affiché sur les écrans">
+                  <NumberInput value={cfg.parallelSlots} min={1} max={12} onChange={(v) => set('parallelSlots', Math.max(1, Math.min(12, Math.round(v))))} />
+                </Field>
+              )}
               <Field label="Composition des salves">
                 <Segmented
                   value={cfg.grouping}

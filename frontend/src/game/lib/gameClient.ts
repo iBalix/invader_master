@@ -83,6 +83,8 @@ export interface PublicQuestion {
   index: number;
   total: number;
   type: QuestionType;
+  /** Vrai ou faux : QCM a deux reponses fixes ['Vrai', 'Faux'] (50/50 interdit) */
+  trueFalse?: boolean;
   difficulty: string;
   points: number;
   theme: string | null;
@@ -90,6 +92,8 @@ export interface PublicQuestion {
   answers?: string[];
   musicUrl?: string | null;
   videoYoutube?: string | null;
+  /** video uploadee en fichier (prioritaire sur videoYoutube) */
+  videoUrl?: string | null;
   imageQuestionUrl?: string | null;
   imageAnswerUrl?: string | null;
 }

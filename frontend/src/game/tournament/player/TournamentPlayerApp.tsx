@@ -19,6 +19,7 @@ import {
   fmtScore,
   formatSummary,
   forgetPhonePlayer,
+  groupName,
   hasResults,
   listPhonePlayers,
   loadTournamentIdentity,
@@ -36,11 +37,12 @@ import {
   saveTournamentIdentity,
   selectPhonePlayer,
   standingOf,
+  stationLabel,
   tournamentApi,
   tournamentErrorLabel,
   type IdentityEntry,
 } from '../tournamentClient';
-import type { TClaim, TMatch, TournamentPublicState, TournamentYou } from '../tournamentTypes';
+import type { ControllerKind, TClaim, TMatch, TWaveGroup, TournamentPublicState, TournamentYou } from '../tournamentTypes';
 import { useServerNow, useTournamentSession } from '../useTournamentSession';
 import { ArcadeStage, Chrome, Crown, GameGlyph, Invader, Pawn, Trophy, chromeSize, invaderTone, mmss, rankClass, rankText } from '../arcade/kit';
 import { CHECK, CROSS, CUP, CURSOR, DOOR, HOURGLASS, LIST, PixelSprite, STAR, type Sprite } from '../arcade/pixel';
@@ -96,12 +98,12 @@ export default function TournamentPlayerApp() {
   }, [youAbsent, token, state]);
 
   const joinAs = useCallback(
-    async (pseudo: string, fresh: boolean) => {
+    async (pseudo: string, fresh: boolean, controller?: ControllerKind) => {
       if (!ref || busy) return;
       setBusy(true);
       setError(null);
       try {
-        const data = await tournamentApi.join(ref, { pseudo, playerToken: fresh ? undefined : token ?? undefined });
+        const data = await tournamentApi.join(ref, { pseudo, controller, playerToken: fresh ? undefined : token ?? undefined });
         saveTournamentIdentity(data.sessionId, data.playerToken, data.you?.pseudo ?? pseudo);
         setNotice(null);
         setToken(data.playerToken);
@@ -115,8 +117,8 @@ export default function TournamentPlayerApp() {
     [ref, busy, token, apply],
   );
 
-  const join = useCallback((pseudo: string) => joinAs(pseudo, false), [joinAs]);
-  const addPerson = useCallback((pseudo: string) => joinAs(pseudo, true), [joinAs]);
+  const join = useCallback((pseudo: string, controller?: ControllerKind) => joinAs(pseudo, false, controller), [joinAs]);
+  const addPerson = useCallback((pseudo: string, controller?: ControllerKind) => joinAs(pseudo, true, controller), [joinAs]);
 
   const leave = useCallback(async () => {
     if (!ref || !token || busy) return;
@@ -255,11 +257,12 @@ export interface TournamentPlayerScreenProps {
   busy: boolean;
   error: string | null;
   notice: string | null;
-  onJoin: (pseudo: string) => void | Promise<void>;
+  /** Smash : la manette choisie (filaire = console Salon seulement) */
+  onJoin: (pseudo: string, controller?: ControllerKind) => void | Promise<void>;
   onLeave: () => void | Promise<void>;
   onRejoin: () => void | Promise<void>;
   /** inscrit une autre personne du même téléphone, sans réutiliser le jeton courant */
-  onAdd?: (pseudo: string) => void | Promise<void>;
+  onAdd?: (pseudo: string, controller?: ControllerKind) => void | Promise<void>;
   phones?: IdentityEntry[];
   onPickPhone?: (playerToken: string) => void;
   /** onglet de départ (laboratoire) */
@@ -436,7 +439,7 @@ function MiniCountdown({ state }: { state: TournamentPublicState }) {
     return <p className="ia-pixel ia-blink mt-4 text-xs text-ia-gold">En attente d'autres joueurs...</p>;
   }
   const reste = Math.max(0, state.phaseEndsAt - now);
-  if (reste <= 0) return <p className="ia-pixel ia-blink mt-4 text-sm text-ia-gold">Tirage imminent !</p>;
+  if (reste <= 0 && state.format !== 'waves') return <p className="ia-pixel ia-blink mt-4 text-sm text-ia-gold">Tirage imminent !</p>;
   return (
     <div className="ia-px ia-px--cyan mt-4 inline-flex items-center gap-3 px-4 py-2">
       <span className="ia-pixel text-[11px] text-ia-cyan">Début dans</span>
@@ -447,11 +450,14 @@ function MiniCountdown({ state }: { state: TournamentPublicState }) {
 
 function JoinScreen({ state, busy, error, notice, onJoin }: TournamentPlayerScreenProps) {
   const [pseudo, setPseudo] = useState('');
+  const smash = state.game === 'smash';
+  const [controller, setController] = useState<ControllerKind | null>(null);
   const closed = state.phase === 'final' || state.phase === 'bracket' || (state.phase !== 'registration' && !state.config.lateJoin);
   const started = state.phase !== 'registration';
+  const ready = pseudo.trim() !== '' && (!smash || controller !== null);
   const submit = () => {
-    if (!pseudo.trim() || busy || closed) return;
-    void onJoin(pseudo.trim());
+    if (!ready || busy || closed) return;
+    void onJoin(pseudo.trim(), smash ? controller ?? undefined : undefined);
   };
   return (
     <Center>
@@ -490,13 +496,14 @@ function JoinScreen({ state, busy, error, notice, onJoin }: TournamentPlayerScre
               className="ia-input ia-clip mb-2 min-h-[60px] text-center text-2xl font-black"
               placeholder="PSEUDO"
             />
+            {smash && <ControllerPicker value={controller} onChange={setController} />}
             <p className="mb-4 text-xs leading-snug text-ia-soft">
               {state.format === 'waves'
                 ? 'Plusieurs personnes peuvent s’inscrire depuis ce téléphone.'
                 : 'Retiens-le bien : c’est ce pseudo que tu taperas sur la table d’échecs. Tu pourras aussi inscrire quelqu’un d’autre ensuite.'}
             </p>
             {error && <p className="anim-shake mb-3 text-center text-sm font-bold text-ia-red">{error}</p>}
-            <button type="button" onClick={submit} disabled={busy || !pseudo.trim()} className="ia-btn ia-btn--pink ia-btn--xl ia-pixel w-full text-lg">
+            <button type="button" onClick={submit} disabled={busy || !ready} className="ia-btn ia-btn--pink ia-btn--xl ia-pixel w-full text-lg">
               {busy ? '...' : started ? 'Rejoindre le tournoi' : 'Participer'}
             </button>
             {started && <p className="mt-3 text-center text-xs text-ia-soft">Le tournoi a commencé : tu joues dès la prochaine ronde.</p>}
@@ -510,6 +517,33 @@ function JoinScreen({ state, busy, error, notice, onJoin }: TournamentPlayerScre
 // ---------------------------------------------------------------------------
 // Mon tournoi
 // ---------------------------------------------------------------------------
+
+/** Smash : filaire ou sans fil. Un joueur filaire ne joue que sur la console du Salon. */
+function ControllerPicker({ value, onChange }: { value: ControllerKind | null; onChange: (v: ControllerKind) => void }) {
+  const options: Array<{ v: ControllerKind; label: string }> = [
+    { v: 'wireless', label: 'Sans fil' },
+    { v: 'wired', label: 'Filaire' },
+  ];
+  return (
+    <div className="mb-3">
+      <p className="ia-pixel mb-2 text-xs text-ia-pink">Ta manette</p>
+      <div className="grid grid-cols-2 gap-2">
+        {options.map((o) => (
+          <button
+            key={o.v}
+            type="button"
+            aria-pressed={value === o.v}
+            onClick={() => onChange(o.v)}
+            className={`ia-btn min-h-[52px] text-base font-black ${value === o.v ? 'ia-btn--cyan' : 'ia-btn--ghost'}`}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+      <p className="mt-1.5 text-[11px] leading-snug text-ia-soft">Filaire : tes matchs se jouent sur la console du Salon.</p>
+    </div>
+  );
+}
 
 function ColorBadge({ color }: { color: 'w' | 'b' | null }) {
   if (!color) return null;
@@ -684,6 +718,8 @@ function MeTab({
   const [confirming, setConfirming] = useState(false);
   const [adding, setAdding] = useState(false);
   const [extra, setExtra] = useState('');
+  const [extraPad, setExtraPad] = useState<ControllerKind | null>(null);
+  const smash = state.game === 'smash';
   const round = currentRoundOf(state);
   const m = state.phase === 'registration' ? null : myCurrentMatch(state, playerId);
   const open = m && (m.status === 'pending' || m.status === 'playing') ? m : null;
@@ -754,7 +790,9 @@ function MeTab({
   }
 
   const leaveWarning =
-    open && open.status === 'pending'
+    state.format === 'waves' && state.phase !== 'bracket'
+      ? 'Tu seras supprimé du tournoi : ton pseudo et tes points disparaissent du classement.'
+      : open && open.status === 'pending'
       ? `Tu as un match à jouer contre ${pseudoOf(state, opponentOf(open, playerId))} : si tu quittes maintenant, tu perds ce match par forfait.`
       : open && open.status === 'playing'
         ? 'Ta partie en cours comptera, puis tu ne seras plus apparié.'
@@ -768,6 +806,11 @@ function MeTab({
       <div className="flex min-h-0 flex-1 flex-col justify-center">{body}</div>
       <StatsRow state={state} playerId={playerId} />
       {error && <p className="mt-2 text-center text-sm font-bold text-ia-red">{error}</p>}
+      {adding && onAdd && smash && (
+        <div className="mt-2">
+          <ControllerPicker value={extraPad} onChange={setExtraPad} />
+        </div>
+      )}
       {adding && onAdd && (
         <div className="mt-2 flex gap-2">
           <input
@@ -779,13 +822,14 @@ function MeTab({
           />
           <button
             type="button"
-            disabled={busy || !extra.trim()}
+            disabled={busy || !extra.trim() || (smash && !extraPad)}
             onClick={() => {
               const name = extra.trim();
-              if (!name) return;
+              if (!name || (smash && !extraPad)) return;
               setExtra('');
+              setExtraPad(null);
               setAdding(false);
-              void onAdd(name);
+              void onAdd(name, smash ? extraPad ?? undefined : undefined);
             }}
             className="ia-btn ia-btn--cyan min-h-[52px] px-5"
           >
@@ -991,6 +1035,7 @@ function WaveMe({
   const group = wave.groups.find((g) => g.playerIds.includes(playerId));
   if (!group) return <Message icon={<PixelSprite sprite={HOURGLASS} scale={5} className="text-ia-cyan" />} title="Tu joues à la prochaine salve" sub="Tu es arrivé après le tirage." />;
   const names = group.playerIds.map((id) => pseudoOf(state, id)).join(', ');
+  const where = stationLabel(group);
   if (group.places) {
     const scores = group.scores;
     // à égalité de points, même place
@@ -1000,10 +1045,19 @@ function WaveMe({
     const pts = group.counts ? `${group.points[playerId] ?? 0} pts` : 'Hors classement de poule';
     return <Message icon={place === 1 ? <Crown scale={4} /> : <PixelSprite sprite={CHECK} scale={5} className="text-ia-mint" />} title={`Tu finis ${place}${place === 1 ? 'er' : 'e'}`} sub={pts} />;
   }
-  if (group.status === 'queued') return <Message icon={<PixelSprite sprite={HOURGLASS} scale={5} className="text-ia-amber" />} title="Ton groupe est en file" sub={names} />;
+  if (group.status === 'queued') {
+    return (
+      <Message
+        icon={<PixelSprite sprite={HOURGLASS} scale={5} className="text-ia-amber" />}
+        title={where ? `Match ${groupName(group)} en file` : 'Ton groupe est en file'}
+        sub={where ? `${where} · ${names}` : names}
+      />
+    );
+  }
   if (group.counts) {
     const max = poolMaxFor(state.game, state.config.poolMaxPoints);
     return (
+      <WithStation group={group}>
       <ClaimForm
         state={state}
         playerId={playerId}
@@ -1015,11 +1069,13 @@ function WaveMe({
         busy={busy}
         onSubmit={(places, loserGames, scores) => onClaim?.({ kind: 'group', targetId: group.id, places, scores, loserGames })}
       />
+      </WithStation>
     );
   }
   // barrage : toujours l'ordre d'arrivée (ou le vainqueur en Smash)
   const smashDuel = state.game === 'smash' && group.playerIds.length === 2;
   return (
+    <WithStation group={group}>
     <ClaimForm
       state={state}
       playerId={playerId}
@@ -1030,6 +1086,22 @@ function WaveMe({
       busy={busy}
       onSubmit={(places, loserGames) => onClaim?.({ kind: 'group', targetId: group.id, places, loserGames })}
     />
+    </WithStation>
+  );
+}
+
+/** Smash : « Match B2 · Console Salon » au-dessus du formulaire du match en cours */
+function WithStation({ group, children }: { group: TWaveGroup; children: React.ReactNode }) {
+  const where = stationLabel(group);
+  if (!where) return <>{children}</>;
+  return (
+    <div className="flex min-h-0 flex-col">
+      <p className="ia-px ia-px--cyan mb-2 flex shrink-0 items-center justify-between gap-2 px-3 py-1.5">
+        <span className="ia-pixel text-xs text-white">Match {groupName(group)}</span>
+        <span className="ia-pixel text-xs text-ia-cyan">{where}</span>
+      </p>
+      {children}
+    </div>
   );
 }
 
@@ -1356,7 +1428,10 @@ function MatchesTab({ state, playerId }: { state: TournamentPublicState; playerI
               const pts = group.scores?.[playerId];
               return (
                 <div key={group.id} className="ia-px ia-px--deep flex items-center gap-3 px-3 py-2">
-                  <span className="ia-pixel w-16 shrink-0 text-[11px] text-ia-muted">{wave.kind === 'barrage' ? 'Barrage' : `Salve ${wave.number}`}</span>
+                  <span className="ia-pixel w-16 shrink-0 text-[11px] text-ia-muted">
+                    {wave.kind === 'barrage' ? 'Barrage' : `Salve ${wave.number}`}
+                    {group.station && <span className="block text-ia-cyan">{groupName(group)}</span>}
+                  </span>
                   <span className="min-w-0 flex-1 truncate text-sm text-ia-soft">{group.playerIds.filter((id) => id !== playerId).map((id) => pseudoOf(state, id)).join(', ')}</span>
                   {/* poule saisie en points : les points de la salve, sinon la place */}
                   <span className={`ia-pixel text-xs ${group.status === 'queued' ? 'text-ia-amber' : typeof pts === 'number' ? 'text-ia-cyan' : place ? rankClass(place) : 'text-ia-cyan'}`}>

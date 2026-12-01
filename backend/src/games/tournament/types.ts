@@ -124,6 +124,15 @@ export type TournamentPhase =
   | 'bracket'
   | 'final';
 export type RosterStatus = 'active' | 'left' | 'excluded';
+/** Smash : manette choisie à l'inscription */
+export type ControllerKind = 'wired' | 'wireless';
+/**
+ * Smash : les deux consoles du bar, chacune avec sa file de matchs.
+ * A = Projo (manettes sans fil seulement), B = Salon (filaires et sans fil).
+ * Un joueur en manette filaire ne joue donc que sur B.
+ */
+export type SmashStation = 'A' | 'B';
+export const SMASH_STATION_NAMES: Record<SmashStation, string> = { A: 'Projo', B: 'Salon' };
 export type Side = 'a' | 'b';
 export type ChessSide = 'w' | 'b';
 
@@ -138,6 +147,8 @@ export interface RosterEntry {
   device: string;
   /** inscrit par le GM, sans téléphone : un téléphone peut le reprendre */
   gmAdded?: boolean;
+  /** Smash seulement. Absent = sans fil (inscrits d'avant le choix). */
+  controller?: ControllerKind;
 }
 
 export type MatchKind = 'normal' | 'bye' | 'floater';
@@ -271,6 +282,13 @@ export interface WaveGroup {
   scoredAt: string | null;
   /** propositions des joueurs du groupe. Vide pour un tournoi d'échecs. */
   claims: ScoreClaim[];
+  /**
+   * Smash : console du match (A Projo, B Salon) et rang dans la file de cette
+   * console (« Match B2 »). Absents en Mario Kart et dans les salves d'avant
+   * les consoles : le match s'appelle alors par la lettre de `board`.
+   */
+  station?: SmashStation | null;
+  slot?: number | null;
 }
 
 export interface WaveRound {
@@ -341,6 +359,8 @@ export interface TournamentState {
   pin: { view: 'standings' | 'round' | 'match'; matchId: string | null; until: string } | null;
   /** compte à rebours écoulé avec moins de 2 joueurs : on attend le GM */
   waitingForPlayers: boolean;
+  /** salves : fin du compte à rebours écoulé, affiché à 0 jusqu'au lancement par le GM */
+  countdownEndedAt?: string | null;
   lastMutationAt: string;
   finishedAt: string | null;
   closeReason: CloseReason | null;
@@ -383,6 +403,21 @@ export function defaultPoolMax(game: TournamentGameId): number {
 export function poolMaxOf(cfg: Pick<TournamentConfig, 'game' | 'poolMaxPoints'>): number {
   const max = Number(cfg.poolMaxPoints);
   return Number.isInteger(max) && max > 0 ? max : defaultPoolMax(cfg.game);
+}
+
+export function controllerOf(entry: Pick<RosterEntry, 'controller'> | undefined): ControllerKind {
+  return entry?.controller === 'wired' ? 'wired' : 'wireless';
+}
+
+/** valeur reçue (téléphone, console) : tout ce qui n'est pas « wired » vaut sans fil */
+export function parseController(v: unknown): ControllerKind {
+  return v === 'wired' ? 'wired' : 'wireless';
+}
+
+/** « B2 » (Smash, par console) ou la lettre du groupe (Mario Kart, anciennes salves) */
+export function groupLabel(group: Pick<WaveGroup, 'board' | 'station' | 'slot'>): string {
+  if (group.station) return `${group.station}${group.slot ?? ''}`;
+  return String.fromCharCode(64 + group.board);
 }
 
 export function tournamentConfigOf(session: SessionRow): TournamentConfig {

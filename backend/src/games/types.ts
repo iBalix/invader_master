@@ -85,18 +85,36 @@ export interface QuestionSnapshot {
   question: string;
   answers: string[];
   correctIndex: number;
-  difficulty: string; // Facile | Moyen | Difficile
+  difficulty: string; // Facile | Moyen | Difficile | Impossible
   /** points effectifs : points_override ?? barème difficulté */
   points: number;
   theme: string | null;
   helpAnimator: string | null;
   musicUrl: string | null;
   videoYoutube: string | null; // format legacy "ID?time=SS&duration=SS"
+  /**
+   * Video uploadee en fichier (questions.video_url, migration 064). Jouee plein
+   * ecran pendant la phase 'media', prioritaire sur videoYoutube.
+   */
+  videoUrl?: string | null;
+  /** duree du fichier en secondes (questions.video_duration) */
+  videoDurationSec?: number | null;
   imageQuestionUrl: string | null;
   imageAnswerUrl: string | null;
   expectedAnswer: string | null;
   expectedNumber: number | null;
   estimationScoring: EstimationTier[] | null;
+  /**
+   * Question « Vrai ou faux » (questions.type = 'true_false', migration 060).
+   *
+   * Dans le snapshot elle reste un QCM a deux reponses ['Vrai', 'Faux'], dans
+   * cet ordre et sans melange : scoring, jokers, revelation et console GM la
+   * traitent comme n'importe quel QCM, et une dalle kiosk qui tourne encore sur
+   * un vieux bundle la joue sans rien connaitre de ce drapeau (meme raison que
+   * le contrat de statuts, cf. ChessSessionStatus). Le drapeau ne sert qu'a la
+   * mise en scene et a refuser le 50/50, qui donnerait la reponse.
+   */
+  trueFalse?: boolean;
 }
 
 export interface SessionConfig {
@@ -613,6 +631,18 @@ export interface PlayerStats {
    * même question sans lui.
    */
   lastMissQi?: number | null;
+  /**
+   * Derniere serie cassee (quiz) : longueur avant la casse et question qui l'a
+   * cassee. Permet au GM de la rendre (action 'restore-streak') quand la casse
+   * vient d'un bug de telephone ou de table. Effacee une fois rendue.
+   */
+  strikePerdue?: { qi: number; valeur: number } | null;
+  /**
+   * Questions dont la casse de serie a ete annulee par le GM. Le rebuild
+   * (rollback) ne remet pas le strike a 0 sur ces questions-la, sinon la serie
+   * rendue serait reperdue a la premiere question annulee.
+   */
+  strikeRendus?: number[];
 }
 
 export interface PlayerRow {
@@ -654,6 +684,7 @@ export const DIFFICULTY_POINTS: Record<string, number> = {
   Facile: 1,
   Moyen: 2,
   Difficile: 3,
+  Impossible: 4,
 };
 
 /** tolérance réseau sur la deadline de réponse (ms) */

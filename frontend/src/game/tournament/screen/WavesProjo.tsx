@@ -9,7 +9,8 @@
  */
 
 import type { ReactNode } from 'react';
-import { groupRankOf, pseudoOf } from '../tournamentClient';
+import { groupName, groupRankOf, pseudoOf, stationLabel } from '../tournamentClient';
+import { AutoScroll } from './AutoScroll';
 import type { TWaveGroup, TournamentPublicState } from '../tournamentTypes';
 import {
   BracketTree,
@@ -55,8 +56,9 @@ function salveLabel(state: TournamentPublicState): string {
   return planned ? `Salve ${wave.number}/${planned}` : `Salve ${wave.number}`;
 }
 
-export function groupLetter(group: Pick<TWaveGroup, 'board'>): string {
-  return String.fromCharCode(64 + group.board);
+/** « B2 » en Smash (console + rang dans sa file), la lettre en Mario Kart */
+export function groupLetter(group: Pick<TWaveGroup, 'board' | 'station' | 'slot' | 'label'>): string {
+  return groupName(group);
 }
 
 /** en-tête des salves : jeu, phase en chrome, QR tant qu'on peut s'inscrire */
@@ -103,14 +105,18 @@ function WaveBoard({ state }: { state: TournamentPublicState }) {
           {queued.length > 0 && (
             <div className="ia-px ia-px--lg ia-px--amber flex items-center gap-6 px-6 py-4">
               <span className="ia-pixel shrink-0 text-3xl text-ia-gold">À suivre</span>
-              <div className="flex min-w-0 flex-wrap gap-x-10 gap-y-2">
-                {queued.map((g) => (
-                  <span key={g.id} className="flex min-w-0 items-baseline gap-4">
-                    <span className="ia-pixel text-3xl text-ia-amber">{groupLetter(g)}</span>
-                    <span className="ia-display truncate text-4xl text-white">{g.playerIds.map((id) => pseudoOf(state, id)).join(' · ')}</span>
-                  </span>
-                ))}
-              </div>
+              <AutoScroll className="max-h-[10.5rem] min-w-0 flex-1">
+                <div className="flex min-w-0 flex-wrap gap-x-10 gap-y-2">
+                  {[...queued]
+                    .sort((a, b) => (a.slot ?? a.board) - (b.slot ?? b.board) || (a.station ?? '').localeCompare(b.station ?? ''))
+                    .map((g) => (
+                      <span key={g.id} className="flex min-w-0 items-baseline gap-4">
+                        <span className="ia-pixel text-3xl text-ia-amber">{groupLetter(g)}</span>
+                        <span className="ia-display truncate text-4xl text-white">{g.playerIds.map((id) => pseudoOf(state, id)).join(' · ')}</span>
+                      </span>
+                    ))}
+                </div>
+              </AutoScroll>
             </div>
           )}
           {wave && wave.sitOuts.length > 0 && (
@@ -139,6 +145,7 @@ function GroupCard({ state, group, dense }: { state: TournamentPublicState; grou
           <span className="ia-pixel text-3xl text-white">
             {kind} {groupLetter(group)}
           </span>
+          {stationLabel(group) && <span className="ia-pixel text-2xl text-ia-cyan">{stationLabel(group)}</span>}
         </span>
         <span className="ia-pixel ia-clip ia-clip--sm inline-flex items-center gap-2 bg-ia-cyan px-3 py-1.5 text-xl text-ia-night">
           {group.status === 'playing' && <span className="ia-blink inline-block h-2 w-2 bg-ia-night" />}

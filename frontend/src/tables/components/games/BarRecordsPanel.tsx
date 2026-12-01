@@ -5,7 +5,9 @@
  *
  * Dalles vues de biais : rangées de 68 px, pseudo 28 px, score 34 px. Dix
  * rangées tiennent dans la colonne de droite d'un lobby 1080p sans défiler.
- * La ligne de la dalle (pseudo identique, casse ignorée) est cerclée de cyan.
+ * La ligne de la dalle (pseudo identique, casse ignorée) est cerclée de cyan ;
+ * la liste défilante garde 3 px de marge pour que ce contour ne soit pas rogné
+ * (le haut de la première ligne disparaissait).
  */
 
 import { Trophy } from 'lucide-react';
@@ -87,7 +89,7 @@ export default function BarRecordsPanel({
     );
   } else {
     body = (
-      <AnimatedGrid resetKey={signature} className="tables-scroll flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto">
+      <AnimatedGrid resetKey={signature} className="tables-scroll flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto p-[3px]">
         {rows.map((item) => {
           const isMine = mine !== '' && item.pseudo.trim().toLowerCase() === mine;
           const medal = MEDALS[item.rank];

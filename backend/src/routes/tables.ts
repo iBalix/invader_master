@@ -8,6 +8,8 @@ import { supabaseAdmin } from '../config/supabase.js';
 import { requireOrderingEnabled } from '../middleware/requireOrderingEnabled.js';
 import { resolveEffectiveDesign } from '../lib/designResolver.js';
 import { OR_ACTIFS_OU_STAGING, filtreVisibiliteJeux } from '../lib/gamesColumns.js';
+import { colonneInterfaceEnvPresente } from '../lib/tableDevicesColumns.js';
+import { APP_ENV_NAME } from '../config/runtime.js';
 import {
   ackOrder,
   createOrder,
@@ -45,8 +47,19 @@ function getHostnameFromReq(req: any): { hostname: string; tableNumber: string; 
   return parseHostname(param || header);
 }
 
+/**
+ * Le battement de coeur note aussi QUEL environnement sert la dalle
+ * (interface_env, migration 063). Production et staging partagent la base :
+ * c'est le backend qui recoit le battement qui signe, donc une table basculee
+ * sur staging depuis la Gestion du bar s'y declare toute seule, et redevient
+ * "production" au premier battement apres son retour. La page Gestion du bar
+ * s'en sert pour signaler les tables restees sur staging.
+ */
 async function upsertDevice(parsed: { hostname: string; tableNumber: string; role: 'master' | 'slave' }) {
   const now = new Date().toISOString();
+  const seen: Record<string, unknown> = { last_seen_at: now };
+  if (await colonneInterfaceEnvPresente()) seen.interface_env = APP_ENV_NAME;
+
   const { data: existing } = await supabaseAdmin
     .from('table_devices')
     .select('id')
@@ -56,7 +69,7 @@ async function upsertDevice(parsed: { hostname: string; tableNumber: string; rol
   if (existing) {
     await supabaseAdmin
       .from('table_devices')
-      .update({ last_seen_at: now })
+      .update(seen)
       .eq('id', existing.id);
   } else {
     await supabaseAdmin.from('table_devices').insert({
@@ -64,7 +77,7 @@ async function upsertDevice(parsed: { hostname: string; tableNumber: string; rol
       table_number: parsed.tableNumber,
       role: parsed.role,
       display_name: `${parsed.tableNumber} ${parsed.role === 'master' ? 'principal' : 'secondaire'}`,
-      last_seen_at: now,
+      ...seen,
     });
   }
 }

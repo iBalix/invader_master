@@ -15,6 +15,7 @@ import { claimTournamentResult, joinTournament, leaveTournament, rejoinTournamen
 import { chessGameContext, lookupMany, lookupParticipant } from '../games/tournament/chessBridge.js';
 import { buildTournamentPublicState, buildTournamentYou } from '../games/tournament/tournamentViews.js';
 import { inScope } from '../games/tournament/registry.js';
+import { parseController } from '../games/tournament/types.js';
 import type { SessionRow } from '../games/types.js';
 
 export const tournamentPublicRoutes = Router();
@@ -131,11 +132,11 @@ tournamentPublicRoutes.get('/:idOrCode/state', async (req, res) => {
   }
 });
 
-/** Inscription (pseudo seul), ou reprise via playerToken */
+/** Inscription (pseudo, et la manette en Smash), ou reprise via playerToken */
 tournamentPublicRoutes.post('/:idOrCode/join', async (req, res) => {
   try {
     const session = ensureTournament(await loadSession(req.params.idOrCode));
-    const body = req.body as { pseudo?: string; device?: string; playerToken?: string };
+    const body = req.body as { pseudo?: string; device?: string; playerToken?: string; controller?: unknown };
     const existing = await findPlayerByToken(session.id, body.playerToken);
     if (existing) {
       res.json({
@@ -157,6 +158,7 @@ tournamentPublicRoutes.post('/:idOrCode/join', async (req, res) => {
       session.id,
       body.pseudo ?? '',
       deviceOf(req, body),
+      body.controller === undefined ? undefined : parseController(body.controller),
     );
     res.json({
       status: 'success',

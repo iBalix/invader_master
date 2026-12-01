@@ -23,13 +23,14 @@ import {
   shuffle,
   assignColor,
 } from './swiss.js';
-import { computeWaveStandings, detachLeaver } from './waves.js';
+import { canPurgeWavePlayer, computeWaveStandings, detachLeaver, purgeWavePlayer } from './waves.js';
 import {
   FEED_MAX,
   IGNORED_MAX,
   TOURNAMENT_MAX_PLAYERS,
   httpErr,
   type ChessSide,
+  type ControllerKind,
   type FeedKind,
   type MatchResult,
   type Side,
@@ -179,6 +180,8 @@ export interface AddPlayerInput {
   key: string;
   device: string;
   gmAdded?: boolean;
+  /** Smash seulement, ignoré ailleurs */
+  controller?: ControllerKind;
 }
 
 /** refus possible AVANT l'insert game_players : mêmes règles que addPlayer */
@@ -208,6 +211,7 @@ export function addPlayer(state: TournamentState, ctx: CoreCtx, input: AddPlayer
     seq: state.rosterSeq,
     device: input.device,
     ...(input.gmAdded ? { gmAdded: true } : {}),
+    ...(ctx.cfg.game === 'smash' ? { controller: input.controller ?? 'wireless' } : {}),
   };
   pushFeed(state, ctx, 'join', `${input.pseudo} rejoint le tournoi`);
   commit(state, ctx);
@@ -236,6 +240,13 @@ export function leavePlayer(
     commit(state, ctx);
     return true;
   }
+  // salves (Smash, Mario Kart) : un joueur qui quitte est supprimé du tournoi
+  if (by === 'self' && ctx.cfg.format === 'waves' && canPurgeWavePlayer(state)) {
+    purgeWavePlayer(state, playerId);
+    pushFeed(state, ctx, 'leave', `${entry.pseudo} quitte le tournoi`);
+    commit(state, ctx);
+    return true;
+  }
   if (entry.status !== 'active') return false;
   entry.status = by === 'gm' ? 'excluded' : 'left';
   detachLeaver(state, playerId);
@@ -252,6 +263,22 @@ export function leavePlayer(
   }
   commit(state, ctx);
   return false;
+}
+
+/**
+ * Bouton « Supprimer » du GM (salves) : le joueur disparaît du tournoi, de
+ * ses groupes et du classement. Impossible une fois la phase finale lancée.
+ * true : la ligne game_players est à libérer (soft delete) par l'appelant.
+ */
+export function removePlayer(state: TournamentState, ctx: CoreCtx, playerId: string): boolean {
+  const entry = state.roster[playerId];
+  if (!entry) throw httpErr('error_unknown_player', 404);
+  if (ctx.cfg.format !== 'waves') return leavePlayer(state, ctx, playerId, 'gm');
+  if (!canPurgeWavePlayer(state)) throw httpErr('error_tournament_bracket_started', 409);
+  purgeWavePlayer(state, playerId);
+  pushFeed(state, ctx, 'leave', `${entry.pseudo} est retiré du tournoi`);
+  commit(state, ctx);
+  return true;
 }
 
 export function reinstatePlayer(state: TournamentState, ctx: CoreCtx, playerId: string, by: 'self' | 'gm'): void {
@@ -279,6 +306,18 @@ export function renamePlayer(
   }
   entry.pseudo = pseudo;
   entry.key = key;
+  commit(state, ctx);
+}
+
+/**
+ * Smash : manette filaire ou sans fil. Vaut pour les prochains tirages ; un
+ * match déjà tiré garde sa console (le GM recompose s'il le faut).
+ */
+export function setController(state: TournamentState, ctx: CoreCtx, playerId: string, controller: ControllerKind): void {
+  const entry = state.roster[playerId];
+  if (!entry) throw httpErr('error_unknown_player', 404);
+  if (ctx.cfg.game !== 'smash') throw httpErr('error_tournament_bad_config: manettes réservées à Smash', 400);
+  entry.controller = controller;
   commit(state, ctx);
 }
 

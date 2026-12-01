@@ -265,6 +265,8 @@ export default function WebGameIntroModal({ open, game, onClose, onPlay, launchi
             <div className="mt-2 text-center text-lg text-table-ink-muted">
               {guide.controllers
                 ? t('table.webgame.play.mirrorHint', 'Le jeu s’ouvre sur les deux écrans de la table')
+                : guide.playHint
+                ? t(guide.playHint)
                 : t('table.webgame.play.hint', 'Ensuite : crée ta partie ou rejoins une table')}
             </div>
           </div>

@@ -52,9 +52,11 @@ import {
   TOURNAMENT_FINAL_TTL_MS,
   TOURNAMENT_IDLE_TTL_MS,
   httpErr,
+  parseController,
   tournamentConfigOf,
   tournamentStateOf,
   type CloseReason,
+  type ControllerKind,
   type Side,
   type TournamentConfig,
   type TournamentState,
@@ -233,6 +235,8 @@ export async function joinTournament(
   sessionIdOrCode: string,
   pseudo: string,
   device: string,
+  /** Smash : manette choisie sur le téléphone (absente des anciens bundles : sans fil) */
+  controller?: ControllerKind,
 ): Promise<{ session: SessionRow; player: PlayerRow }> {
   const { trimmed, key } = checkPseudo(pseudo);
   const pre = ensureTournament(await loadSession(sessionIdOrCode));
@@ -252,6 +256,7 @@ export async function joinTournament(
         if (entry) {
           delete entry.gmAdded;
           entry.device = device || 'mobile';
+          if (controller && tournamentConfigOf(s).game === 'smash') entry.controller = controller;
           markDirty(s);
         }
         return s;
@@ -276,6 +281,7 @@ export async function joinTournament(
         pseudo: trimmed,
         key,
         device: device || 'mobile',
+        controller,
       });
       markDirty(s);
       return s;
@@ -365,6 +371,8 @@ export interface TournamentActionParams {
   groups?: string[][];
   groupId?: string;
   loserGames?: number;
+  /** Smash : 'wired' ou 'wireless' */
+  controller?: string;
 }
 
 const GM_RESULTS = new Set(['a', 'b', 'draw', 'forfeit_a', 'forfeit_b', 'cancelled', 'bye', 'reset']);
@@ -451,6 +459,7 @@ export async function tournamentGmAction(
         const base = Math.max(Date.now(), s.phase_ends_at ? Date.parse(s.phase_ends_at) : Date.now());
         s.phase_ends_at = iso(base + Math.round(minutes * 60_000));
         st.waitingForPlayers = false;
+        st.countdownEndedAt = null;
         st.lastMutationAt = iso();
         break;
       }
@@ -534,7 +543,14 @@ export async function tournamentGmAction(
         core.assertCanJoin(st, ctx, key, true);
         const player = await insertTournamentPlayer(s.id, trimmed, key, 'gm');
         try {
-          core.addPlayer(st, ctx, { playerId: player.id, pseudo: trimmed, key, device: 'gm', gmAdded: true });
+          core.addPlayer(st, ctx, {
+            playerId: player.id,
+            pseudo: trimmed,
+            key,
+            device: 'gm',
+            gmAdded: true,
+            controller: parseController(params.controller),
+          });
         } catch (err) {
           await softDeletePlayer(player).catch(() => undefined);
           throw err;
@@ -561,9 +577,21 @@ export async function tournamentGmAction(
         core.renamePlayer(st, ctx, playerId, trimmed, key);
         break;
       }
+      case 'set-controller':
+        core.setController(st, ctx, String(params.playerId ?? ''), parseController(params.controller));
+        break;
       case 'exclude-player': {
         const playerId = String(params.playerId ?? '');
         const removed = core.leavePlayer(st, ctx, playerId, 'gm');
+        if (removed) {
+          const { data } = await supabaseAdmin.from('game_players').select('id, pseudo_norm').eq('id', playerId).maybeSingle();
+          if (data) toSoftDelete = data as PlayerRow;
+        }
+        break;
+      }
+      case 'remove-player': {
+        const playerId = String(params.playerId ?? '');
+        const removed = core.removePlayer(st, ctx, playerId);
         if (removed) {
           const { data } = await supabaseAdmin.from('game_players').select('id, pseudo_norm').eq('id', playerId).maybeSingle();
           if (data) toSoftDelete = data as PlayerRow;
@@ -693,6 +721,14 @@ function tournamentAdvance(session: SessionRow): boolean {
   const st = tournamentStateOf(session);
   const now = Date.now();
   if (!session.ended_at && session.status === 'lobby' && st.phase === 'registration') {
+    // salves (Smash, Mario Kart) : le compte à rebours reste à 0 et c'est le
+    // GM qui lance la salve (bouton « Lancer la salve »), jamais l'échéance
+    if (tournamentConfigOf(session).format === 'waves') {
+      st.countdownEndedAt = session.phase_ends_at;
+      st.lastMutationAt = iso(now);
+      session.phase_ends_at = null;
+      return true;
+    }
     // fin du compte à rebours : tirage de la ronde 1, ou attente du GM
     if (core.activeIds(st).length >= 2) {
       try {

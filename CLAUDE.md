@@ -103,6 +103,24 @@ Il y a **2 dépôts/dossiers liés** qu'il ne faut pas confondre :
 - **Jeu « staging uniquement »** (`games.staging_only`, migration 058) : option
   de la fiche d'un jeu. Le jeu est alors toujours inactif, donc masqué au bar,
   et seul staging le liste (cf. `backend/src/lib/gamesColumns.ts`).
+  Les catégories de jeux ont la même option, plus un interrupteur « visible »
+  (`game_categories.active` / `staging_only`, migration 065). L'ordre des jeux
+  et des catégories se règle par glisser-déposer dans `/contenus/jeux`
+  (renumérotation 10, 20, 30… via `POST /api/games/reorder` et
+  `/api/game-categories/reorder`).
+- **Catégorie de jeux sans jeu listé** : `GET /public/games` ne la sert pas
+  (`categoriesAvecJeuListe`). Une catégorie qui ne contient que des jeux
+  inactifs ou « staging uniquement » n'apparaît donc pas au bar, sans option
+  à cocher.
+- **Table en staging** : la fiche d'une table dans Gestion du bar a deux
+  boutons, « Passer en staging » et « Revenir en production », qui envoient ses
+  deux dalles sur le front voulu via l'agent du comptoir (`forceURL.txt`). Les
+  anciens boutons V1 / V2 ont été retirés : toutes les tables sont en V2.
+  L'agent n'est connecté qu'au backend de production : la bascule se fait donc
+  depuis le back-office de production, pas depuis celui de staging. Le
+  battement de cœur des dalles note quel environnement les sert
+  (`table_devices.interface_env`, migration 063) et le plan affiche un badge
+  « STAGING » sur les tables concernées (`GET /api/bar/table-interfaces`).
 - Healthcheck backend : `GET /health`
 
 ---
@@ -291,7 +309,10 @@ URLs locales :
 - `.cursor/rules/invader-start.mdc` : commande `/invader-start` (lance back+front)
 - `docs/setup-bar-agent.md` : installation agent Windows comptoir
 - `docs/agent-windows-tables-setup.md` : config bornes tactiles
+- `docs/bar-mined.md` : démineur solo des tables (tactile uniquement, 100 % local, sans session serveur)
+- `docs/snake-shots.md` : snake solo des tables (tactile, croix directionnelle ; classement du bar par rejeu serveur, moteur en 2 copies identiques)
 - `docs/supabase-schema.sql` + `docs/migration-NNN-*.sql` : schéma BDD
+- `docs/solibar.md` : Soli Bar (Solitaire solo des tables ; serveur limité à la donne signée et au classement au nombre de coups)
 
 ---
 

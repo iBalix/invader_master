@@ -24,17 +24,22 @@ import {
   Coins,
   Crosshair,
   Eye,
+  Flag,
   Hand,
   Layers,
   LogOut,
   MonitorPlay,
+  Lightbulb,
+  MousePointerClick,
   Pointer,
   Repeat,
   Rocket,
+  Shovel,
   Spade,
   Swords,
   Timer,
   Trophy,
+  User,
   Users,
   Zap,
   type LucideIcon,
@@ -64,6 +69,8 @@ export interface WebGameGuide {
    * slave : JOUER crée un ordre de lancement au lieu de naviguer.
    */
   controllers?: boolean;
+  /** phrase sous le bouton Jouer ; par défaut « crée ta partie ou rejoins une table » */
+  playHint?: string;
 }
 
 const CHESS: WebGameGuide = {
@@ -176,6 +183,76 @@ const BARMAN: WebGameGuide = {
   controllers: true,
 };
 
+const SOLIBAR: WebGameGuide = {
+  accent: '#FFB627',
+  facts: [
+    { icon: User, key: 'table.webgame.soli.fact.players' },
+    { icon: Timer, key: 'table.webgame.soli.fact.rounds' },
+    { icon: Trophy, key: 'table.webgame.soli.fact.records' },
+  ],
+  steps: [
+    { icon: MousePointerClick, key: 'table.webgame.soli.step.tap' },
+    { icon: Pointer, key: 'table.webgame.soli.step.drag' },
+    { icon: Lightbulb, key: 'table.webgame.soli.step.hint' },
+  ],
+  rules: [
+    'table.webgame.soli.rule.goal',
+    'table.webgame.soli.rule.columns',
+    'table.webgame.soli.rule.stock',
+    'table.webgame.soli.rule.score',
+  ],
+  // jeu solo : aucune partie à rejoindre, pas de ligne « en ce moment dans le bar »
+  live: null,
+  playHint: 'table.webgame.soli.play.hint',
+};
+
+const MINED: WebGameGuide = {
+  accent: '#FF2BD6',
+  facts: [
+    { icon: Users, key: 'table.webgame.mined.fact.players' },
+    { icon: Layers, key: 'table.webgame.mined.fact.levels' },
+    { icon: Trophy, key: 'table.webgame.mined.fact.records' },
+  ],
+  steps: [
+    { icon: Layers, key: 'table.webgame.mined.step.level' },
+    { icon: Shovel, key: 'table.webgame.mined.step.dig' },
+    { icon: Flag, key: 'table.webgame.mined.step.flag' },
+    { icon: Hand, key: 'table.webgame.mined.step.mode' },
+  ],
+  rules: [
+    'table.webgame.mined.rule.first',
+    'table.webgame.mined.rule.numbers',
+    'table.webgame.mined.rule.chord',
+    'table.webgame.mined.rule.end',
+  ],
+  // jeu solo : pas de lobby réseau à interroger
+  live: null,
+  playHint: 'table.webgame.mined.play.hint',
+};
+
+const SNAKE: WebGameGuide = {
+  accent: '#33E2FF',
+  facts: [
+    { icon: Users, key: 'table.webgame.snake.fact.players' },
+    { icon: Hand, key: 'table.webgame.snake.fact.controls' },
+    { icon: Trophy, key: 'table.webgame.snake.fact.records' },
+  ],
+  steps: [
+    { icon: Layers, key: 'table.webgame.snake.step.mode' },
+    { icon: Pointer, key: 'table.webgame.snake.step.steer' },
+    { icon: Beer, key: 'table.webgame.snake.step.drink' },
+    { icon: Zap, key: 'table.webgame.snake.step.happy' },
+  ],
+  rules: [
+    'table.webgame.snake.rule.walls',
+    'table.webgame.snake.rule.speed',
+    'table.webgame.snake.rule.lemon',
+    'table.webgame.snake.rule.end',
+  ],
+  // jeu solo : pas de lobby réseau à interroger
+  live: null,  playHint: 'table.webgame.snake.play.hint',
+};
+
 /** jeu web pas encore décrit ici : l'essentiel, valable pour tous */
 const GENERIC: WebGameGuide = {
   accent: '#A664FF',
@@ -195,6 +272,9 @@ const GUIDES: Record<string, WebGameGuide> = {
   '/table/games/flappybar': FLAPPY,
   '/table/games/barinvaders': INVADERS,
   '/table/games/barman': BARMAN,
+  '/table/games/solibar': SOLIBAR,
+  '/table/games/barmined': MINED,
+  '/table/games/snakeshots': SNAKE,
 };
 
 export function webGameGuide(gameUrl: string | null | undefined): WebGameGuide {

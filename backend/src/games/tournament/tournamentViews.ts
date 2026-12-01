@@ -13,6 +13,8 @@ import { gameScore } from './swiss.js';
 import { claimsConflict } from './waves.js';
 import { TOURNAMENT_FORMATS, TOURNAMENT_GAMES } from './registry.js';
 import {
+  controllerOf,
+  groupLabel,
   poolMaxOf,
   tournamentConfigOf,
   tournamentStateOf,
@@ -61,7 +63,15 @@ export function buildTournamentPublicState(session: SessionRow): Record<string, 
   const st: TournamentState = tournamentStateOf(session);
   const players = Object.entries(st.roster)
     .sort((x, y) => x[1].seq - y[1].seq)
-    .map(([id, r]) => ({ id, pseudo: r.pseudo, status: r.status, seq: r.seq, joinedAt: ms(r.joinedAt) }));
+    .map(([id, r]) => ({
+      id,
+      pseudo: r.pseudo,
+      status: r.status,
+      seq: r.seq,
+      joinedAt: ms(r.joinedAt),
+      // Smash : la console dépend de la manette (filaire = Salon)
+      controller: cfg.game === 'smash' ? controllerOf(r) : null,
+    }));
   const current = st.rounds[st.rounds.length - 1] ?? null;
   return {
     id: session.id,
@@ -73,7 +83,8 @@ export function buildTournamentPublicState(session: SessionRow): Record<string, 
     createdAt: ms(session.created_at),
     startedAt: ms(session.started_at),
     phaseStartedAt: ms(session.phase_started_at),
-    phaseEndsAt: ms(session.phase_ends_at),
+    // salves : une fois écoulé, le compte à rebours reste affiché à 0
+    phaseEndsAt: ms(session.phase_ends_at) ?? (st.phase === 'registration' ? ms(st.countdownEndedAt ?? null) : null),
     ended: Boolean(session.ended_at),
     title: cfg.title,
     format: cfg.format,
@@ -132,6 +143,9 @@ export function buildTournamentPublicState(session: SessionRow): Record<string, 
         points: g.points,
         counts: g.counts,
         scoredAt: ms(g.scoredAt),
+        station: g.station ?? null,
+        slot: g.slot ?? null,
+        label: groupLabel(g),
         claims: (g.claims ?? []).map((c) => ({
           playerId: c.playerId,
           places: c.places,
@@ -219,6 +233,9 @@ function gmAlerts(session: SessionRow, liveInfo: Record<string, LiveGameInfo>): 
   if (st.phase === 'registration' && st.waitingForPlayers) {
     alerts.push('Compte à rebours écoulé avec moins de 2 inscrits : démarre à la main ou ajoute du temps.');
   }
+  if (st.phase === 'registration' && st.countdownEndedAt && !session.phase_ends_at) {
+    alerts.push('Compte à rebours écoulé : appuie sur « Lancer la salve » quand tout le monde est prêt.');
+  }
   if (round && st.phase === 'round') {
     if (round.waiting) {
       const pending = round.matches.some((m) => m.kind === 'normal' && (m.status === 'pending' || m.status === 'playing'));
@@ -252,7 +269,7 @@ function gmAlerts(session: SessionRow, liveInfo: Record<string, LiveGameInfo>): 
       }
       for (const g of wave.groups) {
         if (g.places || g.status !== 'playing') continue;
-        pushClaimAlert(alerts, pseudo, `le groupe ${String.fromCharCode(64 + g.board)}`, g.claims);
+        pushClaimAlert(alerts, pseudo, `le match ${groupLabel(g)}`, g.claims);
       }
     }
     if (st.phase === 'bracket' && st.bracket) {

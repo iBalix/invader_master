@@ -222,7 +222,7 @@ enchaîner les parties sans jamais quitter le jeu.
 | Chiens de garde de la dalle | `agent/tables/screen/MasterToSlaveIfNoRetroarch.ps1`, `EnsureSlaveInput.ps1` |
 | Nettoyage du verrou au démarrage | `agent/tables/edge-master.ps1` |
 | « Fermer le jeu » du back-office | `agent/scripts/close_game.ps1` |
-| Catalogue (jeu, jaquette, catégorie) | `docs/migration-059-barman.sql` |
+| Catalogue (jeu, jaquette, catégorie) | `docs/migration-066-barman.sql` |
 | Jaquette 1280x720 (WebP) | `frontend/public/covers/bar-man.webp`, générée par `scripts/barman-cover.mjs` |
 | Contrôles de la simulation | `scripts/barman-sim-check.ts` (dans `npm run lint`) |
 
@@ -230,7 +230,7 @@ enchaîner les parties sans jamais quitter le jeu.
 
 ## 8. Mise en service
 
-1. **Base** : exécuter `docs/migration-059-barman.sql` dans le SQL Editor Supabase.
+1. **Base** : exécuter `docs/migration-066-barman.sql` dans le SQL Editor Supabase.
    Le jeu est créé en « staging uniquement » : invisible au bar.
 2. **PC des tables** : `C:\INVADER\SCRIPTS` n'est **pas** synchronisé par la GPO.
    Il faut copier à la main, à l'emplacement actuel de chaque script :
