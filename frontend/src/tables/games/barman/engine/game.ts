@@ -15,7 +15,9 @@
  * Bar-Man. Tout le monde Bar-Man = coopératif ; au moins un Fantôme = versus.
  *
  * SORTIE : START maintenu EXIT_HOLD_MS sur n'importe quelle manette, à tout
- * moment. Relâcher avant annule. Aucun bouton « Quitter » nulle part.
+ * moment. Relâcher avant annule. Seule exception : un bouton tactile
+ * « Quitter » sur le LOBBY (requestExit), pour sortir sans manette. Aucun
+ * bouton pendant la partie ni sur l'écran des résultats.
  */
 
 import { MAX_PADS, type PadState } from './pads';
@@ -125,6 +127,17 @@ export class BarManGame {
     if (steps === MAX_STEPS) this.acc = 0;
     if (this.phase === 'playing' && this.sim.phase === 'over' && !this.overAt) this.overAt = now;
     if (events && !this.sim.attract) this.hooks.onEvents?.(events);
+  }
+
+  /**
+   * Sortie demandée hors manette : bouton « Quitter » du lobby, pour une table
+   * où personne n'a de manette. Refusée en pleine partie : là, seul START
+   * maintenu fait sortir.
+   */
+  requestExit(): void {
+    if (this.phase !== 'lobby' && this.phase !== 'countdown') return;
+    this.phase = 'exiting';
+    this.hooks.onExit();
   }
 
   private checkExit(pads: readonly PadState[], now: number): boolean {

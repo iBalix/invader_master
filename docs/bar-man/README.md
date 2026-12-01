@@ -22,7 +22,7 @@ Windows.
 | Écran du slave | Bascule matérielle de la dalle partagée sur l'entrée HDMI du master : même image, aucune latence |
 | Manettes | 1 à 4, branchées sur le master (là où RetroArch les attend déjà) |
 | Clavier, souris, tactile | Bloqués pendant toute la session |
-| Quitter | **START maintenu 3 secondes** sur n'importe quelle manette. Il n'existe aucun bouton Quitter |
+| Quitter | **START maintenu 3 secondes** sur n'importe quelle manette. Sans manette : bouton tactile « Quitter » sur le lobby uniquement, jamais pendant la partie |
 | Fin de partie | La dalle revient au slave, les deux écrans retournent à l'accueil |
 | Coût | Canvas 2D, aucune dépendance ajoutée, aucun appel réseau pendant la partie |
 
@@ -182,8 +182,14 @@ enchaîner les parties sans jamais quitter le jeu.
 
 ## 5. Sortie par START maintenu (3 s)
 
-- Aucun bouton « Quitter » ni « Retour menu » nulle part. Clavier, souris et
-  tactile sont bloqués (écouteurs en capture, curseur masqué).
+- **Pendant la partie et sur les résultats**, il n'y a aucun bouton « Quitter »
+  ni « Retour menu ». Clavier, souris et tactile sont bloqués (écouteurs en
+  capture, curseur masqué).
+- **Sur le lobby seulement**, un bouton tactile « Quitter » en haut à droite
+  permet de sortir sans manette. C'est le seul élément qui échappe au blocage
+  du tactile (attribut `data-barman-allow`). Il fait exactement la même sortie
+  que START maintenu. Il se touche sur la dalle du **master** : sur celle du
+  slave, l'image est celle du master, mais le tactile va au PC du slave.
 - Dès que START est tenu plus de 0,25 s, une jauge discrète apparaît en haut :
   « Maintenir START pour quitter… 3s », avec le décompte et une barre qui se
   remplit. En dessous de 0,25 s, c'est un appui normal (rejoindre), sans jauge.
