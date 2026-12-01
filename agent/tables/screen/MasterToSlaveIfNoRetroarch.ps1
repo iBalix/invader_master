@@ -1,4 +1,6 @@
-# MasterToSlaveIfNoRetroarch.ps1 - v4 du 2026-09-28 - tourne sur les MASTERS
+# MasterToSlaveIfNoRetroarch.ps1 - v5 du 2026-12-01 - tourne sur les MASTERS
+# v5 : un jeu web en duplication (Bar-Man, verrou C:\INVADER\webmirror.lock)
+#      compte comme une partie en cours, au meme titre que RetroArch.
 #
 # Filet de securite de la dalle partagee (la dalle du -2, cablee aux DEUX PC :
 # HDMI = ce master en clone, DP = le slave). Session interactive rkiosk.
@@ -82,8 +84,17 @@ function Read-Input {
     } catch { return 0 }
 }
 
+# Une partie, c'est RetroArch OU un jeu web a la manette (Bar-Man) qui tient la
+# dalle via le verrou de WebCall.ps1. Verrou de plus de 4 h = reste de
+# plantage, ignore (meme filet que le serveur).
+$WEB_MIRROR_LOCK = 'C:\INVADER\webmirror.lock'
 function Test-GameRunning {
-    return [bool](Get-Process -Name 'retroarch' -ErrorAction SilentlyContinue)
+    if (Get-Process -Name 'retroarch' -ErrorAction SilentlyContinue) { return $true }
+    if (Test-Path $WEB_MIRROR_LOCK) {
+        $age = (Get-Date) - (Get-Item $WEB_MIRROR_LOCK).LastWriteTime
+        if ($age.TotalHours -lt 4) { return $true }
+    }
+    return $false
 }
 
 # Topologie des sorties : en clone les deux moniteurs sont sous \\.\DISPLAY1.
