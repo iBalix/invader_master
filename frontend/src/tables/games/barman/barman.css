@@ -1,0 +1,69 @@
+/* Bar-Man : styles des calques DOM (lobby, résultats, jauge de sortie). */
+
+/* pas de curseur, pas de sélection, pas de geste tactile : la manette seulement */
+.barman-root {
+  cursor: none;
+  user-select: none;
+  touch-action: none;
+}
+.barman-root * {
+  cursor: none !important;
+}
+
+.barman-title {
+  font-family: 'Orbitron', 'Bebas Neue', sans-serif;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #ffd6f6;
+  text-shadow:
+    0 0 10px #ff2bd6,
+    0 0 28px #ff2bd6,
+    0 0 56px rgba(255, 43, 214, 0.55);
+}
+
+.barman-blink {
+  animation: barman-blink 1.1s steps(2, start) infinite;
+}
+@keyframes barman-blink {
+  to {
+    visibility: hidden;
+  }
+}
+
+.barman-count {
+  display: inline-block;
+  animation: barman-pop 1s ease-out infinite;
+}
+@keyframes barman-pop {
+  from {
+    transform: scale(1.25);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+/* jauge « Maintenir START » : une animation CSS, aucun rendu React par image */
+.barman-exit-fill {
+  width: 0;
+  background: linear-gradient(90deg, #ff2bd6, #33e2ff);
+  animation-name: barman-exit;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+@keyframes barman-exit {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .barman-blink,
+  .barman-count {
+    animation: none;
+  }
+}

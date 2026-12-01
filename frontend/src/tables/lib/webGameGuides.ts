@@ -18,12 +18,16 @@
  */
 
 import {
+  Beer,
   Bot,
+  Gamepad2,
   Coins,
   Crosshair,
   Eye,
   Hand,
   Layers,
+  LogOut,
+  MonitorPlay,
   Pointer,
   Repeat,
   Rocket,
@@ -55,6 +59,11 @@ export interface WebGameGuide {
   /** les règles en bref, une clé par puce */
   rules: string[];
   live: WebGameLive | null;
+  /**
+   * Jeu à la manette, joué sur le master avec duplication de l'écran sur le
+   * slave : JOUER crée un ordre de lancement au lieu de naviguer.
+   */
+  controllers?: boolean;
 }
 
 const CHESS: WebGameGuide = {
@@ -145,6 +154,28 @@ const INVADERS: WebGameGuide = {
   live: 'barinvaders',
 };
 
+const BARMAN: WebGameGuide = {
+  accent: '#FF2BD6',
+  facts: [
+    { icon: Gamepad2, key: 'table.webgame.barman.fact.players' },
+    { icon: MonitorPlay, key: 'table.webgame.barman.fact.mirror' },
+    { icon: LogOut, key: 'table.webgame.barman.fact.quit' },
+  ],
+  steps: [
+    { icon: Gamepad2, key: 'table.webgame.barman.step.join' },
+    { icon: Users, key: 'table.webgame.barman.step.mode' },
+    { icon: Beer, key: 'table.webgame.barman.step.play' },
+  ],
+  rules: [
+    'table.webgame.barman.rule.glasses',
+    'table.webgame.barman.rule.pints',
+    'table.webgame.barman.rule.coop',
+    'table.webgame.barman.rule.versus',
+  ],
+  live: null,
+  controllers: true,
+};
+
 /** jeu web pas encore décrit ici : l'essentiel, valable pour tous */
 const GENERIC: WebGameGuide = {
   accent: '#A664FF',
@@ -163,6 +194,7 @@ const GUIDES: Record<string, WebGameGuide> = {
   '/table/games/blackjack': BLACKJACK,
   '/table/games/flappybar': FLAPPY,
   '/table/games/barinvaders': INVADERS,
+  '/table/games/barman': BARMAN,
 };
 
 export function webGameGuide(gameUrl: string | null | undefined): WebGameGuide {
