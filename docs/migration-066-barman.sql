@@ -1,4 +1,4 @@
--- Migration 059 : Bar-Man au catalogue des jeux des tables
+-- Migration 066 : Bar-Man au catalogue des jeux des tables
 --
 -- PREREQUIS : migrations 053/054 (catalogue games, game_images,
 --   game_category_games) et 058 (colonne games.staging_only).
@@ -34,7 +34,7 @@ SELECT
   'La chasse au verre', 'The glass chase',
   'Labyrinthe néon à la manette, de 1 à 4 joueurs : videz tous les verres sans vous faire attraper par les Spiritueux, et buvez une pinte pour les chasser à votre tour. En coop tous ensemble, ou en versus : certains jouent les Fantômes. Les deux écrans de la table affichent la partie.',
   'Neon maze with controllers, 1 to 4 players: drink every glass without getting caught by the Spirits, and down a pint to chase them in turn. Co-op all together, or versus: some players are the Ghosts. Both screens of the table show the game.',
-  NULL, NULL, ARRAY['Table']::TEXT[], 14, 4, ARRAY['1', '2', '3', '4']::TEXT[],
+  NULL, NULL, ARRAY['Table']::TEXT[], 17, 4, ARRAY['1', '2', '3', '4']::TEXT[],
   'web', '/table/games/barman', '/covers/bar-man.webp', false, true
 WHERE NOT EXISTS (
   SELECT 1 FROM public.games WHERE game_type = 'web' AND game_url = '/table/games/barman'
