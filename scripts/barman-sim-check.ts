@@ -4,7 +4,9 @@
  *   npx tsx scripts/barman-sim-check.ts
  *
  * 1. Labyrinthe : toutes les cases praticables sont reliées, aucune impasse,
- *    symétrie gauche/droite, nombre de verres et de pintes.
+ *    AUCUN « pont » (couloir dont la coupure isolerait une zone : un recoin à
+ *    une seule entrée, donc un cul-de-sac même sans case en bout de ligne),
+ *    aucun pilier isolé, symétrie gauche/droite, verres et pintes.
  * 2. Coop à 4 : des bots (plus court chemin vers le verre le plus proche)
  *    jouent ; on vérifie qu'aucune entité ne sort des couloirs, que les
  *    niveaux se vident et que la partie finit proprement.
@@ -90,6 +92,59 @@ console.log('1. Labyrinthe');
     }
   }
   check(seen.size === total, `cases reliées : ${seen.size}/${total}`);
+
+  // ponts (Tarjan) : une arête dont la coupure déconnecte = recoin à une seule entrée
+  const key = (x: number, y: number) => y * MAZE_W + wrapX(x);
+  const disc = new Map<number, number>();
+  const low = new Map<number, number>();
+  let clock = 0;
+  const bridges: string[] = [];
+  const neighbours = (i: number): number[] => {
+    const x = i % MAZE_W;
+    const y = Math.floor(i / MAZE_W);
+    const out: number[] = [];
+    for (let d = 1; d <= 4; d += 1) if (openForPlayer(x + DX[d], y + DY[d])) out.push(key(x + DX[d], y + DY[d]));
+    return [...new Set(out)];
+  };
+  const stack: Array<[number, number, number]> = [[start, -1, 0]];
+  disc.set(start, clock);
+  low.set(start, clock);
+  clock += 1;
+  while (stack.length) {
+    const top = stack[stack.length - 1];
+    const [u, parent, i] = top;
+    const nb = neighbours(u);
+    if (i < nb.length) {
+      top[2] += 1;
+      const v = nb[i];
+      if (v === parent) continue;
+      if (!disc.has(v)) {
+        disc.set(v, clock);
+        low.set(v, clock);
+        clock += 1;
+        stack.push([v, u, 0]);
+      } else low.set(u, Math.min(low.get(u) as number, disc.get(v) as number));
+    } else {
+      stack.pop();
+      if (parent >= 0) {
+        low.set(parent, Math.min(low.get(parent) as number, low.get(u) as number));
+        if ((low.get(u) as number) > (disc.get(parent) as number)) bridges.push(`(${parent % MAZE_W},${Math.floor(parent / MAZE_W)})`);
+      }
+    }
+  }
+  check(bridges.length === 0, `aucun recoin à une seule entrée (ponts : ${bridges.length}${bridges.length ? ' ' + bridges.slice(0, 5).join(' ') : ''})`);
+
+  // pilier isolé : un mur seul au milieu des couloirs, disgracieux et source de mini-boucles
+  let isolated = 0;
+  for (let y = 1; y < MAZE_H - 1; y += 1) {
+    for (let x = 1; x < MAZE_W - 1; x += 1) {
+      if (MAZE.tiles[y * MAZE_W + x] !== 0) continue;
+      let walls = 0;
+      for (let d = 1; d <= 4; d += 1) if (MAZE.tiles[(y + DY[d]) * MAZE_W + x + DX[d]] === 0) walls += 1;
+      if (walls === 0) isolated += 1;
+    }
+  }
+  check(isolated === 0, `aucun pilier isolé (${isolated})`);
   check(dead === 0, `aucune impasse (${dead})`);
   check(mirror, 'symétrie gauche/droite');
   check(pints === 4, `4 pintes (${pints})`);

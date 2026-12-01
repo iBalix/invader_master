@@ -12,6 +12,7 @@
  */
 
 import {
+  PLAYER_SPAWNS,
   ITEM_GLASS,
   ITEM_PINT,
   MAZE_H,
@@ -43,11 +44,11 @@ import {
   SPIRIT_NAMES,
   WALL_COLORS,
 } from '../art/palette';
-import { GLASS_SIZE, PINT_SIZE, SPRITE, barManSprite, glassSprite, pintSprite, spiritSprite } from '../art/sprites';
+import { GLASS_SIZE, PINT_SIZE, barManSprite, glassSprite, pintSprite, spiritSprite } from '../art/sprites';
 
 export const VIEW_W = 1920;
 export const VIEW_H = 1080;
-export const TILE = 48;
+export const TILE = 40;
 export const MAZE_PX_W = MAZE_W * TILE;
 export const MAZE_PX_H = MAZE_H * TILE;
 export const MAZE_X = Math.round((VIEW_W - MAZE_PX_W) / 2);
@@ -55,6 +56,10 @@ export const MAZE_Y = 140;
 
 const SIDE_W = MAZE_X - 24;
 const DEATH_FRAMES = 70;
+/** taille affichée des personnages : un peu plus large qu'un couloir, comme sur borne */
+const CHAR_SIZE = Math.round(TILE * 1.45);
+/** cycle de la bouche de Bar-Man : ouverte, mi-close, fermée, mi-close */
+const MOUTH_CYCLE = [0, 1, 2, 1];
 
 type Canvas = HTMLCanvasElement;
 
@@ -263,7 +268,7 @@ export class BarManView {
       if (s.items[i] !== ITEM_PINT) continue;
       const cx = MAZE_X + (i % MAZE_W) * TILE + TILE / 2;
       const cy = MAZE_Y + Math.floor(i / MAZE_W) * TILE + TILE / 2;
-      const size = PINT_SIZE * pulse;
+      const size = PINT_SIZE * (TILE / 48) * pulse;
       ctx.drawImage(pint, cx - size / 2, cy - size / 2, size, size);
     }
 
@@ -289,9 +294,9 @@ export class BarManView {
     const x = MAZE_X + moverX(b.m) * TILE + TILE / 2;
     const y = MAZE_Y + moverY(b.m) * TILE + TILE / 2;
     const moving = b.m.dir !== D_NONE;
-    const frame = moving ? Math.floor(s.frame / 8) % 2 : 0;
+    const frame = moving ? MOUTH_CYCLE[Math.floor(s.frame / 4) % MOUTH_CYCLE.length] : 0;
     const sprite = barManSprite(color, b.facing, frame);
-    const size = SPRITE * 0.86;
+    const size = CHAR_SIZE;
     ctx.save();
     ctx.translate(x, y - (moving ? Math.abs(Math.sin(s.frame / 5)) * 2 : 0));
     if (b.state === 'dead') {
@@ -305,12 +310,23 @@ export class BarManView {
       ctx.globalAlpha = 1 - p * 0.6;
     } else {
       // il se penche dans le sens de la marche
-      if (b.facing === 2) ctx.rotate(-0.12);
-      else if (b.facing === 4) ctx.rotate(0.12);
+      if (b.facing === 2) ctx.rotate(-0.1);
+      else if (b.facing === 4) ctx.rotate(0.1);
       if (s.frame < b.invulnUntil && Math.floor(s.frame / 6) % 2 === 0) ctx.globalAlpha = 0.35;
     }
     ctx.drawImage(sprite, -size / 2, -size / 2 - 2, size, size);
     ctx.restore();
+    if (b.state === 'alive' && !s.attract) {
+      // étiquette du joueur : chacun repère SON Bar-Man d'un coup d'œil
+      ctx.save();
+      ctx.font = `12px ${FONT_PIXEL}`;
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(5,3,16,0.75)';
+      ctx.fillRect(x - 17, y - size / 2 - 19, 34, 17);
+      ctx.fillStyle = color;
+      ctx.fillText(PLAYER_NAMES[b.slot], x, y - size / 2 - 6);
+      ctx.restore();
+    }
   }
 
   private drawSpirit(s: SimState, sp: Spirit): void {
@@ -326,7 +342,7 @@ export class BarManView {
       variant = left < 2 * FPS && Math.floor(s.frame / 10) % 2 === 0 ? 'flash' : 'fright';
     }
     const sprite = spiritSprite(sp.kind, spiritLook(sp), variant, frame);
-    const size = SPRITE * 0.86;
+    const size = CHAR_SIZE;
     ctx.drawImage(sprite, x - size / 2, y - size / 2 - 2, size, size);
     if (sp.pilot !== null && variant !== 'eyes') {
       // Spiritueux piloté : la couleur et le nom du joueur au-dessus
@@ -338,7 +354,7 @@ export class BarManView {
       ctx.strokeStyle = PLAYER_COLORS[sp.pilot];
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.ellipse(x, y + size / 2 - 6, 18, 5, 0, 0, Math.PI * 2);
+      ctx.ellipse(x, y + size / 2 - 4, 16, 4.5, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
@@ -375,7 +391,7 @@ export class BarManView {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const x = MAZE_X + MAZE_PX_W / 2;
-    const y = MAZE_Y + 11 * TILE + TILE / 2;
+    const y = MAZE_Y + PLAYER_SPAWNS[0].y * TILE + TILE / 2;
     ctx.fillStyle = 'rgba(5,3,16,0.8)';
     ctx.fillRect(x - 330, y - 34, 660, 68);
     ctx.fillStyle = color;

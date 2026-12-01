@@ -37,6 +37,7 @@ import {
   MAZE_W,
   PLAYER_SPAWNS,
   SCATTER_CORNERS,
+  TUNNEL_Y,
   openForGhost,
   openForPlayer,
   wrapX,
@@ -210,7 +211,7 @@ function wrapDelta(a: number, b: number): number {
 }
 
 function inTunnel(m: Mover): boolean {
-  return m.ty === 9 && (m.tx <= 5 || m.tx >= MAZE_W - 6);
+  return m.ty === TUNNEL_Y && (m.tx <= 5 || m.tx >= MAZE_W - 6);
 }
 
 /**
