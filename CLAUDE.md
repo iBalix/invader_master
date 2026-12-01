@@ -76,6 +76,10 @@ Il y a **2 dépôts/dossiers liés** qu'il ne faut pas confondre :
   laquelle les manettes sont branchées) et `TABLExx-2` (slave). La liste
   faisant foi est la table `table_devices`.
 - Pages : `HomePage`, `MenuPage`, `GamesPage`, `ScreensaverPage`, `InGamePage`, `SetupPage`
+- Jeux web maison dans `tables/games/` : tactiles et un par dalle, SAUF
+  **Bar-Man** (`games/barman`). Il se joue à la manette sur le master, la dalle
+  du slave dupliquant son image, et se lance par ordre de lancement comme un
+  émulateur. Cf. `docs/bar-man/README.md`.
 - État local via Zustand (cf. `tables/store/`)
 
 ### Agent Windows (`agent/`)
