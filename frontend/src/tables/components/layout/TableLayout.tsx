@@ -58,6 +58,7 @@ function getRouteKind(pathname: string): RouteKind {
   if (pathname.startsWith('/table/games/blackjack/')) return 'fullscreen';
   if (pathname.startsWith('/table/games/flappybar/')) return 'fullscreen';
   if (pathname.startsWith('/table/games/barinvaders/')) return 'fullscreen';
+  if (pathname.startsWith('/table/games/slitherbar/')) return 'fullscreen';
   if (pathname.startsWith('/table/setup')) return 'setup';
   return 'sub';
 }

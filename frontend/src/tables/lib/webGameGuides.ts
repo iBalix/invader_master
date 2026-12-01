@@ -22,6 +22,7 @@ import {
   Coins,
   Crosshair,
   Eye,
+  Gamepad2,
   Hand,
   Layers,
   Pointer,
@@ -37,7 +38,7 @@ import {
 } from 'lucide-react';
 
 /** lobby interrogé pour la ligne « en ce moment dans le bar » */
-export type WebGameLive = 'chess' | 'blackjack' | 'flappybar' | 'barinvaders';
+export type WebGameLive = 'chess' | 'blackjack' | 'flappybar' | 'barinvaders' | 'slitherbar';
 
 export interface WebGameGuideItem {
   icon: LucideIcon;
@@ -145,6 +146,28 @@ const INVADERS: WebGameGuide = {
   live: 'barinvaders',
 };
 
+const SLITHER: WebGameGuide = {
+  accent: '#33E2FF',
+  facts: [
+    { icon: Users, key: 'table.webgame.slither.fact.players' },
+    { icon: Gamepad2, key: 'table.webgame.slither.fact.controls' },
+    { icon: Trophy, key: 'table.webgame.slither.fact.records' },
+  ],
+  steps: [
+    { icon: Swords, key: 'table.webgame.slither.step.arena' },
+    { icon: Pointer, key: 'table.webgame.slither.step.steer' },
+    { icon: Zap, key: 'table.webgame.slither.step.boost' },
+    { icon: Eye, key: 'table.webgame.slither.step.radar' },
+  ],
+  rules: [
+    'table.webgame.slither.rule.orbs',
+    'table.webgame.slither.rule.crash',
+    'table.webgame.slither.rule.boost',
+    'table.webgame.slither.rule.border',
+  ],
+  live: 'slitherbar',
+};
+
 /** jeu web pas encore décrit ici : l'essentiel, valable pour tous */
 const GENERIC: WebGameGuide = {
   accent: '#A664FF',
@@ -163,6 +186,7 @@ const GUIDES: Record<string, WebGameGuide> = {
   '/table/games/blackjack': BLACKJACK,
   '/table/games/flappybar': FLAPPY,
   '/table/games/barinvaders': INVADERS,
+  '/table/games/slitherbar': SLITHER,
 };
 
 export function webGameGuide(gameUrl: string | null | undefined): WebGameGuide {
