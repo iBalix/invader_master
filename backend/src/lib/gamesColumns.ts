@@ -17,53 +17,49 @@
 import { IS_STAGING } from '../config/runtime.js';
 import { supabaseAdmin } from '../config/supabase.js';
 
-let colonneActiveVue = false;
-/** un seul avertissement : les tables interrogent ces routes en boucle */
-let absenceSignalee = false;
+/** colonnes vues presentes ("table.colonne") : seul le succes est memorise */
+const colonnesVues = new Set<string>();
+/** un seul avertissement par colonne : les tables interrogent ces routes en boucle */
+const absencesSignalees = new Set<string>();
+
+async function colonnePresente(table: string, colonne: string, migration: string): Promise<boolean> {
+  const cle = `${table}.${colonne}`;
+  if (colonnesVues.has(cle)) return true;
+  const { error } = await supabaseAdmin.from(table).select(colonne).limit(1);
+  if (error) {
+    if (!absencesSignalees.has(cle)) {
+      absencesSignalees.add(cle);
+      console.warn(`[games] colonne ${cle} absente, option ignoree. Appliquer docs/${migration}.`);
+    }
+    return false;
+  }
+  colonnesVues.add(cle);
+  return true;
+}
 
 /**
  * La colonne games.active existe-t-elle deja ?
  * false tant que docs/migration-050-games-v2-active.sql n'est pas appliquee
  * (ou sur erreur passagere : on prefere tout afficher plutot que rien).
  */
-export async function colonneActivePresente(): Promise<boolean> {
-  if (colonneActiveVue) return true;
-  const { error } = await supabaseAdmin.from('games').select('active').limit(1);
-  if (error) {
-    if (!absenceSignalee) {
-      absenceSignalee = true;
-      console.warn(
-        '[games] colonne active absente, filtre actif/inactif ignore. Appliquer docs/migration-050-games-v2-active.sql.',
-      );
-    }
-    return false;
-  }
-  colonneActiveVue = true;
-  return true;
+export function colonneActivePresente(): Promise<boolean> {
+  return colonnePresente('games', 'active', 'migration-050-games-v2-active.sql');
 }
-
-let colonneStagingVue = false;
-let absenceStagingSignalee = false;
 
 /**
  * La colonne games.staging_only existe-t-elle deja ?
- * Meme sonde que colonneActivePresente : seul le succes est memorise.
  * false tant que docs/migration-058-games-staging-only.sql n'est pas appliquee.
  */
-export async function colonneStagingOnlyPresente(): Promise<boolean> {
-  if (colonneStagingVue) return true;
-  const { error } = await supabaseAdmin.from('games').select('staging_only').limit(1);
-  if (error) {
-    if (!absenceStagingSignalee) {
-      absenceStagingSignalee = true;
-      console.warn(
-        '[games] colonne staging_only absente, option "staging uniquement" ignoree. Appliquer docs/migration-058-games-staging-only.sql.',
-      );
-    }
-    return false;
-  }
-  colonneStagingVue = true;
-  return true;
+export function colonneStagingOnlyPresente(): Promise<boolean> {
+  return colonnePresente('games', 'staging_only', 'migration-058-games-staging-only.sql');
+}
+
+/**
+ * Les colonnes game_categories.active et .staging_only existent-elles ?
+ * Ajoutees ensemble par docs/migration-059-game-categories-visibilite.sql.
+ */
+export function colonnesVisibiliteCategoriesPresentes(): Promise<boolean> {
+  return colonnePresente('game_categories', 'staging_only', 'migration-059-game-categories-visibilite.sql');
 }
 
 /**
@@ -80,12 +76,40 @@ export async function colonneStagingOnlyPresente(): Promise<boolean> {
 export async function reglerVisibilite(fields: Record<string, unknown>): Promise<void> {
   if (!(await colonneStagingOnlyPresente())) {
     delete fields.staging_only;
-  } else if (fields.staging_only === true) {
-    fields.active = false;
-  } else if (fields.active === true) {
-    fields.staging_only = false;
+  } else {
+    exclureActifEtStaging(fields);
   }
   if (!(await colonneActivePresente())) delete fields.active;
+}
+
+/** Meme regle pour une categorie de jeux (migration 059). */
+export async function reglerVisibiliteCategorie(fields: Record<string, unknown>): Promise<void> {
+  if (!(await colonnesVisibiliteCategoriesPresentes())) {
+    delete fields.active;
+    delete fields.staging_only;
+    return;
+  }
+  exclureActifEtStaging(fields);
+}
+
+function exclureActifEtStaging(fields: Record<string, unknown>): void {
+  if (fields.staging_only === true) fields.active = false;
+  else if (fields.active === true) fields.staging_only = false;
+}
+
+/**
+ * Normalise les booleens active / staging_only d'un corps de requete : on
+ * tolere 'true'/'false' et 1/0, toute autre valeur est retiree plutot que de
+ * laisser PostgREST repondre un 500 opaque.
+ */
+export function normaliserDrapeaux(out: Record<string, unknown>): void {
+  for (const flag of ['active', 'staging_only'] as const) {
+    if (!(flag in out)) continue;
+    const v = out[flag];
+    if (v === true || v === 'true' || v === 1) out[flag] = true;
+    else if (v === false || v === 'false' || v === 0) out[flag] = false;
+    else delete out[flag];
+  }
 }
 
 /**
@@ -111,3 +135,12 @@ export async function filtreVisibiliteJeux(): Promise<FiltreVisibiliteJeux> {
 
 /** Expression PostgREST du filtre 'actifs-ou-staging', a passer a .or(). */
 export const OR_ACTIFS_OU_STAGING = 'active.eq.true,staging_only.eq.true';
+
+/**
+ * Meme filtre pour les categories de jeux (migration 059). 'aucun' tant que
+ * les colonnes manquent : toutes les categories restent visibles.
+ */
+export async function filtreVisibiliteCategories(): Promise<FiltreVisibiliteJeux> {
+  if (!(await colonnesVisibiliteCategoriesPresentes())) return 'aucun';
+  return IS_STAGING ? 'actifs-ou-staging' : 'actifs';
+}
