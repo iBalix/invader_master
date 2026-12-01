@@ -28,7 +28,8 @@
 import type { IncomingMessage } from 'http';
 import { WebSocket, WebSocketServer, type RawData } from 'ws';
 import { findPlayerByToken, loadSession } from '../games/engine.js';
-import { bestRecord, rankOf, upsertRecord } from '../games/records.js';
+import { supabaseAdmin } from '../config/supabase.js';
+import { bestRecord, upsertRecord } from '../games/records.js';
 import { broadcastTopic } from '../games/realtime.js';
 import { Arena, type DeathEvent, type Slot } from '../games/slitherbar/arena.js';
 import { isSlitherEnded, seatedPlayer, touchSlitherArena } from '../games/slitherbar/slitherFlow.js';
@@ -224,6 +225,17 @@ function onDeath(room: Room, death: DeathEvent): void {
   });
   for (const conn of connsOf(room, slot.id)) send(conn.ws, payload);
   if (death.score > SL.START_SCORE) void saveRecord(room, slot, death);
+}
+
+/** rang d'un score au classement du bar : 1 + pseudos strictement meilleurs */
+async function rankOf(mode: string, score: number): Promise<number> {
+  const { count, error } = await supabaseAdmin
+    .from('game_records')
+    .select('id', { count: 'exact', head: true })
+    .eq('mode', mode)
+    .gt('score', score);
+  if (error) throw error;
+  return (count ?? 0) + 1;
 }
 
 /** record du bar : une ligne par pseudo, sa meilleure partie (game_records) */
