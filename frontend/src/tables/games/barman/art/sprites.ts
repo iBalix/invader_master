@@ -3,7 +3,8 @@
  * cache dans de petits canvas hors écran. Le halo néon (shadowBlur) coûte cher
  * en Canvas 2D : il n'est calculé QU'UNE fois par sprite, jamais à l'image.
  *
- *   - Bar-Man : un shaker de barman à moustache et nœud papillon ;
+ *   - Bar-Man : une tête ronde de barman (toque, moustache, nœud papillon)
+ *     dont la bouche s'ouvre et se ferme ;
  *   - Spiritueux : des bouteilles hantées (bouchon, étiquette, gouttes) ;
  *   - verre : un mini verre à shot ambré (la pac-gomme) ;
  *   - pinte : une chope mousseuse (la super pac-gomme).
@@ -68,76 +69,106 @@ function eyes(ctx: CanvasRenderingContext2D, cx: number, cy: number, gap: number
 
 // ------------------------------------------------------------------ Bar-Man
 
-/** shaker de barman, `frame` 0/1 pour la moustache qui frétille */
+/** ouverture de la bouche selon l'image d'animation (0 = grande ouverte) */
+export const BARMAN_FRAMES = 3;
+const MOUTH_OPEN = [1, 0.5, 0.08];
+
+/**
+ * Bar-Man : une grosse tête ronde de barman, bien distincte des bouteilles des
+ * Spiritueux. Liseré blanc lumineux, toque de barman, grands yeux qui
+ * regardent où il va, moustache en guidon, nœud papillon, et une bouche qui
+ * s'ouvre et se ferme quand il avance (il boit les verres).
+ */
 function paintBarMan(ctx: CanvasRenderingContext2D, color: string, facing: Dir, frame: number): void {
   const cx = SPRITE / 2;
-  const top = 14;
+  const cy = SPRITE / 2 + 2;
+  const r = 23;
+  const dx = facing === D_LEFT ? -1 : facing === D_RIGHT ? 1 : 0;
+  const dy = facing === D_UP ? -1 : facing === D_DOWN ? 1 : 0;
+
+  // tête : halo de la couleur du joueur + liseré blanc, lisible de loin
   ctx.save();
   ctx.shadowColor = color;
-  ctx.shadowBlur = 14;
-  // corps : un shaker qui s'évase vers le bas
-  const grad = ctx.createLinearGradient(0, top, 0, top + 46);
-  grad.addColorStop(0, shade(color, 1.15));
-  grad.addColorStop(1, shade(color, 0.62));
+  ctx.shadowBlur = 18;
+  const grad = ctx.createRadialGradient(cx - 8, cy - 10, 4, cx, cy, r);
+  grad.addColorStop(0, shade(color, 1.35));
+  grad.addColorStop(0.6, color);
+  grad.addColorStop(1, shade(color, 0.6));
   ctx.fillStyle = grad;
   ctx.beginPath();
-  ctx.moveTo(cx - 14, top + 10);
-  ctx.lineTo(cx + 14, top + 10);
-  ctx.quadraticCurveTo(cx + 20, top + 30, cx + 19, top + 44);
-  ctx.quadraticCurveTo(cx, top + 48, cx - 19, top + 44);
-  ctx.quadraticCurveTo(cx - 20, top + 30, cx - 14, top + 10);
-  ctx.closePath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
-
-  // couvercle chromé et son bouchon
-  ctx.fillStyle = '#dfe6ff';
-  roundRect(ctx, cx - 13, top + 2, 26, 10, 4);
-  ctx.fill();
-  ctx.fillStyle = '#b8c2e8';
-  roundRect(ctx, cx - 5, top - 4, 10, 7, 3);
-  ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.55)';
-  ctx.fillRect(cx - 10, top + 4, 6, 2);
-
-  // reflet du métal
-  ctx.fillStyle = 'rgba(255,255,255,0.28)';
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.ellipse(cx - 10, top + 28, 2.5, 9, 0.1, 0, Math.PI * 2);
-  ctx.fill();
-
-  // visage
-  const faceY = top + 21;
-  eyes(ctx, cx, faceY, 6, 4.2, 5, facing === D_NONE ? D_DOWN : facing);
-
-  // moustache en guidon
-  const tip = frame === 0 ? -3 : 1;
-  ctx.strokeStyle = '#3a1c0c';
-  ctx.lineWidth = 3.2;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(cx, faceY + 8);
-  ctx.quadraticCurveTo(cx - 6, faceY + 13, cx - 11, faceY + 8 + tip);
-  ctx.moveTo(cx, faceY + 8);
-  ctx.quadraticCurveTo(cx + 6, faceY + 13, cx + 11, faceY + 8 + tip);
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
   ctx.stroke();
 
-  // nœud papillon
-  const by = top + 39;
+  // toque de barman, penchée
+  ctx.save();
+  ctx.translate(cx + 3, cy - r + 2);
+  ctx.rotate(0.18);
+  ctx.fillStyle = '#ffffff';
+  roundRect(ctx, -12, -9, 24, 11, 4);
+  ctx.fill();
+  ctx.fillStyle = shade(color, 0.55);
+  ctx.fillRect(-12, -1, 24, 3);
+  ctx.restore();
+
+  // yeux : ils regardent dans le sens de la marche
+  eyes(ctx, cx + dx * 4, cy - 6 + dy * 2, 7.5, 5.2, 6.2, facing === D_NONE ? D_DOWN : facing);
+
+  // bouche qui s'ouvre et se ferme
+  const open = MOUTH_OPEN[frame % BARMAN_FRAMES];
+  const mx = cx + dx * 6;
+  const my = cy + 10 + dy * 1.5;
+  const mw = 10;
+  const mh = 1.5 + 8 * open;
+  ctx.fillStyle = '#2a0614';
+  ctx.beginPath();
+  ctx.ellipse(mx, my, mw, mh, 0, 0, Math.PI * 2);
+  ctx.fill();
+  if (open > 0.3) {
+    ctx.fillStyle = '#ff6f91';
+    ctx.beginPath();
+    ctx.ellipse(mx, my + mh * 0.45, mw * 0.6, mh * 0.45, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(mx - mw * 0.6, my - mh + 0.5, mw * 1.2, 2.5);
+  }
+
+  // moustache en guidon, posée sur la bouche
+  ctx.strokeStyle = '#3a1c0c';
+  ctx.lineWidth = 3.4;
+  ctx.lineCap = 'round';
+  const ty = my - mh - 1;
+  ctx.beginPath();
+  ctx.moveTo(mx, ty);
+  ctx.quadraticCurveTo(mx - 7, ty + 4, mx - 13, ty - 3);
+  ctx.moveTo(mx, ty);
+  ctx.quadraticCurveTo(mx + 7, ty + 4, mx + 13, ty - 3);
+  ctx.stroke();
+
+  // nœud papillon sous le menton
+  const by = cy + r + 1;
   ctx.fillStyle = '#14061f';
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(cx, by);
-  ctx.lineTo(cx - 8, by - 4);
-  ctx.lineTo(cx - 8, by + 4);
+  ctx.lineTo(cx - 10, by - 5);
+  ctx.lineTo(cx - 10, by + 5);
   ctx.closePath();
   ctx.moveTo(cx, by);
-  ctx.lineTo(cx + 8, by - 4);
-  ctx.lineTo(cx + 8, by + 4);
+  ctx.lineTo(cx + 10, by - 5);
+  ctx.lineTo(cx + 10, by + 5);
   ctx.closePath();
   ctx.fill();
+  ctx.stroke();
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
-  ctx.arc(cx, by, 2, 0, Math.PI * 2);
+  ctx.arc(cx, by, 2.4, 0, Math.PI * 2);
   ctx.fill();
 }
 
@@ -332,8 +363,7 @@ export function pintSprite(): Canvas {
 export function warmSprites(playerColors: readonly string[]): void {
   for (const color of playerColors) {
     for (const d of [D_NONE, D_UP, D_LEFT, D_DOWN, D_RIGHT] as Dir[]) {
-      barManSprite(color, d, 0);
-      barManSprite(color, d, 1);
+      for (let f = 0; f < BARMAN_FRAMES; f += 1) barManSprite(color, d, f);
     }
   }
   for (let kind = 0; kind < 4; kind += 1) {

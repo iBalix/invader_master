@@ -1,9 +1,13 @@
 /**
- * Labyrinthe de Bar-Man : 31 x 19 cases, au format paysage de la dalle.
+ * Labyrinthe de Bar-Man : 37 x 23 cases (40 px), au format paysage de la dalle.
  *
- * Tracé original, généré sous contraintes puis figé ici (treillis de piliers
- * fusionnés, symétrie gauche/droite, AUCUNE impasse, tout connexe) : la poursuite
- * reste lisible et personne ne se fait coincer au fond d'un cul-de-sac.
+ * Tracé original, généré sous contraintes puis figé ici : treillis de piliers
+ * fusionnés, symétrie gauche/droite, tout connexe, AUCUN pilier isolé et
+ * AUCUN cul-de-sac. « Aucun cul-de-sac » se vérifie ici au sens fort : pas de
+ * case à une seule sortie, mais surtout pas de « pont », c'est-à-dire de
+ * couloir dont la coupure isolerait une zone. Chaque recoin du labyrinthe a
+ * donc au moins deux entrées : impossible de s'y faire enfermer par un
+ * Spiritueux. Contrôlé par scripts/barman-sim-check.ts.
  *
  *   #  mur néon
  *   .  verre (pac-gomme, 10 pts)
@@ -12,32 +16,36 @@
  *   C  la cave : maison des Spiritueux
  *   -  le comptoir : porte de la cave, franchissable par les Spiritueux seulement
  *
- * La ligne 9 est un tunnel : sortir à gauche fait réapparaître à droite.
+ * La ligne TUNNEL_Y est un tunnel : sortir à gauche fait réapparaître à droite.
  */
 
-export const MAZE_W = 31;
-export const MAZE_H = 19;
+export const MAZE_W = 37;
+export const MAZE_H = 23;
 
 const LAYOUT: readonly string[] = [
-  '###############################',
-  '#o..#...#.............#...#..o#',
-  '#.#.#.#.#.###########.#.#.#.#.#',
-  '#...#.#.#...#.....#...#.#.#...#',
-  '#.###.#.###.#.###.#.###.#.###.#',
-  '#.#...#.....#.....#.....#...#.#',
-  '#.#.#.#.#######.#######.#.#.#.#',
-  '#.....#...#.........#...#.....#',
-  '#########.#.###-###.#.#########',
-  '     .....#.#CCCCC#.#.....     ',
-  '#.#####.###.#######.###.#####.#',
-  '#.....#.................#.....#',
-  '#####.#######.###.#######.#####',
-  '#...#.#.....#.....#.....#.#...#',
-  '#.#.#.#.###.###.###.###.#.#.#.#',
-  '#.#...#...#...#.#...#...#...#.#',
-  '#.#######.#.#.#.#.#.#.#######.#',
-  '#o........#.........#........o#',
-  '###############################',
+  '#####################################',
+  '#o..#.............#.............#..o#',
+  '#.#.#.#######.###.#.###.#######.#.#.#',
+  '#.#.........#.....#.....#.........#.#',
+  '#.#########.###.#####.###.#########.#',
+  '#...#.......#.....#.....#.......#...#',
+  '#.#.#.###.###.###.#.###.###.###.#.#.#',
+  '#.#.....#...#...........#...#.....#.#',
+  '#.#.#.#.###.#############.###.#.#.#.#',
+  '#...#.#.#...#...........#...#.#.#...#',
+  '#####.#.#.###.####-####.###.#.#.#####',
+  '     ...#.....#CCCCCCC#.....#...     ',
+  '###.#########.#########.#########.###',
+  '#...#...#...#...........#...#...#...#',
+  '#.###.#.#.#.#############.#.#.#.###.#',
+  '#.....#.#.#.....#...#.....#.#.#.....#',
+  '#.#####.#.###.#.#.#.#.#.###.#.#####.#',
+  '#.....#.#.....#.#.#.#.#.....#.#.....#',
+  '#####.#.#.#####.#.#.#.#####.#.#.#####',
+  '#.........#...#.#.#.#.#...#.........#',
+  '#.###.#.###.#.#.#.#.#.#.#.###.#.###.#',
+  '#o....#.....#.....#.....#.....#....o#',
+  '#####################################',
 ];
 
 export const TILE_WALL = 0;
@@ -49,30 +57,32 @@ export const ITEM_NONE = 0;
 export const ITEM_GLASS = 1;
 export const ITEM_PINT = 2;
 
+/** ligne du tunnel (et de la cave) */
+export const TUNNEL_Y = 11;
 /** sortie de la cave, juste au-dessus du comptoir */
-export const CAVE_EXIT = { x: 15, y: 7 } as const;
+export const CAVE_EXIT = { x: 18, y: 9 } as const;
 /** cœur de la cave, là où un Spiritueux mangé revient se reformer */
-export const CAVE_CENTER = { x: 15, y: 9 } as const;
+export const CAVE_CENTER = { x: 18, y: 11 } as const;
 /** places d'attente dans la cave */
 export const CAVE_SLOTS: ReadonlyArray<{ x: number; y: number }> = [
-  { x: 15, y: 9 },
-  { x: 13, y: 9 },
-  { x: 17, y: 9 },
-  { x: 14, y: 9 },
+  { x: 18, y: 11 },
+  { x: 16, y: 11 },
+  { x: 20, y: 11 },
+  { x: 17, y: 11 },
 ];
 /** départ des Bar-Men : le long couloir sous la cave */
 export const PLAYER_SPAWNS: ReadonlyArray<{ x: number; y: number }> = [
-  { x: 14, y: 11 },
-  { x: 16, y: 11 },
-  { x: 12, y: 11 },
-  { x: 18, y: 11 },
+  { x: 17, y: 13 },
+  { x: 19, y: 13 },
+  { x: 15, y: 13 },
+  { x: 21, y: 13 },
 ];
 /** coins visés par les Spiritueux en phase de dispersion */
 export const SCATTER_CORNERS: ReadonlyArray<{ x: number; y: number }> = [
-  { x: 29, y: 1 },
+  { x: 35, y: 1 },
   { x: 1, y: 1 },
-  { x: 29, y: 17 },
-  { x: 1, y: 17 },
+  { x: 35, y: 21 },
+  { x: 1, y: 21 },
 ];
 
 export interface MazeData {

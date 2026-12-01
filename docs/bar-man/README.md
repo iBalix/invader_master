@@ -133,8 +133,15 @@ Ce qui est géré :
 
 ### Commun
 
-- Le labyrinthe est original : 31 x 19 cases, symétrique, **sans impasse**, avec
-  un tunnel sur la ligne du milieu.
+- Le labyrinthe est original : 37 x 23 cases de 40 px, symétrique, avec un
+  tunnel sur la ligne du milieu. Il n'a **aucun cul-de-sac**, au sens strict :
+  aucune case n'a une seule sortie, et surtout aucun recoin n'a une seule
+  entrée (aucun couloir « pont » dont la coupure isolerait une zone). Il n'y a
+  pas non plus de pilier isolé.
+- **Les personnages.** Bar-Man est une tête ronde de barman : couleur du joueur,
+  liseré blanc, toque, moustache, nœud papillon, et une bouche qui s'ouvre et se
+  ferme quand il avance. Une étiquette J1 à J4 flotte au-dessus de lui. Les
+  Spiritueux sont des bouteilles hantées.
 - **Mini-verre** (pac-gomme) : 10 pts. Il faut tous les vider pour finir le niveau.
 - **Pinte** (super pac-gomme, une par coin) : 50 pts. Les Spiritueux deviennent
   vulnérables : 8 s au niveau 1, puis de moins en moins, jusqu'à 2,5 s minimum.
@@ -268,5 +275,6 @@ enchaîner les parties sans jamais quitter le jeu.
   - J1 : flèches, Entrée = A, Retour arrière = B, Échap = START
   - J2 : WASD (ZQSD sur un clavier AZERTY), F = A, G = B, 1 = START
 - **Simulation** : `npx tsx scripts/barman-sim-check.ts`. Il vérifie que le
-  labyrinthe est connexe, sans impasse et symétrique, fait jouer des bots en coop
+  labyrinthe est connexe, symétrique, sans impasse, sans recoin à une seule
+  entrée et sans pilier isolé. Il fait aussi jouer des bots en coop
   et en versus, contrôle les collisions avec les murs et mesure le coût.

@@ -32,25 +32,25 @@ export function paintCover(target: HTMLCanvasElement): void {
   const s = createSim([0, 1, 2, 3].map((slot) => ({ slot, role: 'barman' as const })), 2026);
   s.attract = true; // pas de panneau de scores sur une jaquette
   s.phase = 'play';
-  s.frame = 40;
+  s.frame = 48; // bouche grande ouverte sur l'image figée
 
   const [j1, j2, j3, j4] = s.barmen;
-  place(j1.m, 12, 11, D_RIGHT);
+  place(j1.m, 14, 9, D_RIGHT);
   j1.facing = D_RIGHT;
-  place(j2.m, 14, 7, D_LEFT);
+  place(j2.m, 16, 7, D_LEFT);
   j2.facing = D_LEFT;
-  place(j3.m, 7, 9, D_RIGHT);
+  place(j3.m, 9, 5, D_RIGHT);
   j3.facing = D_RIGHT;
-  place(j4.m, 23, 5, D_LEFT);
+  place(j4.m, 27, 5, D_LEFT);
   j4.facing = D_LEFT;
 
   const [rhum, gin, absinthe, tequila] = s.spirits;
   for (const sp of s.spirits) sp.mode = 'active';
-  place(rhum.m, 18, 7, D_LEFT);
-  place(gin.m, 20, 5, D_RIGHT);
-  place(absinthe.m, 15, 11, D_RIGHT);
+  place(rhum.m, 21, 7, D_LEFT);
+  place(gin.m, 25, 5, D_RIGHT);
+  place(absinthe.m, 17, 9, D_RIGHT);
   absinthe.frightened = true;
-  place(tequila.m, 17, 11, D_RIGHT);
+  place(tequila.m, 19, 9, D_RIGHT);
   tequila.frightened = true;
   s.frightUntil = s.frame + 600;
 
@@ -58,10 +58,10 @@ export function paintCover(target: HTMLCanvasElement): void {
   const drink = (x: number, y: number) => {
     s.items[y * MAZE_W + x] = ITEM_NONE;
   };
-  for (let x = 7; x <= 12; x += 1) drink(x, 11);
-  for (let x = 14; x <= 19; x += 1) drink(x, 7);
-  for (let x = 5; x <= 7; x += 1) drink(x, 9);
-  for (let y = 5; y <= 7; y += 1) drink(23, y);
+  for (let x = 13; x <= 14; x += 1) drink(x, 9);
+  for (let x = 16; x <= 21; x += 1) drink(x, 7);
+  for (let x = 5; x <= 9; x += 1) drink(x, 5);
+  for (let x = 27; x <= 31; x += 1) drink(x, 5);
   for (let i = 0; i < s.items.length; i += 1) if (s.items[i] === ITEM_PINT && i < MAZE_W * 5 && i % MAZE_W < 5) s.items[i] = ITEM_NONE;
 
   view.draw(s, 0);
@@ -73,8 +73,8 @@ export function paintCover(target: HTMLCanvasElement): void {
   // recadrage 16:9 au centre du labyrinthe, légèrement zoomé
   const cropW = 20 * TILE;
   const cropH = (cropW * COVER_H) / COVER_W;
-  const cx = MAZE_X + 15.5 * TILE;
-  const cy = MAZE_Y + 9.6 * TILE;
+  const cx = MAZE_X + 18.5 * TILE;
+  const cy = MAZE_Y + 9 * TILE;
   ctx.drawImage(stage, cx - cropW / 2, cy - cropH / 2, cropW, cropH, 0, 0, COVER_W, COVER_H);
 
   // bandeau du logo, en bas : les personnages restent dégagés
