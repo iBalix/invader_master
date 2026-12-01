@@ -129,14 +129,65 @@ export function buildDeeplink(fileName: string, library: string): string {
   return `invader:\\\\run?run=1&istable=1&cmd=retroarch&libcore=${library}.dll&game=${jeu}`;
 }
 
+// ---------------------------------------------------------------------------
+// Jeux web en duplication d'écran (Bar-Man)
+// ---------------------------------------------------------------------------
+
+/**
+ * Jeux web qui se jouent à la manette sur le PC MASTER, la dalle du slave
+ * dupliquant son image. Clé = slug passé au lanceur Windows (WebCall.ps1),
+ * valeur = route du jeu dans la sous-app des tables (= games.game_url).
+ *
+ * Ils passent par l'ordre de lancement comme un émulateur, pour hériter de
+ * tout ce qui le rend fiable : une seule partie par table, lancement possible
+ * depuis les deux dalles, slave qui suit l'ordre et ne peut rien lancer
+ * d'autre pendant la partie, filet de 4 h.
+ *
+ * Le deeplink ne lance aucun programme : il demande au lanceur de donner la
+ * dalle partagée au master (même bascule DDC que pour RetroArch) et de la tenir
+ * jusqu'au deeplink de libération. Liste fermée : un client ne peut pas faire
+ * basculer un écran avec un slug de son choix.
+ */
+export const MIRROR_WEB_GAMES: Readonly<Record<string, string>> = {
+  barman: '/table/games/barman',
+};
+
+function mirrorSlugOf(gameUrl: string | null | undefined): string | null {
+  if (!gameUrl) return null;
+  const path = gameUrl.split(/[?#]/)[0].replace(/\/+$/, '');
+  for (const [slug, p] of Object.entries(MIRROR_WEB_GAMES)) if (p === path) return slug;
+  return null;
+}
+
+export function buildMirrorDeeplink(slug: string): string {
+  return `invader:\\\\run?run=1&istable=1&cmd=webmirror&game=${slug}`;
+}
+
+/** rend la dalle partagée au slave ; sans paramètre, donc sans risque */
+export const MIRROR_RELEASE_DEEPLINK = 'invader:\\\\run?run=1&istable=1&cmd=webunmirror';
+
+/** route du jeu web dupliqué porté par cet ordre, null pour un émulateur */
+export function webPathOf(order: Pick<LaunchOrder, 'launch_url'> | null): string | null {
+  if (!order?.launch_url || !order.launch_url.includes('cmd=webmirror')) return null;
+  const m = /[?&]game=([a-z0-9-]+)/.exec(order.launch_url);
+  return (m && MIRROR_WEB_GAMES[m[1]]) || null;
+}
+
 async function resolveGame(
   gameId: string,
 ): Promise<{ id: string; name: string; deeplink: string } | null> {
   const { data: game } = await supabaseAdmin
     .from('games')
-    .select('id, name, file_name, console_id')
+    .select('id, name, file_name, console_id, game_type, game_url')
     .eq('id', gameId)
     .maybeSingle();
+
+  // jeu web dupliqué : pas de fichier ni de console, le deeplink bascule l'écran
+  const slug = game?.game_type === 'web' ? mirrorSlugOf(game.game_url as string | null) : null;
+  if (game && slug) {
+    return { id: game.id as string, name: (game.name as string) ?? '', deeplink: buildMirrorDeeplink(slug) };
+  }
+
   if (!game?.file_name || !game.console_id) return null;
 
   const { data: consoleRow } = await supabaseAdmin
@@ -281,6 +332,8 @@ export interface AckResult {
   order: LaunchOrder;
   /** présent seulement si ok : c'est le seul endroit d'où le client l'obtient */
   deeplink?: string;
+  /** jeu web dupliqué : lien qui rendra la dalle au slave en fin de partie */
+  releaseDeeplink?: string;
 }
 
 /**
@@ -307,7 +360,12 @@ export async function ackOrder(id: string, hostname: string): Promise<AckResult>
   if (!updated) return { ok: false, order: (await getOrder(id)) ?? order };
 
   nudge(order.target_hostname);
-  return { ok: true, order: updated, deeplink: updated.launch_url };
+  return {
+    ok: true,
+    order: updated,
+    deeplink: updated.launch_url,
+    releaseDeeplink: webPathOf(updated) ? MIRROR_RELEASE_DEEPLINK : undefined,
+  };
 }
 
 /**
@@ -426,5 +484,7 @@ export function toPublicOrder(order: LaunchOrder | null) {
     targetHostname: order.target_hostname,
     createdAt: order.created_at,
     endedAt: order.ended_at,
+    /** jeu web dupliqué : le master ouvre cette route, le slave affiche son image */
+    webPath: webPathOf(order),
   };
 }

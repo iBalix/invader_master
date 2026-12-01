@@ -32,6 +32,11 @@ export interface LaunchOrderView {
   targetHostname: string;
   createdAt: string;
   endedAt: string | null;
+  /**
+   * Jeu web joué à la manette sur le master, la dalle du slave dupliquant son
+   * image (Bar-Man) : route que le master ouvre. null pour un émulateur.
+   */
+  webPath?: string | null;
 }
 
 interface OrderResponse {
@@ -58,11 +63,20 @@ export async function fetchCurrentOrder(): Promise<LaunchOrderView | null> {
  * ok=false => quelqu'un d'autre execute deja (l'agent, ou l'autre onglet) :
  * il ne faut SURTOUT pas lancer, sinon le jeu demarre deux fois.
  */
-export async function ackOrder(
-  orderId: string,
-): Promise<{ ok: boolean; deeplink: string | null; order: LaunchOrderView | null }> {
+export async function ackOrder(orderId: string): Promise<{
+  ok: boolean;
+  deeplink: string | null;
+  /** jeu web dupliqué : lien qui rendra la dalle partagée au slave */
+  releaseDeeplink: string | null;
+  order: LaunchOrderView | null;
+}> {
   const { data } = await tablesApi.post(`/launch/${orderId}/ack`, {});
-  return { ok: data?.ok === true, deeplink: data?.deeplink ?? null, order: data?.order ?? null };
+  return {
+    ok: data?.ok === true,
+    deeplink: data?.deeplink ?? null,
+    releaseDeeplink: data?.releaseDeeplink ?? null,
+    order: data?.order ?? null,
+  };
 }
 
 /**

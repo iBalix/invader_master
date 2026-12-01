@@ -27,6 +27,7 @@ import {
 } from '../lib/gameLaunch';
 import { subscribeTopic } from '../lib/realtime';
 import { getHostname, parseHostname } from '../lib/hostname';
+import { isMirrorGamePath, reconcileMirror, rememberMirror, releaseMirror } from '../lib/mirror';
 
 /** sondage serre tant qu'un ordre est vivant : le client doit suivre en direct */
 const POLL_ACTIVE_MS = 1_500;
@@ -84,10 +85,15 @@ async function maybeExecute(current: LaunchOrderView): Promise<void> {
 
   handled.add(current.id);
   try {
-    const { ok, deeplink } = await ackOrder(current.id);
+    const { ok, deeplink, releaseDeeplink } = await ackOrder(current.id);
     // ok=false : l'agent (ou un autre onglet) execute deja. Ne rien faire est
     // la bonne reponse, pas une erreur.
-    if (ok && deeplink) launchOnLocalMachine(deeplink);
+    if (ok && deeplink) {
+      // Jeu web duplique (Bar-Man) : le lien de liberation est memorise AVANT
+      // la bascule, pour qu'aucune fermeture de page ne laisse la dalle en miroir.
+      if (releaseDeeplink) rememberMirror(current.id, releaseDeeplink);
+      launchOnLocalMachine(deeplink);
+    }
   } catch (err) {
     // On relache la garde : le prochain sondage retentera, et si personne
     // n'y arrive l'agent prendra le relais a l'echeance.
@@ -102,6 +108,11 @@ export async function refreshLaunchOrder(): Promise<void> {
   try {
     const next = await fetchCurrentOrder();
     setOrder(next);
+    // master : une duplication d'ecran que plus aucun ordre vivant ne justifie
+    // est rendue au slave (partie finie, sweeper, page rechargee...)
+    if (parseHostname(getHostname())?.role === 'master') {
+      reconcileMirror(next && isLive(next) ? next.id : null);
+    }
     if (next) await maybeExecute(next);
   } catch {
     // Reseau coupe : on garde le dernier etat connu plutot que d'effacer
@@ -183,6 +194,8 @@ export function primeLaunchOrder(next: LaunchOrderView | null): void {
 }
 
 let leaving = false;
+/** le master est sur un jeu duplique PARCE QU'un ordre l'y a envoye */
+let followingWebOrder = false;
 
 /**
  * Sortie de l'ecran de jeu vers l'accueil.
@@ -227,10 +240,20 @@ export function useLaunchNavigation(): void {
 
   useEffect(() => {
     if (!ready) return;
-    const onGameScreen = location.pathname.startsWith('/table/in-game');
     const identity = parseHostname(getHostname());
+    const isMaster = identity?.role === 'master';
+    // Jeu web duplique (Bar-Man) : le master joue sur la route du jeu, le
+    // slave reste sur l'ecran plein cadre, recouvert par l'image du master.
+    const webPath = order?.webPath ?? null;
+    const onWebGame = !!webPath && location.pathname.startsWith(webPath);
+    const onGameScreen = location.pathname.startsWith('/table/in-game') || (isMaster && onWebGame);
 
     if (order && (isLive(order) || order.status === 'failed')) {
+      if (isMaster && webPath && order.status === 'dispatched') {
+        followingWebOrder = true;
+        if (!onWebGame) navigate(webPath, { replace: true });
+        return;
+      }
       const initiatedHere = !!identity && order.requestedBy === identity.hostname;
       const settled = order.status === 'dispatched' || order.status === 'failed';
       if (!onGameScreen && (settled || !initiatedHere)) {
@@ -239,6 +262,20 @@ export function useLaunchNavigation(): void {
       return;
     }
 
-    if (onGameScreen) leaveGameScreen(navigate);
+    if (location.pathname.startsWith('/table/in-game')) {
+      leaveGameScreen(navigate);
+      return;
+    }
+    // Plus d'ordre alors que le master est encore sur un jeu duplique lance
+    // par un ordre (partie terminee ailleurs, filet des 4 h) : on rend la
+    // dalle et on rentre. Un jeu ouvert a la main, sans ordre, n'est pas
+    // concerne. La liberation a pu deja partir (reconcileMirror, a la
+    // relecture de l'ordre) : releaseMirror ne fait alors rien.
+    if (isMaster && followingWebOrder && isMirrorGamePath(location.pathname)) {
+      followingWebOrder = false;
+      releaseMirror({ keep: true });
+      // laisser au lanceur le temps de recevoir le lien avant le rechargement
+      window.setTimeout(() => leaveGameScreen(navigate), 900);
+    }
   }, [order, ready, location.pathname, navigate]);
 }

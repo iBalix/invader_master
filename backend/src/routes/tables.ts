@@ -637,6 +637,7 @@ tablesRoutes.post('/launch/:id/ack', async (req, res) => {
       status: 'success',
       ok: result.ok,
       deeplink: result.deeplink ?? null,
+      releaseDeeplink: result.releaseDeeplink ?? null,
       order: toPublicOrder(result.order),
     });
   } catch (err) {
