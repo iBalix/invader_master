@@ -13,7 +13,7 @@
 
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Gamepad2, Loader2, AlertTriangle } from 'lucide-react';
+import { Gamepad2, Loader2, AlertTriangle, MonitorPlay } from 'lucide-react';
 import { useHostname } from '../hooks/useHostname';
 import { LEAVE_RETRY_MS, leaveGameScreen, useLaunchOrder } from '../hooks/useLaunchOrder';
 import { useT } from '../i18n/useT';
@@ -93,6 +93,30 @@ export default function InGamePage() {
             </div>
           </>
         )}
+      </div>
+    );
+  }
+
+  // Jeu web duplique (Bar-Man) en cours : sur le slave, cette page est
+  // recouverte par l'image du master (la dalle est sur son entree HDMI). Elle
+  // ne montre donc AUCUN bouton : un toucher sur la dalle arrive quand meme ici,
+  // et ne doit ni terminer la partie ni lancer autre chose a l'aveugle. La
+  // sortie se fait a la manette (START maintenu 3 s) sur le master.
+  if (order.webPath && order.status === 'dispatched' && !isMaster) {
+    return (
+      <div className="relative flex h-full w-full select-none flex-col items-center justify-center px-10 text-center">
+        <div className="flex h-36 w-36 items-center justify-center rounded-3xl border border-white/20 bg-gradient-to-br from-table-magenta via-[#D724B5] to-[#7A0F73] text-white shadow-neon-magenta">
+          <MonitorPlay className="h-20 w-20" />
+        </div>
+        <h1 className="mt-10 font-display text-6xl uppercase tracking-wider text-table-ink">
+          {order.gameName || t('table.ingame.playing')}
+        </h1>
+        <p className="mt-8 max-w-xl text-base text-table-ink-soft">
+          {t(
+            'table.ingame.mirror.info',
+            "Cet écran affiche le jeu de l'écran principal. Pour quitter : maintenir START 3 secondes sur une manette.",
+          )}
+        </p>
       </div>
     );
   }
