@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Pencil, Trash2, Search, X, Youtube } from 'lucide-react';
+import { Plus, Pencil, Trash2, Search, X, Youtube, GripVertical } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api } from '../lib/api';
 import GameCategoryModal, { type GameCategoryData } from '../components/Games/GameCategoryModal';
@@ -56,6 +56,35 @@ interface CategoryRow {
   color: string | null;
   texture_url: string | null;
   gameCount: number;
+  /** absent tant que migration-065 n'est pas appliquee : traite comme actif */
+  active?: boolean;
+  /** true = visible uniquement en staging (jamais avec active). Migration 065. */
+  staging_only?: boolean;
+}
+
+/**
+ * Ordre d'affichage, identique a celui des tables : display_order puis nom.
+ * Sans le nom en second critere, deux elements au meme display_order (le
+ * defaut 100 est tres courant) sortaient dans un ordre aleatoire.
+ */
+function parOrdre<T extends { display_order: number; name: string }>(a: T, b: T): number {
+  return (a.display_order ?? 0) - (b.display_order ?? 0) || a.name.localeCompare(b.name, 'fr');
+}
+
+/** deplace `fromId` a la place de `toId` (avant ou apres selon le sens) */
+function deplacer<T extends { id: string }>(list: T[], fromId: string, toId: string): T[] {
+  const from = list.findIndex((x) => x.id === fromId);
+  const to = list.findIndex((x) => x.id === toId);
+  if (from < 0 || to < 0 || from === to) return list;
+  const next = list.slice();
+  const [item] = next.splice(from, 1);
+  next.splice(to, 0, item);
+  return next;
+}
+
+/** renumerote localement comme le backend (10, 20, 30...) */
+function renumeroter<T extends { display_order: number }>(list: T[]): T[] {
+  return list.map((x, i) => ({ ...x, display_order: (i + 1) * 10 }));
 }
 
 interface ConsoleRow {
@@ -78,19 +107,24 @@ export default function GamesListPage() {
   const [selectedCategories, setSelectedCategories] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [catModal, setCatModal] = useState<{ open: boolean; editing: GameCategoryData | null }>({ open: false, editing: null });
+  /** ligne en cours de glisser-deposer (jeu ou categorie) */
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overId, setOverId] = useState<string | null>(null);
   const [consoleModal, setConsoleModal] = useState<{ open: boolean; editing: GameConsoleData | null }>({ open: false, editing: null });
 
   const loadGames = useCallback(async () => {
     try {
       const { data } = await api.get('/api/games');
-      setGames(data.items ?? []);
+      const list: GameRow[] = data?.items ?? data?.games ?? [];
+      setGames(Array.isArray(list) ? list.slice().sort(parOrdre) : []);
     } catch { toast.error('Erreur de chargement des jeux'); }
   }, []);
 
   const loadCategories = useCallback(async () => {
     try {
       const { data } = await api.get('/api/game-categories');
-      setCategories(data.items ?? []);
+      const list: CategoryRow[] = data?.items ?? data?.categories ?? [];
+      setCategories(Array.isArray(list) ? list.slice().sort(parOrdre) : []);
     } catch { toast.error('Erreur de chargement des catégories'); }
   }, []);
 
@@ -142,6 +176,96 @@ export default function GamesListPage() {
     }
   };
 
+  /**
+   * Visibilite d'une categorie sur les tables, depuis la liste. Meme regle que
+   * les jeux : la rendre visible lui retire "staging uniquement".
+   */
+  const handleToggleCategoryActive = async (c: CategoryRow) => {
+    const cible = !(c.active ?? true);
+    const majLocale = (active: boolean | undefined, stagingOnly: boolean | undefined) =>
+      setCategories((prev) => prev.map((x) => (x.id === c.id ? { ...x, active, staging_only: stagingOnly } : x)));
+    majLocale(cible, cible ? false : c.staging_only);
+    try {
+      const { data } = await api.put(`/api/game-categories/${c.id}`, { active: cible });
+      const reel: boolean = data?.category?.active ?? true;
+      if (reel !== cible) {
+        majLocale(reel, data?.category?.staging_only);
+        toast.error('Colonne "active" absente en base : appliquer docs/migration-065-game-categories-visibilite.sql');
+        return;
+      }
+      toast.success(cible ? 'Catégorie visible sur les tables' : 'Catégorie masquée des tables');
+    } catch {
+      majLocale(c.active, c.staging_only);
+      toast.error("Erreur lors de la mise à jour de la catégorie");
+    }
+  };
+
+  /**
+   * Fin d'un glisser-deposer de jeu. Si la liste est filtree, seuls les jeux
+   * affiches sont permutes entre eux : les autres gardent leur place. On
+   * envoie ensuite l'ordre COMPLET, renumerote 10, 20, 30... : un seul
+   * deplacement suffit a remettre de l'ordre dans des numeros incoherents.
+   */
+  const handleDropGame = async (targetId: string) => {
+    const fromId = dragId;
+    setDragId(null);
+    setOverId(null);
+    if (!fromId || fromId === targetId) return;
+    const visibles = deplacer(filteredGames, fromId, targetId);
+    const idsVisibles = new Set(visibles.map((g) => g.id));
+    let k = 0;
+    const complet = renumeroter(games.map((g) => (idsVisibles.has(g.id) ? visibles[k++] : g)));
+    const avant = games;
+    setGames(complet);
+    try {
+      await api.post('/api/games/reorder', { ids: complet.map((g) => g.id) });
+    } catch {
+      setGames(avant);
+      toast.error("Erreur lors de l'enregistrement de l'ordre");
+    }
+  };
+
+  const handleDropCategory = async (targetId: string) => {
+    const fromId = dragId;
+    setDragId(null);
+    setOverId(null);
+    if (!fromId || fromId === targetId) return;
+    const complet = renumeroter(deplacer(categories, fromId, targetId));
+    const avant = categories;
+    setCategories(complet);
+    try {
+      await api.post('/api/game-categories/reorder', { ids: complet.map((c) => c.id) });
+    } catch {
+      setCategories(avant);
+      toast.error("Erreur lors de l'enregistrement de l'ordre");
+    }
+  };
+
+  /** proprietes de glisser-deposer communes aux lignes jeu / categorie */
+  const dragProps = (id: string, onDrop: (id: string) => void) => ({
+    draggable: true,
+    onDragStart: (e: React.DragEvent) => {
+      e.dataTransfer.effectAllowed = 'move';
+      setDragId(id);
+    },
+    onDragOver: (e: React.DragEvent) => {
+      if (!dragId) return;
+      e.preventDefault();
+      if (overId !== id) setOverId(id);
+    },
+    onDrop: (e: React.DragEvent) => {
+      e.preventDefault();
+      onDrop(id);
+    },
+    onDragEnd: () => {
+      setDragId(null);
+      setOverId(null);
+    },
+  });
+
+  const dragClass = (id: string) =>
+    dragId === id ? 'opacity-40' : overId === id && dragId ? 'outline outline-2 -outline-offset-2 outline-primary-400' : '';
+
   const handleDeleteCategory = async (id: string, name: string) => {
     if (!confirm(`Supprimer la catégorie "${name}" ?`)) return;
     try {
@@ -162,12 +286,19 @@ export default function GamesListPage() {
 
   const handleCategorySave = async (data: GameCategoryData) => {
     try {
+      let saved: { active?: boolean; staging_only?: boolean } | undefined;
       if (data.id) {
-        await api.put(`/api/game-categories/${data.id}`, data);
+        const res = await api.put(`/api/game-categories/${data.id}`, data);
+        saved = res.data?.category;
         toast.success('Catégorie mise à jour');
       } else {
-        await api.post('/api/game-categories', data);
+        const res = await api.post('/api/game-categories', data);
+        saved = res.data?.category;
         toast.success('Catégorie créée');
+      }
+      // le backend ignore la visibilite tant que la migration 065 manque
+      if ((data.staging_only && saved?.staging_only !== true) || (data.active === false && saved?.active !== false)) {
+        toast.error('Visibilité non enregistrée : appliquer docs/migration-065-game-categories-visibilite.sql');
       }
       setCatModal({ open: false, editing: null });
       loadCategories();
@@ -263,6 +394,12 @@ export default function GamesListPage() {
         ))}
       </div>
 
+      {!loading && tab !== 'consoles' && (
+        <p className="mb-3 text-xs text-gray-400">
+          Glissez une ligne par sa poignée <GripVertical className="inline w-3 h-3 -mt-0.5" /> pour changer l'ordre d'affichage sur les tables.
+        </p>
+      )}
+
       {loading ? (
         <p className="text-gray-500">Chargement...</p>
       ) : tab === 'games' ? (
@@ -320,6 +457,7 @@ export default function GamesListPage() {
               <table className="w-full">
                 <thead>
                   <tr className="bg-gray-50 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                    <th className="pl-3 py-3 w-6" title="Glisser pour réordonner" />
                     <th className="px-6 py-3">Jeu</th>
                     <th className="px-6 py-3">Console</th>
                     <th className="px-6 py-3 text-center">Joueurs</th>
@@ -333,7 +471,14 @@ export default function GamesListPage() {
                 </thead>
                 <tbody className="divide-y divide-gray-100">
                   {filteredGames.map((g) => (
-                    <tr key={g.id} className={`hover:bg-gray-50 transition ${(g.active ?? true) ? '' : 'opacity-60'}`}>
+                    <tr
+                      key={g.id}
+                      {...dragProps(g.id, handleDropGame)}
+                      className={`hover:bg-gray-50 transition ${(g.active ?? true) ? '' : 'opacity-60'} ${dragClass(g.id)}`}
+                    >
+                      <td className="pl-3 py-4 text-gray-300 cursor-grab active:cursor-grabbing" title="Glisser pour réordonner">
+                        <GripVertical className="w-4 h-4" />
+                      </td>
                       <td className="px-6 py-4 font-medium">
                         <div className="flex items-center gap-2">
                           <Link
@@ -448,22 +593,47 @@ export default function GamesListPage() {
             <table className="w-full">
               <thead>
                 <tr className="bg-gray-50 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                  <th className="pl-3 py-3 w-6" title="Glisser pour réordonner" />
                   <th className="px-6 py-3 w-10">Icon</th>
                   <th className="px-6 py-3">Nom</th>
                   <th className="px-6 py-3 text-center">Couleur</th>
                   <th className="px-6 py-3 text-center">Texture</th>
                   <th className="px-6 py-3 text-center">Ordre</th>
                   <th className="px-6 py-3 text-center">Jeux</th>
+                  <th className="px-6 py-3 text-center">Visible</th>
                   <th className="px-6 py-3">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {categories.map((c) => (
-                  <tr key={c.id} className="hover:bg-gray-50 transition">
+                  <tr
+                    key={c.id}
+                    {...dragProps(c.id, handleDropCategory)}
+                    className={`hover:bg-gray-50 transition ${(c.active ?? true) ? '' : 'opacity-60'} ${dragClass(c.id)}`}
+                  >
+                    <td className="pl-3 py-4 text-gray-300 cursor-grab active:cursor-grabbing" title="Glisser pour réordonner">
+                      <GripVertical className="w-4 h-4" />
+                    </td>
                     <td className="px-6 py-4">
                       <LucideIcon name={c.icon_name} className="w-5 h-5 text-gray-500" />
                     </td>
-                    <td className="px-6 py-4 font-medium">{c.name}</td>
+                    <td className="px-6 py-4 font-medium">
+                      <div className="flex items-center gap-2">
+                        {c.name}
+                        {c.staging_only ? (
+                          <span
+                            className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800"
+                            title="Masquée au bar, visible sur l'environnement de staging"
+                          >
+                            Staging uniquement
+                          </span>
+                        ) : (
+                          !(c.active ?? true) && (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-500">Masquée</span>
+                          )
+                        )}
+                      </div>
+                    </td>
                     <td className="px-6 py-4 text-center">
                       {c.color ? (
                         <span
@@ -489,6 +659,17 @@ export default function GamesListPage() {
                     <td className="px-6 py-4 text-center text-gray-500 text-sm">{c.display_order}</td>
                     <td className="px-6 py-4 text-center">
                       <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">{c.gameCount}</span>
+                    </td>
+                    <td className="px-6 py-4 text-center">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleCategoryActive(c)}
+                        aria-pressed={c.active ?? true}
+                        title={(c.active ?? true) ? 'Masquer sur les tables' : 'Afficher sur les tables'}
+                        className={`relative inline-flex h-5 w-9 items-center rounded-full transition ${(c.active ?? true) ? 'bg-primary-500' : 'bg-gray-300'}`}
+                      >
+                        <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${(c.active ?? true) ? 'translate-x-4' : 'translate-x-1'}`} />
+                      </button>
                     </td>
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-2">
@@ -566,6 +747,7 @@ export default function GamesListPage() {
       {catModal.open && (
         <GameCategoryModal
           initial={catModal.editing}
+          defaultOrder={(categories.reduce((m, c) => Math.max(m, c.display_order ?? 0), 0)) + 10}
           onSave={handleCategorySave}
           onClose={() => setCatModal({ open: false, editing: null })}
         />

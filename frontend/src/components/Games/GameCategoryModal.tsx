@@ -11,21 +11,29 @@ export interface GameCategoryData {
   icon_name: string | null;
   color: string | null;
   texture_url: string | null;
+  /** absent tant que la migration 065 n'est pas appliquee : traite comme actif */
+  active?: boolean;
+  /** true = visible uniquement en staging (jamais avec active). Migration 065. */
+  staging_only?: boolean;
 }
 
 interface Props {
   initial: GameCategoryData | null;
+  /** ordre propose a la creation (fin de liste) */
+  defaultOrder?: number;
   onSave: (data: GameCategoryData) => Promise<void>;
   onClose: () => void;
 }
 
-export default function GameCategoryModal({ initial, onSave, onClose }: Props) {
+export default function GameCategoryModal({ initial, defaultOrder = 100, onSave, onClose }: Props) {
   const [name, setName] = useState('');
   const [nameEn, setNameEn] = useState('');
-  const [displayOrder, setDisplayOrder] = useState(100);
+  const [displayOrder, setDisplayOrder] = useState(defaultOrder);
   const [iconName, setIconName] = useState<string | null>(null);
   const [color, setColor] = useState<string | null>(null);
   const [textureUrl, setTextureUrl] = useState<string | null>(null);
+  const [active, setActive] = useState(true);
+  const [stagingOnly, setStagingOnly] = useState(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -36,6 +44,8 @@ export default function GameCategoryModal({ initial, onSave, onClose }: Props) {
       setIconName(initial.icon_name ?? null);
       setColor(initial.color ?? null);
       setTextureUrl(initial.texture_url ?? null);
+      setActive(initial.active ?? true);
+      setStagingOnly(initial.staging_only ?? false);
     }
   }, [initial]);
 
@@ -53,6 +63,8 @@ export default function GameCategoryModal({ initial, onSave, onClose }: Props) {
         icon_name: iconName,
         color,
         texture_url: textureUrl,
+        active,
+        staging_only: stagingOnly,
       });
     } finally {
       setSaving(false);
@@ -104,6 +116,32 @@ export default function GameCategoryModal({ initial, onSave, onClose }: Props) {
               className="w-32 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
             />
             <p className="mt-1 text-xs text-gray-400">Tri croissant : les valeurs les plus basses apparaissent en premier</p>
+          </div>
+
+          <div className="border-t border-gray-200 pt-4 space-y-3">
+            <div>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <button type="button" aria-pressed={active}
+                  onClick={() => { if (!active) setStagingOnly(false); setActive(!active); }}
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition ${active ? 'bg-primary-500' : 'bg-gray-300'}`}>
+                  <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${active ? 'translate-x-6' : 'translate-x-1'}`} />
+                </button>
+                <span className="text-sm text-gray-700">Catégorie visible sur les tables</span>
+              </label>
+              <p className="mt-1 text-xs text-gray-500">Masquée, la catégorie disparaît de la page Jeux des tables (ses jeux restent visibles dans leurs autres catégories).</p>
+            </div>
+            <div>
+              <label className="flex items-center gap-2 cursor-pointer">
+                {/* jamais vrai en meme temps que "visible" : l'un eteint l'autre */}
+                <button type="button" aria-pressed={stagingOnly}
+                  onClick={() => { if (!stagingOnly) setActive(false); setStagingOnly(!stagingOnly); }}
+                  className={`relative inline-flex h-6 w-11 items-center rounded-full transition ${stagingOnly ? 'bg-amber-500' : 'bg-gray-300'}`}>
+                  <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${stagingOnly ? 'translate-x-6' : 'translate-x-1'}`} />
+                </button>
+                <span className="text-sm text-gray-700">Visible uniquement en staging</span>
+              </label>
+              <p className="mt-1 text-xs text-gray-500">Masquée sur les tables du bar, affichée sur l'environnement de staging pour l'essayer.</p>
+            </div>
           </div>
 
           <div className="border-t border-gray-200 pt-4">

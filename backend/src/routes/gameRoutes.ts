@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { supabaseAdmin } from '../config/supabase.js';
-import { reglerVisibilite } from '../lib/gamesColumns.js';
+import { idsValides, renumeroter } from '../lib/displayOrder.js';
+import { normaliserDrapeaux, reglerVisibilite } from '../lib/gamesColumns.js';
 import { authMiddleware } from '../middleware/auth.js';
 import { requireRole } from '../middleware/rbac.js';
 
@@ -31,16 +32,8 @@ function pick(body: Record<string, unknown>): Record<string, unknown> {
   if ('game_type' in out && out.game_type !== 'emulator' && out.game_type !== 'web') {
     delete out.game_type;
   }
-  // active : booleen strict. Le back-office envoie true/false, on tolere aussi
-  // 'true'/'false' et 1/0 ; toute autre valeur est ignoree plutot que de laisser
-  // PostgREST repondre un 500 opaque ("invalid input syntax for type boolean").
-  for (const flag of ['active', 'staging_only'] as const) {
-    if (!(flag in out)) continue;
-    const v = out[flag];
-    if (v === true || v === 'true' || v === 1) out[flag] = true;
-    else if (v === false || v === 'false' || v === 0) out[flag] = false;
-    else delete out[flag];
-  }
+  // active / staging_only : booleens stricts (cf. normaliserDrapeaux)
+  normaliserDrapeaux(out);
   // Clamp max_players to 1-20 (Flappy Bar accueille tout le bar, CHECK releve
   // a 20 par docs/migration-051-flappybar.sql)
   if (out.max_players != null) {
@@ -85,7 +78,8 @@ gameRoutes.get('/', async (req, res) => {
     let query = supabaseAdmin
       .from('games')
       .select('*')
-      .order('display_order', { ascending: true });
+      .order('display_order', { ascending: true })
+      .order('name', { ascending: true });
 
     if (typeof search === 'string' && search.trim()) {
       query = query.ilike('name', `%${search.trim()}%`);
@@ -129,6 +123,23 @@ gameRoutes.get('/', async (req, res) => {
     res.json({ status: 'success', items });
   } catch (err) {
     console.error('List games error:', err);
+    res.status(500).json({ status: 'error', message: 'Erreur serveur' });
+  }
+});
+
+// POST /api/games/reorder { ids: [...] } : ordre complet apres glisser-deposer,
+// renumerote en 10, 20, 30... (cf. lib/displayOrder.ts).
+gameRoutes.post('/reorder', async (req, res) => {
+  const ids = idsValides(req.body);
+  if (!ids) {
+    res.status(400).json({ status: 'error', message: 'ids attendus (liste non vide, sans doublon)' });
+    return;
+  }
+  try {
+    await renumeroter('games', ids);
+    res.json({ status: 'success' });
+  } catch (err) {
+    console.error('Reorder games error:', err);
     res.status(500).json({ status: 'error', message: 'Erreur serveur' });
   }
 });
