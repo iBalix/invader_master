@@ -92,6 +92,21 @@ const V2_PROJO_URL = `${V2_ORIGIN}/screen/PROJO`;
  */
 const V2_PROJO_EVENT_URL = `${V2_ORIGIN}/screen/PROJO?vue=evenement`;
 const V2_BAR_URL = `${V2_ORIGIN}/screen/BAR`;
+
+/**
+ * Les deux memes ecrans servis par staging, pour essayer une version du
+ * projecteur avant de la passer au bar (meme principe que « Passer en staging »
+ * des tables). Le front de staging parle au backend de staging : il ne voit
+ * que les sessions lancees depuis le back-office de staging.
+ *
+ * Lancer ou arreter une session depuis la PRODUCTION renvoie le projecteur sur
+ * l'ecran de production (bascule automatique, backend/src/games/screens.ts) :
+ * pas d'essai staging pendant une vraie soiree.
+ */
+const STAGING_ORIGIN = 'https://invadermaster-frontend-staging.up.railway.app';
+const STAGING_PROJO_URL = `${STAGING_ORIGIN}/screen/PROJO`;
+const STAGING_PROJO_EVENT_URL = `${STAGING_ORIGIN}/screen/PROJO?vue=evenement`;
+const STAGING_SCREEN_URLS = new Set([STAGING_PROJO_URL, STAGING_PROJO_EVENT_URL]);
 /**
  * Retour a l'ecran de demarrage du poste (kioskURL.txt), resolu par le script
  * SRV1. Une chaine vide ne marchait pas : l'agent ne la transmettait pas, et
@@ -112,6 +127,8 @@ const PROJO_MODES: ScreenMode[] = [
   { label: 'Stand Up', value: 'http://localhost/standup.php?type=projecteur&hostname=PROJO' },
   { label: 'V2 · Quiz + Battle (Invader Master)', value: V2_PROJO_URL },
   { label: 'V2 · Événement / tournoi (Invader Master)', value: V2_PROJO_EVENT_URL },
+  { label: 'Staging · Quiz + Battle (essai)', value: STAGING_PROJO_URL },
+  { label: 'Staging · Événement / tournoi (essai)', value: STAGING_PROJO_EVENT_URL },
 ];
 
 /** TV du bar (BAR01 / BAR02) : ecran par defaut ou page permanente du quiz */
@@ -302,6 +319,19 @@ export default function MachineActionModal({ machine, agentConnected, labels, pi
   };
 
   const handleChangeScreenMode = async () => {
+    const versStaging = STAGING_SCREEN_URLS.has(selectedScreenMode);
+    const nom = labels?.display_name || machine.label;
+    // comme pour les tables : on n'affiche pas une version en essai a la salle
+    // par un clic de travers
+    if (
+      versStaging &&
+      !confirm(
+        `Passer ${nom} sur l'écran de staging ?\n\n` +
+          "C'est la version en essai, pas celle du bar. Le navigateur du poste redémarre.",
+      )
+    ) {
+      return;
+    }
     setExecuting('screen_mode');
     try {
       // targetName = le nom du poste (PROJO, BAR01 ou BAR02) : la bascule
@@ -315,7 +345,15 @@ export default function MachineActionModal({ machine, agentConnected, labels, pi
         command: 'restart_edge',
         targetName,
       });
-      toast.success('Mode d\'affichage modifié');
+      if (versStaging) {
+        // trace dans l'historique du poste, pour retrouver qui a ete en essai
+        const mode = screenModes?.find((m) => m.value === selectedScreenMode);
+        api.post('/api/bar/action-logs', {
+          machine_name: machine.name,
+          action_label: `Passage sur staging : ${mode?.label ?? selectedScreenMode}`,
+        }).then(loadActionLogs).catch(() => {});
+      }
+      toast.success(versStaging ? `${nom} basculé sur l'écran de staging` : 'Mode d\'affichage modifié');
     } catch (err: any) {
       const msg = err.response?.data?.message ?? 'Erreur lors de l\'exécution';
       toast.error(msg);
@@ -670,7 +708,21 @@ export default function MachineActionModal({ machine, agentConnected, labels, pi
                         Appliquer
                       </button>
                     </div>
-                    {selectedScreenMode === V2_PROJO_URL && (
+                    {STAGING_SCREEN_URLS.has(selectedScreenMode) && (
+                      <div className="mt-3 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-100 p-3 text-xs text-amber-900">
+                        <TestTube2 className="w-4 h-4 flex-shrink-0" />
+                        <div>
+                          <p className="font-semibold">Version en essai (staging), pas celle du bar.</p>
+                          <p className="mt-1">
+                            Cet écran ne suit que les sessions lancées depuis le back-office de
+                            staging. Lancer ou arrêter une session depuis la production renvoie le
+                            projecteur sur l'écran de production. Pour en sortir : choisir
+                            « Invader » ou un écran V2, ou redémarrer le PC.
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                    {(selectedScreenMode === V2_PROJO_URL || selectedScreenMode === STAGING_PROJO_URL) && (
                       <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
                         <p className="font-semibold">Un clic sur le projecteur est nécessaire après bascule.</p>
                         <p className="mt-1">
@@ -686,7 +738,7 @@ export default function MachineActionModal({ machine, agentConnected, labels, pi
                         </p>
                       </div>
                     )}
-                    {selectedScreenMode === V2_PROJO_EVENT_URL && (
+                    {(selectedScreenMode === V2_PROJO_EVENT_URL || selectedScreenMode === STAGING_PROJO_EVENT_URL) && (
                       <div className="mt-3 rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs text-indigo-800">
                         <p className="font-semibold">Affiche l'événement en cours sur le projecteur.</p>
                         <p className="mt-1">
