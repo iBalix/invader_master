@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS public.projector_v2_config (
 
   -- Colonne programme
   program_title TEXT NOT NULL DEFAULT 'Programme et nouveautés',
-  -- nombre d'evenements par page (au-dela, l'ecran fait defiler les pages)
+  -- nombre d'evenements visibles a la fois (au-dela, la liste defile en continu)
   events_per_page INTEGER NOT NULL DEFAULT 6 CHECK (events_per_page BETWEEN 3 AND 10),
 
   -- Encarts QR en bas : [{ "title": "...", "subtitle": "...", "url": "https://..." }]
