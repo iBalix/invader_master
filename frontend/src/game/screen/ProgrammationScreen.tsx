@@ -2,7 +2,8 @@
  * Ecran « Programmation » du projecteur : /screen/PROJO?vue=programmation.
  *
  * Remplace projo.php (legacy) dans la DA de la V2 : evenement mis en avant a
- * gauche, programme a droite, encarts QR en bas, sur un fond reglable.
+ * gauche, programme a droite (qui defile s'il deborde), encarts QR en bas, sur
+ * un fond reglable.
  *
  * Tout se regle dans Config ecrans > Projecteur V2 (table projector_v2_config,
  * migration 069) ; les evenements sont ceux de Contenus > Evenements.
@@ -14,7 +15,7 @@
  * meme chose.
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { QrCanvas } from '../ui/bits';
 import '../game.css';
 
@@ -22,7 +23,10 @@ const API_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
 const LARGEUR = 1920;
 const HAUTEUR = 1080;
 const REFRESH_MS = 60_000;
-const PAGE_MS = 12_000;
+/** vitesse du defilement du programme : temps pour faire passer une ligne */
+const SECONDES_PAR_LIGNE = 4;
+/** espace entre deux lignes du programme, en px (dans la ligne, pour un defilement sans a-coup) */
+const ECART_LIGNES = 12;
 const TZ = 'Europe/Paris';
 
 export interface ProgEvent {
@@ -153,21 +157,8 @@ function Programmation({ data }: { data: ProgData }) {
   const { config, featured, events } = data;
   const now = useMaintenant(30_000);
 
-  const parPage = Math.max(3, Math.min(10, config.events_per_page || 6));
-  const pages = useMemo(() => {
-    const out: ProgEvent[][] = [];
-    for (let i = 0; i < events.length; i += parPage) out.push(events.slice(i, i + parPage));
-    return out;
-  }, [events, parPage]);
-
-  const [page, setPage] = useState(0);
-  useEffect(() => {
-    setPage(0);
-    if (pages.length <= 1) return;
-    const t = setInterval(() => setPage((p) => (p + 1) % pages.length), PAGE_MS);
-    return () => clearInterval(t);
-  }, [pages.length]);
-  const pageCourante = pages[page % Math.max(1, pages.length)] ?? [];
+  // nombre de lignes visibles a la fois ; au-dela, la liste defile en continu
+  const visibles = Math.max(3, Math.min(10, config.events_per_page || 6));
 
   const qrCards = (config.qr_cards ?? []).filter((c) => c.title || c.subtitle || c.url);
 
@@ -194,18 +185,6 @@ function Programmation({ data }: { data: ProgData }) {
               <h2 className="text-3xl font-black uppercase tracking-[0.2em] text-cyan-300">
                 {config.program_title}
               </h2>
-              {pages.length > 1 && (
-                <div className="flex gap-2">
-                  {pages.map((_, i) => (
-                    <span
-                      key={i}
-                      className={`h-3 rounded-full transition-all duration-500 ${
-                        i === page ? 'w-10 bg-cyan-300' : 'w-3 bg-white/25'
-                      }`}
-                    />
-                  ))}
-                </div>
-              )}
             </div>
 
             {events.length === 0 ? (
@@ -213,23 +192,12 @@ function Programmation({ data }: { data: ProgData }) {
                 Le programme arrive bientôt…
               </div>
             ) : (
-              // lignes de hauteur egale, calees sur events_per_page : la page
-              // tient toujours dans le cadre, meme a 10 par page
-              <ul
-                key={page}
-                className="mt-6 grid min-h-0 flex-1 gap-3"
-                style={{ gridTemplateRows: `repeat(${parPage}, minmax(0, 1fr))` }}
-              >
-                {pageCourante.map((e, i) => (
-                  <LigneEvenement
-                    key={e.id}
-                    event={e}
-                    index={i}
-                    misEnAvant={e.id === featured?.id}
-                    aujourdhui={cleJour(new Date(e.date)) === cleJour(now)}
-                  />
-                ))}
-              </ul>
+              <ListeDefilante
+                events={events}
+                visibles={visibles}
+                featuredId={featured?.id ?? null}
+                aujourdhui={cleJour(now)}
+              />
             )}
           </section>
         </main>
@@ -330,6 +298,79 @@ function MiseEnAvant({ config, event }: { config: ProgConfig; event: ProgEvent |
   );
 }
 
+/**
+ * Programme : lignes de hauteur fixe (cadre / `visibles`). Tant que tout tient,
+ * la liste est immobile. Au-dela, elle defile de bas en haut en continu : la
+ * liste est rendue deux fois a la suite et glisse de la hauteur d'une copie,
+ * si bien que la fin enchaine sur le debut sans saut ni retour en arriere.
+ * Animation 100 % CSS (transform), sans requestAnimationFrame.
+ */
+function ListeDefilante({
+  events,
+  visibles,
+  featuredId,
+  aujourdhui,
+}: {
+  events: ProgEvent[];
+  visibles: number;
+  featuredId: string | null;
+  aujourdhui: string;
+}) {
+  const cadre = useRef<HTMLDivElement>(null);
+  const [hauteur, setHauteur] = useState(0);
+  useEffect(() => {
+    const el = cadre.current;
+    if (!el) return;
+    // offsetHeight ignore le scale() de la scene : hauteur en px 1920x1080
+    const mesurer = () => setHauteur(el.offsetHeight);
+    mesurer();
+    const obs = new ResizeObserver(mesurer);
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+
+  const defile = events.length > visibles;
+  const hLigne = hauteur > 0 ? hauteur / visibles : 0;
+  const lignes = defile ? [...events, ...events] : events;
+  // relance l'animation quand le programme change (pas a chaque relecture)
+  const cle = events.map((e) => `${e.id}${e.date}`).join('|');
+
+  return (
+    <div
+      ref={cadre}
+      className="relative mt-6 min-h-0 flex-1 overflow-hidden"
+      style={
+        defile
+          ? {
+              // fondu en haut et en bas : les lignes entrent et sortent en douceur
+              maskImage: 'linear-gradient(to bottom, transparent, black 6%, black 94%, transparent)',
+              WebkitMaskImage: 'linear-gradient(to bottom, transparent, black 6%, black 94%, transparent)',
+            }
+          : undefined
+      }
+    >
+      {hLigne > 0 && (
+        <ul
+          key={cle}
+          className={defile ? 'anim-prog-defile' : ''}
+          style={defile ? { animationDuration: `${events.length * SECONDES_PAR_LIGNE}s` } : undefined}
+        >
+          {lignes.map((e, i) => (
+            <li key={`${e.id}-${i}`} style={{ height: hLigne, paddingBottom: ECART_LIGNES }}>
+              <LigneEvenement
+                event={e}
+                index={defile ? -1 : i}
+                misEnAvant={e.id === featuredId}
+                aujourdhui={cleJour(new Date(e.date)) === aujourdhui}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 function LigneEvenement({
   event,
   index,
@@ -337,17 +378,18 @@ function LigneEvenement({
   aujourdhui,
 }: {
   event: ProgEvent;
+  /** rang pour l'entree en cascade ; -1 = pas d'animation d'entree (liste qui defile) */
   index: number;
   misEnAvant: boolean;
   aujourdhui: boolean;
 }) {
   const d = new Date(event.date);
   return (
-    <li
-      className={`anim-slide-in flex min-h-0 items-center gap-6 overflow-hidden rounded-2xl border px-5 py-2 ${
+    <div
+      className={`${index >= 0 ? 'anim-slide-in ' : ''}flex h-full min-h-0 items-center gap-6 overflow-hidden rounded-2xl border px-5 py-2 ${
         misEnAvant ? 'border-cyan-400/50 bg-cyan-400/10' : 'border-white/10 bg-white/5'
       }`}
-      style={{ animationDelay: `${0.07 * index}s` }}
+      style={index >= 0 ? { animationDelay: `${0.07 * index}s` } : undefined}
     >
       <div
         className={`flex h-full max-h-24 w-24 shrink-0 flex-col items-center justify-center gap-1 rounded-xl border-2 ${
@@ -369,6 +411,6 @@ function LigneEvenement({
           Ce soir
         </span>
       )}
-    </li>
+    </div>
   );
 }

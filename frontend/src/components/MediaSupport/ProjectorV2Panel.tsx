@@ -292,7 +292,7 @@ export default function ProjectorV2Panel() {
             <input type="text" value={config.program_title} onChange={(e) => set('program_title', e.target.value)} className={inputCls} />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Événements par page</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Événements visibles à la fois</label>
             <input
               type="number"
               min={3}
@@ -301,7 +301,7 @@ export default function ProjectorV2Panel() {
               onChange={(e) => set('events_per_page', Number(e.target.value))}
               className={inputCls}
             />
-            <p className="mt-1 text-xs text-gray-400">Au-delà, l'écran fait défiler les pages toutes les 12 s.</p>
+            <p className="mt-1 text-xs text-gray-400">Au-delà, la liste défile en continu de bas en haut, en boucle.</p>
           </div>
         </div>
         <div className="rounded-lg bg-gray-50 p-4 text-sm text-gray-600">
