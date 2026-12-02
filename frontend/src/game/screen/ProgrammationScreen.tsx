@@ -318,9 +318,6 @@ function MiseEnAvant({ config, event }: { config: ProgConfig; event: ProgEvent |
             <p className="mt-3 text-3xl font-bold text-violet-200">
               {majuscule(fLong.format(d))} · {heure(d)}
             </p>
-            {event.description && (
-              <p className="mt-4 line-clamp-3 text-balance text-2xl text-white/80">{event.description}</p>
-            )}
             {config.featured_tagline && (
               <p className="mt-4 text-balance text-2xl italic text-white/60">{config.featured_tagline}</p>
             )}
