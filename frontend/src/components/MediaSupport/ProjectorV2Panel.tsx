@@ -253,7 +253,7 @@ export default function ProjectorV2Panel() {
             </p>
           )}
         </div>
-        <FileUpload label="Visuel (affiche de l'événement)" accept="image/*" value={config.featured_image_url} onChange={(v) => set('featured_image_url', v)} />
+        <FileUpload label="Visuel (affiche de l'événement ; vide = celui de l'onglet « Projecteur »)" accept="image/*" value={config.featured_image_url} onChange={(v) => set('featured_image_url', v)} />
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Étiquette</label>
