@@ -177,6 +177,17 @@ projectorV2PublicRoutes.get('/', async (_req, res) => {
     }
     if (!featured) featured = list.find((e) => new Date(e.date).getTime() >= Date.now()) ?? list[0] ?? null;
 
+    // Visuel : celui de l'onglet Projecteur V2, sinon celui deja saisi dans
+    // l'ancien onglet « Projecteur » (projector_config, lu par projo.php)
+    if (!config.featured_image_url) {
+      const { data: legacy } = await supabaseAdmin
+        .from('projector_config')
+        .select('next_event_image_url')
+        .limit(1)
+        .maybeSingle();
+      if (legacy?.next_event_image_url) config.featured_image_url = legacy.next_event_image_url;
+    }
+
     res.json({ status: 'success', data: { config, featured, events: list } });
   } catch (err) {
     console.error('Public projector v2 error:', err);
