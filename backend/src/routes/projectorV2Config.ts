@@ -113,7 +113,9 @@ projectorV2ConfigRoutes.put('/', async (req, res) => {
     if (tableAbsente(readError)) {
       res.status(409).json({
         status: 'error',
-        message: 'Migration 069 non appliquée (docs/migration-069-projector-v2-config.sql)',
+        message:
+          "Table projector_v2_config introuvable : appliquer docs/migration-069-projector-v2-config.sql " +
+          "dans Supabase (si c'est déjà fait : exécuter NOTIFY pgrst, 'reload schema';)",
       });
       return;
     }

@@ -64,3 +64,8 @@ SELECT
     {"title": "1 avis = -10% sur votre conso", "subtitle": "Envoie-nous de la force avec 5 étoiles Google", "url": ""}
   ]'::jsonb
 WHERE NOT EXISTS (SELECT 1 FROM public.projector_v2_config);
+
+-- Recharge le cache de schema de PostgREST : sans ca, l'API peut ignorer la
+-- nouvelle table quelques minutes (erreur PGRST205, onglet « migration non
+-- appliquee » alors qu'elle l'est).
+NOTIFY pgrst, 'reload schema';

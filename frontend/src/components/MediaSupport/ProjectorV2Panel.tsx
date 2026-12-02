@@ -84,8 +84,14 @@ export default function ProjectorV2Panel() {
       setMigrationOk(cfg.data?.migrationOk !== false);
       const list = ev.data?.items ?? ev.data?.events ?? ev.data;
       setEvents(Array.isArray(list) ? list : []);
-    } catch {
-      toast.error('Erreur de chargement du projecteur V2');
+    } catch (err: any) {
+      const status = err.response?.status;
+      toast.error(
+        `Chargement du projecteur V2 impossible${status ? ` (${status})` : ''} : ${
+          err.response?.data?.message ?? err.message ?? 'erreur inconnue'
+        }`,
+        { duration: 8000 },
+      );
     } finally {
       setLoading(false);
     }
@@ -121,7 +127,12 @@ export default function ProjectorV2Panel() {
       await load();
       setApercuKey((k) => k + 1);
     } catch (err: any) {
-      toast.error(err.response?.data?.message ?? 'Erreur lors de la sauvegarde');
+      // message du backend + code HTTP : sans eux, « ça ne marche pas » ne
+      // dit pas si c'est la migration, les droits ou le serveur
+      const status = err.response?.status;
+      const msg = err.response?.data?.message ?? err.message ?? 'Erreur inconnue';
+      toast.error(`Sauvegarde impossible${status ? ` (${status})` : ''} : ${msg}`, { duration: 8000 });
+      if (status === 409) setMigrationOk(false);
     } finally {
       setSaving(false);
     }
@@ -357,7 +368,7 @@ export default function ProjectorV2Panel() {
       <div className="flex justify-end">
         <button
           onClick={save}
-          disabled={saving || !migrationOk}
+          disabled={saving}
           className="flex items-center gap-2 px-6 py-2.5 bg-primary-500 text-white rounded-lg hover:bg-primary-600 transition disabled:opacity-50"
         >
           {saving && <Loader2 className="w-4 h-4 animate-spin" />}
