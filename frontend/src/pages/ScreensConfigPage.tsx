@@ -4,6 +4,8 @@
  * 3 onglets :
  *   - Projecteur : config singleton (ex: video de fond, prochain event)
  *                  Les events sont desormais geres dans /contenus/evenements (page dediee).
+ *   - Projecteur V2 : ecran « Programmation » (/screen/PROJO?vue=programmation),
+ *                  cf. components/MediaSupport/ProjectorV2Panel.tsx
  *   - TV         : configurations diffusees sur les ecrans TV du bar
  *   - Tables     : sera ajoute dans la todo "admin-config-ecrans-tab-tables"
  *                  (mise en avant veille + accueil des tables tactiles)
@@ -16,6 +18,7 @@ import { api } from '../lib/api';
 import FileUpload from '../components/Quiz/FileUpload';
 import TvConfigModal, { type TvConfigData } from '../components/MediaSupport/TvConfigModal';
 import TablesTabPanel from '../components/MediaSupport/TablesTabPanel';
+import ProjectorV2Panel from '../components/MediaSupport/ProjectorV2Panel';
 
 interface ProjectorConfig {
   id?: string;
@@ -37,7 +40,7 @@ interface TvConfigRow {
   target: string[];
 }
 
-type Tab = 'projector' | 'tv' | 'tables';
+type Tab = 'projector' | 'projector_v2' | 'tv' | 'tables';
 
 const EMPTY_CONFIG: ProjectorConfig = {
   name: 'Config Projo',
@@ -167,6 +170,9 @@ export default function ScreensConfigPage() {
         <button onClick={() => setTab('projector')} className={`px-4 py-2 text-sm font-medium rounded-md transition ${tab === 'projector' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
           Projecteur
         </button>
+        <button onClick={() => setTab('projector_v2')} className={`px-4 py-2 text-sm font-medium rounded-md transition ${tab === 'projector_v2' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+          Projecteur V2
+        </button>
         <button onClick={() => setTab('tv')} className={`px-4 py-2 text-sm font-medium rounded-md transition ${tab === 'tv' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
           TV ({tvConfigs.length})
         </button>
@@ -294,6 +300,8 @@ export default function ScreensConfigPage() {
           </div>
         )
       )}
+
+      {tab === 'projector_v2' && <ProjectorV2Panel />}
 
       {tab === 'tables' && (
         <TablesTabPanel />
