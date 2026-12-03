@@ -11,7 +11,8 @@
  *
  *   #  mur néon
  *   .  verre (pac-gomme, 10 pts)
- *   o  pinte (super pac-gomme, 50 pts, rend les Spiritueux vulnérables)
+ *   o  pinte fixe (non utilisé : la sim pose les pintes au hasard à chaque
+ *      niveau, à la place de verres, cf. placePints dans barmanSim.ts)
  *   ' ' couloir vide (sorties du tunnel)
  *   C  la cave : maison des Spiritueux
  *   -  le comptoir : porte de la cave, franchissable par les Spiritueux seulement
@@ -24,7 +25,7 @@ export const MAZE_H = 23;
 
 const LAYOUT: readonly string[] = [
   '#####################################',
-  '#o..#.............#.............#..o#',
+  '#...#.............#.............#...#',
   '#.#.#.#######.###.#.###.#######.#.#.#',
   '#.#.........#.....#.....#.........#.#',
   '#.#########.###.#####.###.#########.#',
@@ -44,7 +45,7 @@ const LAYOUT: readonly string[] = [
   '#####.#.#.#####.#.#.#.#####.#.#.#####',
   '#.........#...#.#.#.#.#...#.........#',
   '#.###.#.###.#.#.#.#.#.#.#.###.#.###.#',
-  '#o....#.....#.....#.....#.....#....o#',
+  '#.....#.....#.....#.....#.....#.....#',
   '#####################################',
 ];
 

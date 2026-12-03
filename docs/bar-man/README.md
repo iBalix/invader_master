@@ -19,7 +19,7 @@ Windows.
 |---|---|
 | Où ça tourne | Dans Edge, sur le master `TABLExx-1`, route `/table/games/barman` |
 | Qui le lance | N'importe laquelle des deux dalles (vignette Bar-Man, puis JOUER) |
-| Écran du slave | Bascule matérielle de la dalle partagée sur l'entrée HDMI du master : même image, aucune latence |
+| Écran du slave | Deux chemins : la bascule matérielle de la dalle sur l'entrée HDMI du master (scripts Windows), ET un miroir logiciel (le master envoie l'image au slave par WebSocket). Le slave affiche la partie même si les scripts ne sont pas posés |
 | Manettes | 1 à 4, branchées sur le master (là où RetroArch les attend déjà) |
 | Clavier, souris, tactile | Bloqués pendant toute la session |
 | Quitter | **START maintenu 3 secondes** sur n'importe quelle manette. Sans manette : bouton tactile « Quitter » sur le lobby uniquement, jamais pendant la partie |
@@ -89,6 +89,34 @@ master, `EnsureSlaveInput.ps1` sur le slave) traitent un verrou récent comme un
 partie RetroArch en cours : ils ne reprennent pas la dalle pendant une partie de
 Bar-Man.
 
+### Le miroir logiciel (second chemin, sans script Windows)
+
+La bascule matérielle dépend de scripts copiés à la main sur chaque PC. Pour que
+le slave affiche la partie **même sans eux**, le master envoie aussi ce qu'il
+dessine au slave, par le backend :
+
+- **Pont :** `/ws/barman` (`backend/src/websocket/barman-bridge.ts`). Une salle
+  par table, un master et des slaves, rien en base.
+- **Contrôle d'accès :** la connexion n'est acceptée que si l'ordre de lancement
+  vivant de la table est une partie de Bar-Man. Hors partie, personne ne peut
+  pousser d'image sur un slave.
+- **Cadence :** le master envoie une image toutes les 50 ms, environ 2 Ko :
+  positions, verres, scores, manettes branchées (`net/frame.ts`). Il envoie aussi
+  les calques du lobby et des résultats à chaque changement.
+- **Rendu sur le slave :** `/table/in-game` charge `pages/BarManMirror.tsx`, qui
+  redessine avec le même moteur et les mêmes calques. Les positions sont
+  interpolées entre les deux dernières images, donc l'affichage tourne à
+  60 i/s, avec environ 50 ms de retard. Aucun son, aucune manette lue.
+- **Bouton « Quitter » :** sur le slave, il est relayé au master, qui applique
+  la même règle (lobby seulement, option de la fiche du jeu). C'est aussi ce qui
+  rend le bouton utilisable quand la bascule matérielle est active : les
+  touchers sur la dalle arrivent au PC du slave.
+- **Coupure :** reconnexion automatique. Si le master se tait plus de 3 s, le
+  slave affiche « Connexion à l'écran principal… ».
+
+Si la bascule matérielle fonctionne, elle prend le dessus : la dalle montre
+l'entrée HDMI du master et l'écran logiciel du slave reste caché derrière.
+
 ---
 
 ## 3. Les manettes
@@ -104,11 +132,13 @@ Gamepad API correspond à un joueur et à une couleur.
 | J3 | manette 3 | jaune |
 | J4 | manette 4 | vert |
 
-| Bouton (mapping « standard ») | Lobby | Partie | Résultats |
+Les noms des boutons suivent les **manettes du bar**, en disposition Nintendo : le bouton du bas est marqué B, celui de droite A. Sur une manette Xbox, c'est l'inverse : il faut appuyer sur A pour être prêt.
+
+| Bouton | Lobby | Partie | Résultats |
 |---|---|---|---|
 | Croix / stick gauche | ◀ ▶ : choisir Bar-Man ou Fantôme | se déplacer | – |
-| A (ou X) | rejoindre, puis prêt / plus prêt | – | rejouer |
-| B (ou Y) | quitter sa place | – | – |
+| **B** : bouton du bas (index 0, ou 2) | rejoindre, puis prêt / plus prêt | – | rejouer |
+| **A** : bouton de droite (index 1, ou 3) | quitter sa place | – | – |
 | START (appui) | rejoindre | – | – |
 | **START maintenu 3 s** | **quitter Bar-Man** | **quitter Bar-Man** | **quitter Bar-Man** |
 
@@ -143,16 +173,31 @@ Ce qui est géré :
   ferme quand il avance. Une étiquette J1 à J4 flotte au-dessus de lui. Les
   Spiritueux sont des bouteilles hantées.
 - **Mini-verre** (pac-gomme) : 10 pts. Il faut tous les vider pour finir le niveau.
-- **Pinte** (super pac-gomme, une par coin) : 50 pts. Les Spiritueux deviennent
-  vulnérables : 8 s au niveau 1, puis de moins en moins, jusqu'à 2,5 s minimum.
-  Un Spiritueux attrapé rapporte 200, puis 400, 800 et 1600 pts pour la même pinte.
+- **Pinte** (super pac-gomme) : 50 pts. Il y en a 4 par niveau, **posées au
+  hasard**, une par quart du labyrinthe, jamais dans la zone de départ. Une pinte
+  bue **réapparaît ailleurs 15 s plus tard**, sur un verre encore plein et à au
+  moins 6 cases de tout Bar-Man.
+- **Spiritueux effrayés** (règles classiques du genre) : après une pinte, tous
+  les Spiritueux sortis deviennent bleus, ralentissent, font demi-tour et errent
+  au hasard. Ils clignotent en blanc les 2 dernières secondes. Un bandeau
+  « PINTE ! LES SPIRITUEUX ONT PEUR » affiche le décompte en haut. La frayeur
+  dure 8 s au niveau 1, puis de moins en moins, jusqu'à 2,5 s minimum.
+- **Manger un Spiritueux effrayé** rapporte **400, puis 800, 1 600 et 3 200 pts**
+  pour la même pinte, affichés au-dessus de lui. Il n'en reste que les yeux,
+  qui rentrent à la cave, et il ressort normal.
 - **Vies** : 3 par Bar-Man, plus une vie tous les 10 000 pts. Un Bar-Man touché
   réapparaît 2 s plus tard au départ, intouchable pendant 2 s. **La partie
   continue pour les autres** : on ne remet pas tout le monde au départ.
-- Les Spiritueux sortent de la cave l'un après l'autre et ont chacun leur caractère :
+- Les Spiritueux sortent de la cave l'un après l'autre. Ils suivent le **vrai
+  plus court chemin** dans le labyrinthe (parcours en largeur depuis leur cible),
+  et non plus un « je me rapproche à vol d'oiseau » qui les faisait tourner en
+  rond autour des murs. Ils ne rejoignent leur coin que pendant les 4 premières
+  secondes d'un niveau, puis ils chassent. Chacun a son caractère :
   **Rhum** fonce droit sur le Bar-Man le plus proche, **Gin** vise 4 cases devant
-  lui, **Absinthe** titube (un virage sur deux au hasard), **Tequila** chasse de
-  loin mais se sauve quand il est trop près.
+  lui pour lui couper la route, **Absinthe** chasse mais titube (un carrefour sur
+  cinq au hasard), **Tequila** le prend à revers en visant 4 cases derrière lui.
+  Au lobby, sans Bar-Man à chasser, ils se promènent d'un point au hasard à un
+  autre.
 
 ### Coopératif (tous les joueurs sont Bar-Man)
 
@@ -234,7 +279,9 @@ enchaîner les parties sans jamais quitter le jeu.
 | Sprites, palette, sons | `frontend/src/tables/games/barman/art/`, `audio/sfx.ts` |
 | Mémoire et libération de la duplication | `frontend/src/tables/lib/mirror.ts` |
 | Navigation master / slave | `frontend/src/tables/hooks/useLaunchOrder.ts` |
-| Écran du slave pendant la partie | `frontend/src/tables/pages/InGamePage.tsx` |
+| Écran du slave pendant la partie | `frontend/src/tables/pages/InGamePage.tsx` → `frontend/src/tables/games/barman/pages/BarManMirror.tsx` |
+| Miroir logiciel (pont, format des images, connexion) | `backend/src/websocket/barman-bridge.ts`, `frontend/src/tables/games/barman/net/` |
+| Calques partagés master / slave | `frontend/src/tables/games/barman/components/Overlays.tsx` |
 | Ordre de lancement du jeu web dupliqué | `backend/src/services/tableLaunch.ts` (`MIRROR_WEB_GAMES`) |
 | Bascule de la dalle (Windows) | `agent/tables/WebCall.ps1` (`webmirror` / `webunmirror`) |
 | Chiens de garde de la dalle | `agent/tables/screen/MasterToSlaveIfNoRetroarch.ps1`, `EnsureSlaveInput.ps1` |
@@ -290,4 +337,8 @@ enchaîner les parties sans jamais quitter le jeu.
 - **Simulation** : `npx tsx scripts/barman-sim-check.ts`. Il vérifie que le
   labyrinthe est connexe, symétrique, sans impasse, sans recoin à une seule
   entrée et sans pilier isolé. Il fait aussi jouer des bots en coop
-  et en versus, contrôle les collisions avec les murs et mesure le coût.
+  et en versus, contrôle les collisions avec les murs et mesure le coût. Il
+  vérifie enfin les règles : un Bar-Man immobile est attrapé (les Spiritueux ne
+  tournent pas en rond), les 4 pintes sont posées au hasard (une par quart), une
+  pinte bue rend les Spiritueux effrayés, le premier mangé vaut 400 pts, et la
+  pinte réapparaît 15 s plus tard.

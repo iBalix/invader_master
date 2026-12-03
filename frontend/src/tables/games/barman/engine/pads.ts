@@ -16,8 +16,12 @@
  * Mapping : celui de la Gamepad API « standard » (pads XInput, 8BitDo...).
  * Les encodeurs arcade sans mapping standard exposent souvent la croix sur un
  * axe « hat » (axe 9) : il est décodé aussi. Boutons :
- *   A = 0 (ou X = 2)   rejoindre / prêt / passer
- *   B = 1 (ou Y = 3)   quitter le lobby
+ *   bouton 0 (ou 2)    rejoindre / prêt / passer : bouton du BAS, marqué B
+ *                      sur les manettes du bar (disposition Nintendo), A sur
+ *                      une manette Xbox
+ *   bouton 1 (ou 3)    quitter sa place : bouton de DROITE, marqué A au bar
+ * Les textes à l'écran suivent les manettes du bar : « B : prêt », « A : se
+ * retirer ».
  *   START = 9          rejoindre ; MAINTENU 3 s = quitter Bar-Man
  */
 
