@@ -37,6 +37,9 @@ export const ALL_PAGES: PageDef[] = [
   { key: 'tables-tactiles/coupons', label: 'Tables tactiles - Codes promo' },
   { key: 'tables-tactiles/orders', label: 'Tables tactiles - Commandes' },
   { key: 'tables-tactiles/preview', label: 'Tables tactiles - Apercu interface (lien externe)' },
+  // Rubrique Staff (migration 070). Miroir de ALL_PAGE_KEYS cote backend.
+  { key: 'staff/planning-event', label: 'Staff - Planning event' },
+  { key: 'staff/planning-staff', label: 'Staff - Planning staff' },
   { key: 'users', label: 'Gestion des users' },
 ];
 

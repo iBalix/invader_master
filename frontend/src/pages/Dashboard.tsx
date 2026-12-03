@@ -20,6 +20,8 @@ import {
   BarChart3,
   Landmark,
   Target,
+  CalendarDays,
+  Clock,
   type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
@@ -70,11 +72,17 @@ const STATS: DashCard[] = [
   { title: 'Rentabilité', icon: Target, path: '/stats/rentabilite', description: 'CA mensuel, points morts, marge brute', pageKey: 'stats/rentabilite' },
 ];
 
+const STAFF: DashCard[] = [
+  { title: 'Planning event', icon: CalendarDays, badge: 'NEW', path: '/staff/planning-event', description: 'Calendrier des soirées, tournois et privatisations', pageKey: 'staff/planning-event' },
+  { title: 'Planning staff', icon: Clock, badge: 'NEW', path: '/staff/planning-staff', description: 'Créneaux des employés, heures et export PDF', pageKey: 'staff/planning-staff' },
+];
+
 const SECTIONS = [
   { title: 'Contenus', items: CONTENUS, color: 'blue' },
   { title: 'Événements', items: EVENEMENTS, color: 'purple' },
   { title: 'Tables tactiles', items: TABLES_TACTILES, color: 'pink' },
   { title: 'Stats', items: STATS, color: 'emerald' },
+  { title: 'Staff', items: STAFF, color: 'cyan' },
   { title: 'Utilitaires', items: UTILITAIRES, color: 'amber' },
 ] as const;
 
@@ -83,6 +91,7 @@ const SECTION_STYLES: Record<string, { heading: string; accent: string; iconBg: 
   purple: { heading: 'text-purple-700', accent: 'border-purple-200', iconBg: 'bg-purple-100', iconText: 'text-purple-600' },
   pink:   { heading: 'text-pink-700',   accent: 'border-pink-200', iconBg: 'bg-pink-100',   iconText: 'text-pink-600' },
   emerald: { heading: 'text-emerald-700', accent: 'border-emerald-200', iconBg: 'bg-emerald-100', iconText: 'text-emerald-600' },
+  cyan:   { heading: 'text-cyan-700',   accent: 'border-cyan-200', iconBg: 'bg-cyan-100',   iconText: 'text-cyan-600' },
   amber:  { heading: 'text-amber-700',  accent: 'border-amber-200', iconBg: 'bg-amber-100',  iconText: 'text-amber-600' },
 };
 

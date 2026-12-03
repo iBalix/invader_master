@@ -29,6 +29,11 @@ s'affiche dans le bar :
   ventes Popina, opérations bancaires Tiime, suivi de rentabilité. Lit
   **MySQL legacy** (`sales`, `flux`, `Cash`), jamais Supabase. Règles de calcul
   en tête de `backend/src/services/financeStats.ts`.
+- **Staff** (`/staff/planning-event`, `/staff/planning-staff`) : calendrier
+  des événements du bar et planning hebdomadaire des employés (créneaux colorés,
+  total d'heures, export PDF via `jspdf`). Tables `staff_members`,
+  `staff_shifts`, `staff_planning_events` (migration 070), API `/api/staff/*`
+  gardée par `requirePageAccess` sur les deux clés de page.
 - **Gestion du bar** (incidents, étiquettes machines, agent Windows poste comptoir)
 - **Utilisateurs** internes (admin / salarie / externe)
 

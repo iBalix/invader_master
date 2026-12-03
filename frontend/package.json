@@ -18,6 +18,7 @@
     "canvas-confetti": "^1.9.4",
     "chess.js": "^1.4.0",
     "framer-motion": "^12.38.0",
+    "jspdf": "^4.2.1",
     "lucide-react": "^0.294.0",
     "phaser": "3.90.0",
     "qrcode": "^1.5.4",
