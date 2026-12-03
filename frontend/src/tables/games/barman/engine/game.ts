@@ -7,10 +7,11 @@
  * change, soit quelques fois par seconde au plus.
  *
  * LOBBY, à la manette uniquement :
- *   A ou START       rejoindre (une manette = un joueur = une couleur)
+ * (boutons nommés comme sur les manettes du bar, disposition Nintendo)
+ *   B ou START       rejoindre (une manette = un joueur = une couleur)
  *   gauche / droite  choisir son camp : Bar-Man ou Fantôme (Spiritueux)
- *   A                prêt / plus prêt
- *   B                quitter sa place
+ *   B                prêt / plus prêt
+ *   A                quitter sa place
  * La partie part quand tous les joueurs présents sont prêts, avec au moins un
  * Bar-Man. Tout le monde Bar-Man = coopératif ; au moins un Fantôme = versus.
  *

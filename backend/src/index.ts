@@ -59,6 +59,7 @@ import { initAgentBridge } from './websocket/agent-bridge.js';
 import { attachUpgradeRouter } from './websocket/upgrade-router.js';
 import { initFlappybarBridge } from './websocket/flappybar-bridge.js';
 import { initBarinvadersBridge } from './websocket/barinvaders-bridge.js';
+import { initBarmanBridge } from './websocket/barman-bridge.js';
 import { initSlitherbarBridge } from './websocket/slitherbar-bridge.js';
 import { startLaunchScheduler } from './services/tableLaunch.js';
 import { BACKGROUND_JOBS_ENABLED } from './config/runtime.js';
@@ -160,6 +161,7 @@ attachUpgradeRouter(server);
 initAgentBridge(server);
 initFlappybarBridge();
 initBarinvadersBridge();
+initBarmanBridge();
 initSlitherbarBridge();
 
 server.listen(PORT, () => {

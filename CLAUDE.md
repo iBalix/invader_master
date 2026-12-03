@@ -83,7 +83,9 @@ Il y a **2 dépôts/dossiers liés** qu'il ne faut pas confondre :
 - Jeux web maison dans `tables/games/` : tactiles et un par dalle, SAUF
   **Bar-Man** (`games/barman`). Il se joue à la manette sur le master, la dalle
   du slave dupliquant son image, et se lance par ordre de lancement comme un
-  émulateur. Cf. `docs/bar-man/README.md`.
+  émulateur. Le slave affiche la partie par bascule DDC de la dalle ET par un
+  miroir logiciel (pont WebSocket `/ws/barman`, le master envoie ce qu'il
+  dessine). Cf. `docs/bar-man/README.md`.
 - État local via Zustand (cf. `tables/store/`)
 
 ### Agent Windows (`agent/`)

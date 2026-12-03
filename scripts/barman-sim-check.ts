@@ -18,6 +18,8 @@
 
 import {
   D_NONE,
+  EV,
+  SCORE,
   DX,
   DY,
   createSim,
@@ -147,7 +149,7 @@ console.log('1. Labyrinthe');
   check(isolated === 0, `aucun pilier isolé (${isolated})`);
   check(dead === 0, `aucune impasse (${dead})`);
   check(mirror, 'symétrie gauche/droite');
-  check(pints === 4, `4 pintes (${pints})`);
+  check(pints === 0, `aucune pinte fixe dans le tracé (${pints})`);
   check(glasses > 200, `verres : ${glasses}`);
   check(MAZE.itemCount === glasses + pints, 'compte des objets');
 }
@@ -273,6 +275,78 @@ console.log('3. Versus 1 Bar-Man contre 1 Spiritueux piloté');
   check(winners === 5, `un vainqueur à chaque partie (${winners}/5)`);
 }
 
+// ------------------------------------------------------------------ 3 bis. règles
+
+console.log('3 bis. Poursuite, pintes, Spiritueux effrayés');
+{
+  // un Bar-Man immobile doit être attrapé : les Spiritueux ne tournent pas en rond
+  let caught = 0;
+  let worst = 0;
+  for (let seed = 1; seed <= 6; seed += 1) {
+    const s = createSim([{ slot: 0, role: 'barman' }], seed);
+    // pintes retirées : on mesure la poursuite seule
+    for (let i = 0; i < s.items.length; i += 1) if (s.items[i] === ITEM_PINT) s.items[i] = ITEM_GLASS;
+    const wants: Dir[] = [0, 0, 0, 0];
+    let frames = 0;
+    while (s.frame < 60 * 40 && !(s.events & EV.DEATH)) {
+      stepSim(s, wants);
+      frames += 1;
+    }
+    if (s.events & EV.DEATH) {
+      caught += 1;
+      worst = Math.max(worst, frames);
+    }
+  }
+  check(caught === 6, `Bar-Man immobile attrapé à chaque fois (${caught}/6, au pire en ${(worst / 60).toFixed(1)} s)`);
+  check(worst < 60 * 25, 'attrapé en moins de 25 s');
+
+  // pintes : 4, au hasard, hors zone de départ, différentes d'une partie à l'autre
+  const where = (seed: number) => {
+    const s = createSim([{ slot: 0, role: 'barman' }], seed);
+    return [...s.items.keys()].filter((i) => s.items[i] === ITEM_PINT);
+  };
+  const a = where(11);
+  const b = where(12);
+  check(a.length === 4 && b.length === 4, `4 pintes par niveau (${a.length}, ${b.length})`);
+  check(a.join() !== b.join(), 'pintes à des places différentes selon la partie');
+  const quarters = new Set(a.map((i) => `${(i % MAZE_W) < MAZE_W / 2 ? 'g' : 'd'}${Math.floor(i / MAZE_W) < MAZE_H / 2 ? 'h' : 'b'}`));
+  check(quarters.size === 4, 'une pinte par quart du labyrinthe');
+
+  // une pinte bue : Spiritueux effrayés, 400 pts le premier, réapparition 15 s plus tard
+  const s = createSim([{ slot: 0, role: 'barman' }], 5);
+  const bm = s.barmen[0];
+  const idle: Dir[] = [0, 0, 0, 0];
+  // Bar-Man intouchable le temps que les Spiritueux sortent de la cave
+  bm.invulnUntil = 1e9;
+  while (s.spirits.some((sp) => sp.mode !== 'active') && s.frame < 60 * 20) stepSim(s, idle);
+  // on pose une pinte sur une case voisine libre et il y va
+  let dir: Dir = 0;
+  for (let d = 1; d <= 4 && !dir; d += 1) if (openForPlayer(bm.m.tx + DX[d], bm.m.ty + DY[d])) dir = d as Dir;
+  const target = (bm.m.ty + DY[dir]) * MAZE_W + wrapX(bm.m.tx + DX[dir]);
+  s.items[target] = ITEM_PINT;
+  const pintsBefore = [...s.items].filter((v) => v === ITEM_PINT).length;
+  let drank = false;
+  for (let k = 0; k < 40 && !drank; k += 1) {
+    stepSim(s, [dir, 0, 0, 0]);
+    drank = (s.events & EV.PINT) !== 0;
+  }
+  const outside = s.spirits.filter((sp) => sp.mode === 'active');
+  check(drank && outside.length > 0 && outside.every((sp) => sp.frightened), `pinte bue : les ${outside.length} Spiritueux dehors deviennent effrayés`);
+  // on amène un Spiritueux effrayé sur le Bar-Man
+  bm.invulnUntil = 0;
+  const victim = outside.find((sp) => sp.mode === 'active' && sp.frightened) ?? outside[0];
+  bm.combo = 0; // premier Spiritueux de cette pinte
+  victim.m = { tx: bm.m.tx, ty: bm.m.ty, dir: 0, t: 0 };
+  const before = bm.score;
+  stepSim(s, idle);
+  check(bm.score - before === 400 && SCORE.SPIRIT === 400, `premier Spiritueux mangé : +${bm.score - before} pts`);
+  check(victim.mode === 'eyes', 'le Spiritueux mangé rentre à la cave (yeux seuls)');
+  bm.invulnUntil = 1e9;
+  for (let k = 0; k < 15 * 60 + 5; k += 1) stepSim(s, idle);
+  const pintsAfter = [...s.items].filter((v) => v === ITEM_PINT).length;
+  check(pintsAfter === pintsBefore, `la pinte bue réapparaît ailleurs 15 s plus tard (${pintsBefore} avant, ${pintsAfter} après)`);
+}
+
 // ------------------------------------------------------------------ 4. coût
 
 console.log('4. Coût de la simulation');
@@ -292,7 +366,6 @@ console.log('4. Coût de la simulation');
 }
 
 // pour le lint : les constantes importées servent
-void ITEM_PINT;
 void TILE_PATH;
 
 if (failures > 0) {

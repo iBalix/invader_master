@@ -27,7 +27,7 @@ export function paintCover(target: HTMLCanvasElement): void {
   warmSprites(PLAYER_COLORS);
   const stage = document.createElement('canvas');
   const view = new BarManView(stage, {
-    ready: '', level: '', clear: '', glasses: '', out: '', noPad: '', quitHint: '', versus: '', coop: '',
+    ready: '', level: '', clear: '', glasses: '', out: '', noPad: '', quitHint: '', versus: '', coop: '', fright: '',
   });
   const s = createSim([0, 1, 2, 3].map((slot) => ({ slot, role: 'barman' as const })), 2026);
   s.attract = true; // pas de panneau de scores sur une jaquette

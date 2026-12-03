@@ -11,15 +11,18 @@
  * s'il rate tous les evenements temps reel, le prochain sondage le libere.
  */
 
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Gamepad2, Loader2, AlertTriangle, MonitorPlay } from 'lucide-react';
+import { Gamepad2, Loader2, AlertTriangle } from 'lucide-react';
 import { useHostname } from '../hooks/useHostname';
 import { LEAVE_RETRY_MS, leaveGameScreen, useLaunchOrder } from '../hooks/useLaunchOrder';
 import { useT } from '../i18n/useT';
 import ArcadeButton from '../components/ui/ArcadeButton';
 import { endOrder, reportFocus } from '../lib/gameLaunch';
 
+
+// miroir de Bar-Man (canvas + moteur de rendu) : charge seulement sur le slave, pendant une partie
+const BarManMirror = lazy(() => import('../games/barman/pages/BarManMirror'));
 /** sur le master, cadence a laquelle on regarde si Edge a repris la main */
 const FOCUS_CHECK_MS = 3_000;
 
@@ -97,27 +100,17 @@ export default function InGamePage() {
     );
   }
 
-  // Jeu web duplique (Bar-Man) en cours : sur le slave, cette page est
-  // recouverte par l'image du master (la dalle est sur son entree HDMI). Elle
-  // ne montre donc AUCUN bouton : un toucher sur la dalle arrive quand meme ici,
-  // et ne doit ni terminer la partie ni lancer autre chose a l'aveugle. La
-  // sortie se fait a la manette (START maintenu 3 s) sur le master.
+  // Jeu web duplique (Bar-Man) en cours, sur le slave : miroir logiciel de
+  // l'ecran du master (le master envoie ce qu'il dessine, cette dalle le
+  // redessine). Si la bascule materielle de la dalle fonctionne, cette page est
+  // de toute facon recouverte par l'image HDMI du master. AUCUN bouton ici
+  // hors celui du lobby que le master propose : un toucher ne doit ni terminer
+  // la partie ni lancer autre chose a l'aveugle.
   if (order.webPath && order.status === 'dispatched' && !isMaster) {
     return (
-      <div className="relative flex h-full w-full select-none flex-col items-center justify-center px-10 text-center">
-        <div className="flex h-36 w-36 items-center justify-center rounded-3xl border border-white/20 bg-gradient-to-br from-table-magenta via-[#D724B5] to-[#7A0F73] text-white shadow-neon-magenta">
-          <MonitorPlay className="h-20 w-20" />
-        </div>
-        <h1 className="mt-10 font-display text-6xl uppercase tracking-wider text-table-ink">
-          {order.gameName || t('table.ingame.playing')}
-        </h1>
-        <p className="mt-8 max-w-xl text-base text-table-ink-soft">
-          {t(
-            'table.ingame.mirror.info',
-            "Cet écran affiche le jeu de l'écran principal. Pour quitter : maintenir START 3 secondes sur une manette.",
-          )}
-        </p>
-      </div>
+      <Suspense fallback={null}>
+        <BarManMirror order={order} />
+      </Suspense>
     );
   }
 

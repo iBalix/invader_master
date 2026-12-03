@@ -14,11 +14,21 @@
  *              sont des Bar-Men. Les Bar-Men gagnent s'ils vident le niveau,
  *              les Spiritueux s'ils leur prennent toutes leurs vies.
  *
- * Les Spiritueux non pilotés gardent leur IA. Chacun a son caractère :
+ * Les Spiritueux non pilotés gardent leur IA. Ils suivent le VRAI plus court
+ * chemin dans le labyrinthe (parcours en largeur depuis leur cible), et non un
+ * simple « je me rapproche à vol d'oiseau » qui les faisait tourner en rond
+ * autour d'un pâté de murs. Chacun a son caractère :
  *   0 Rhum      fonce droit sur le Bar-Man le plus proche
  *   1 Gin       vise 4 cases devant lui, pour lui couper la route
- *   2 Absinthe  titube : une fois sur deux, il prend un couloir au hasard
- *   3 Tequila   chasse de loin, mais rentre dans son coin dès qu'il est trop près
+ *   2 Absinthe  chasse aussi, mais titube : un carrefour sur cinq au hasard
+ *   3 Tequila   le prend à revers : vise 4 cases DERRIÈRE lui
+ * Ils ne rejoignent leur coin que pendant les 4 premières secondes d'un
+ * niveau (le temps de se disperser) : ensuite, c'est la chasse.
+ *
+ * Pintes : 4 par niveau, posées au hasard (une par quart du labyrinthe). Une
+ * pinte bue réapparaît ailleurs PINT_RESPAWN_SEC plus tard, sur un verre
+ * encore plein, loin des Bar-Men. Elle rend les Spiritueux effrayés (bleus,
+ * lents, au hasard), qui valent alors 400, 800, 1600 puis 3200 points.
  *
  * Position d'une entité sur la grille : case d'origine (tx, ty), direction
  * et avancement t dans [0, 1[ vers la case suivante. Les décisions (virage,
@@ -119,6 +129,8 @@ export interface Spirit {
   catches: number;
   /** dernier score affiché au-dessus d'un Spiritueux mangé */
   popup: { x: number; y: number; value: number; until: number } | null;
+  /** promenade sans Bar-Man à chasser (lobby) : case visée et échéance */
+  wander: { x: number; y: number; until: number } | null;
 }
 
 export interface PlayerSetup {
@@ -147,6 +159,8 @@ export interface SimState {
   rng: () => number;
   /** compteur pour l'Absinthe */
   wobble: number;
+  /** frames auxquelles une pinte bue doit réapparaître */
+  pintRespawns: number[];
 }
 
 // ---------------------------------------------------------------- réglages
@@ -168,13 +182,26 @@ const SPEED_CAVE = 4 / FPS;
 const TUNNEL_FACTOR = 0.55;
 /** sorties de cave échelonnées (secondes après le "PRÊTS ?") */
 const RELEASE_SEC = [0, 2.5, 5, 7.5];
-/** dispersion / poursuite, en secondes, le dernier dure jusqu'à la fin du niveau */
-const MODE_SCHEDULE = [7, 20, 7, 20, 5, Infinity];
+/**
+ * Dispersion puis poursuite, en secondes. Une seule courte dispersion en début
+ * de niveau : les longues phases « retour au coin » faisaient tourner les
+ * Spiritueux en rond dans les coins, ce qui se voit et ennuie.
+ */
+const MODE_SCHEDULE = [4, Infinity];
 const PREY_LOOKAHEAD = 4;
-const TEQUILA_SHY = 8;
+/** part de carrefours pris au hasard par l'Absinthe */
+const ABSINTHE_WOBBLE = 0.2;
+/** pintes par niveau, et délai de réapparition d'une pinte bue */
+const PINTS_PER_LEVEL = 4;
+const PINT_RESPAWN_SEC = 15;
+/** une pinte ne réapparaît pas sous le nez d'un Bar-Man */
+const PINT_MIN_DIST = 6;
+/** promenade du lobby : changement de cible */
+const WANDER_SEC = 5;
 const POPUP_FRAMES = Math.round(1.2 * FPS);
 
-export const SCORE = { GLASS: 10, PINT: 50, SPIRIT: 200, CATCH: 300, CLEAR_BONUS: 500 } as const;
+/** SPIRIT : premier Spiritueux mangé sur une pinte, doublé pour chacun des suivants */
+export const SCORE = { GLASS: 10, PINT: 50, SPIRIT: 400, CATCH: 300, CLEAR_BONUS: 500 } as const;
 
 function levelSpeedFactor(level: number): number {
   return 1 + Math.min(level - 1, 6) * 0.04;
@@ -316,6 +343,7 @@ function newSpirit(kind: number, pilot: number | null): Spirit {
     score: 0,
     catches: 0,
     popup: null,
+    wander: null,
   };
 }
 
@@ -346,9 +374,61 @@ export function createSim(players: PlayerSetup[], seed = Date.now()): SimState {
     attract,
     rng: mulberry32(seed),
     wobble: 0,
+    pintRespawns: [],
   };
+  placePints(s);
   scheduleReleases(s, attract ? 0 : READY_FRAMES);
   return s;
+}
+
+/** zone de départ des Bar-Men et abords de la cave : jamais de pinte */
+function nearStart(x: number, y: number): boolean {
+  return y >= CAVE_EXIT.y - 1 && y <= PLAYER_SPAWNS[0].y + 1 && x >= CAVE_CENTER.x - 6 && x <= CAVE_CENTER.x + 6;
+}
+
+/** verres encore pleins, hors zone de départ */
+function glassCells(s: SimState): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < s.items.length; i += 1) {
+    if (s.items[i] !== ITEM_GLASS) continue;
+    if (nearStart(i % MAZE_W, Math.floor(i / MAZE_W))) continue;
+    out.push(i);
+  }
+  return out;
+}
+
+/**
+ * Pintes d'un nouveau niveau : une au hasard dans chaque quart du labyrinthe,
+ * à la place d'un verre (le nombre d'objets à boire ne change donc pas).
+ */
+function placePints(s: SimState): void {
+  for (let i = 0; i < s.items.length; i += 1) if (s.items[i] === ITEM_PINT) s.items[i] = ITEM_GLASS;
+  s.pintRespawns = [];
+  const cells = glassCells(s);
+  const midX = MAZE_W / 2;
+  const midY = MAZE_H / 2;
+  for (let q = 0; q < PINTS_PER_LEVEL; q += 1) {
+    const inQuarter = cells.filter((i) => {
+      const x = i % MAZE_W;
+      const y = Math.floor(i / MAZE_W);
+      return (x < midX) === (q % 2 === 0) && (y < midY) === (q < 2);
+    });
+    const pool = inQuarter.length ? inQuarter : cells;
+    if (!pool.length) return;
+    s.items[pool[Math.floor(s.rng() * pool.length)]] = ITEM_PINT;
+  }
+}
+
+/** une pinte bue revient ailleurs : sur un verre plein, loin des Bar-Men */
+function respawnPint(s: SimState): boolean {
+  const cells = glassCells(s).filter((i) => {
+    const x = i % MAZE_W;
+    const y = Math.floor(i / MAZE_W);
+    return s.barmen.every((b) => b.state !== 'alive' || Math.abs(moverX(b.m) - x) + Math.abs(moverY(b.m) - y) >= PINT_MIN_DIST);
+  });
+  if (!cells.length) return false;
+  s.items[cells[Math.floor(s.rng() * cells.length)]] = ITEM_PINT;
+  return true;
 }
 
 function scheduleReleases(s: SimState, from: number): void {
@@ -368,6 +448,7 @@ function scheduleReleases(s: SimState, from: number): void {
 function resetLevel(s: SimState): void {
   s.items = MAZE.items.slice();
   s.remaining = MAZE.itemCount;
+  placePints(s);
   s.frightUntil = 0;
   s.modeClock = 0;
   s.barmen.forEach((b, i) => {
@@ -413,21 +494,81 @@ function isScatter(s: SimState): boolean {
   return false;
 }
 
+/** case praticable la plus proche d'une cible (une cible peut tomber dans un mur) */
+function nearestOpen(x: number, y: number, allowCave: boolean): { x: number; y: number } {
+  const cx = Math.max(0, Math.min(MAZE_W - 1, Math.round(x)));
+  const cy = Math.max(0, Math.min(MAZE_H - 1, Math.round(y)));
+  if (openForGhost(cx, cy, allowCave)) return { x: cx, y: cy };
+  let best: { x: number; y: number } = { x: CAVE_EXIT.x, y: CAVE_EXIT.y };
+  let bestD = Infinity;
+  for (let yy = 0; yy < MAZE_H; yy += 1) {
+    for (let xx = 0; xx < MAZE_W; xx += 1) {
+      if (!openForGhost(xx, yy, allowCave)) continue;
+      const d = (xx - cx) * (xx - cx) + (yy - cy) * (yy - cy);
+      if (d < bestD) {
+        bestD = d;
+        best = { x: xx, y: yy };
+      }
+    }
+  }
+  return best;
+}
+
+/**
+ * Distance en cases, par les couloirs, de chaque case à une cible (parcours en
+ * largeur). Le labyrinthe ne change jamais : chaque carte est calculée une
+ * fois et gardée (au plus 2 x 851 petites cartes).
+ */
+const fields = new Map<number, Int16Array>();
+function distanceField(tx: number, ty: number, allowCave: boolean): Int16Array {
+  const key = (ty * MAZE_W + tx) * 2 + (allowCave ? 1 : 0);
+  const cached = fields.get(key);
+  if (cached) return cached;
+  const dist = new Int16Array(MAZE_W * MAZE_H).fill(-1);
+  const queue = new Int16Array(MAZE_W * MAZE_H);
+  let head = 0;
+  let tail = 0;
+  const start = ty * MAZE_W + tx;
+  dist[start] = 0;
+  queue[tail++] = start;
+  while (head < tail) {
+    const i = queue[head++];
+    const x = i % MAZE_W;
+    const y = (i - x) / MAZE_W;
+    for (let d = 1; d <= 4; d += 1) {
+      const nx = wrapX(x + DX[d]);
+      const ny = y + DY[d];
+      if (!openForGhost(nx, ny, allowCave)) continue;
+      const j = ny * MAZE_W + nx;
+      if (dist[j] >= 0) continue;
+      dist[j] = dist[i] + 1;
+      queue[tail++] = j;
+    }
+  }
+  fields.set(key, dist);
+  return dist;
+}
+
 function spiritTarget(s: SimState, sp: Spirit): { x: number; y: number } {
-  const corner = SCATTER_CORNERS[sp.kind];
   const prey = nearestPrey(s, sp.m.tx, sp.m.ty);
-  if (!prey || isScatter(s)) return corner;
+  if (!prey) {
+    // personne à chasser (lobby, tous éliminés) : promenade d'un point au hasard à un autre
+    if (!sp.wander || s.frame >= sp.wander.until) {
+      const i = Math.floor(s.rng() * MAZE_W * MAZE_H);
+      const p = nearestOpen(i % MAZE_W, Math.floor(i / MAZE_W), false);
+      sp.wander = { x: p.x, y: p.y, until: s.frame + WANDER_SEC * FPS };
+    }
+    return sp.wander;
+  }
+  if (isScatter(s)) return SCATTER_CORNERS[sp.kind];
   const px = prey.m.tx;
   const py = prey.m.ty;
+  const d = prey.m.dir !== D_NONE ? prey.m.dir : prey.facing;
   switch (sp.kind) {
-    case 1: {
-      const d = prey.m.dir !== D_NONE ? prey.m.dir : prey.facing;
+    case 1:
       return { x: px + DX[d] * PREY_LOOKAHEAD, y: py + DY[d] * PREY_LOOKAHEAD };
-    }
-    case 3: {
-      const dist = Math.hypot(wrapDelta(px, sp.m.tx), py - sp.m.ty);
-      return dist > TEQUILA_SHY ? { x: px, y: py } : corner;
-    }
+    case 3:
+      return { x: px - DX[d] * PREY_LOOKAHEAD, y: py - DY[d] * PREY_LOOKAHEAD };
     default:
       return { x: px, y: py };
   }
@@ -443,22 +584,26 @@ function aiDecide(s: SimState, sp: Spirit, target: { x: number; y: number } | nu
     }
     if (options.length === 0) return m.dir !== D_NONE ? OPP[m.dir] : D_NONE;
     if (options.length === 1) return options[0];
-    // frayeur, ou l'Absinthe qui titube : couloir au hasard
+    // effrayé : couloir au hasard (règle classique du genre)
     let random = sp.frightened && sp.mode === 'active';
     if (!random && sp.kind === 2 && sp.mode === 'active' && target) {
       s.wobble += 1;
-      random = s.rng() < 0.5;
+      random = s.rng() < ABSINTHE_WOBBLE;
     }
     if (random || !target) return options[Math.floor(s.rng() * options.length)];
+    // plus court chemin réel vers la cible, départage à vol d'oiseau
+    const goal = nearestOpen(target.x, target.y, allowCave);
+    const field = distanceField(goal.x, goal.y, allowCave);
     let best = options[0];
     let bestD = Infinity;
     for (const d of options) {
-      const nx = m.tx + DX[d];
+      const nx = wrapX(m.tx + DX[d]);
       const ny = m.ty + DY[d];
-      const dx = wrapDelta(nx, target.x);
-      const dd = dx * dx + (ny - target.y) * (ny - target.y);
-      if (dd < bestD) {
-        bestD = dd;
+      const steps = field[ny * MAZE_W + nx];
+      const dx = wrapDelta(nx, goal.x);
+      const score = (steps < 0 ? 10_000 : steps) * 1000 + dx * dx + (ny - goal.y) * (ny - goal.y);
+      if (score < bestD) {
+        bestD = score;
         best = d;
       }
     }
@@ -513,6 +658,14 @@ export function stepSim(s: SimState, wants: readonly Dir[]): void {
     if (b.m.dir !== D_NONE) b.facing = b.m.dir;
     else if (want !== D_NONE) b.facing = want;
   }
+  // pintes à faire réapparaître
+  if (s.pintRespawns.length) {
+    const due = s.pintRespawns.filter((f) => f <= s.frame);
+    if (due.length) {
+      s.pintRespawns = s.pintRespawns.filter((f) => f > s.frame);
+      for (let k = 0; k < due.length; k += 1) if (!respawnPint(s)) break;
+    }
+  }
   if (s.remaining === 0 && !s.attract) {
     s.phase = 'clear';
     s.phaseUntil = s.frame + CLEAR_FRAMES;
@@ -523,7 +676,10 @@ export function stepSim(s: SimState, wants: readonly Dir[]): void {
 
   // --- Spiritueux
   for (const sp of s.spirits) {
-    if (sp.frightened && !frightened) sp.frightened = false;
+    // relu ICI et non en début de pas : une pinte bue par un Bar-Man juste
+    // au-dessus vient d'allonger la frayeur. L'ancienne valeur, lue avant,
+    // annulait aussitôt l'effet de la pinte (bug : la pinte ne faisait rien).
+    if (sp.frightened && s.frame >= s.frightUntil) sp.frightened = false;
     if (sp.popup && s.frame >= sp.popup.until) sp.popup = null;
     tickSpirit(s, sp, wants, speedK);
   }
@@ -624,7 +780,7 @@ function tickSpirit(s: SimState, sp: Spirit, wants: readonly Dir[], speedK: numb
         stepMover(sp.m, speed, controlDecide(want, open));
       } else {
         const target = spiritTarget(s, sp);
-        stepMover(sp.m, speed, aiDecide(s, sp, s.attract ? SCATTER_CORNERS[(sp.kind + Math.floor(s.frame / 600)) % 4] : target));
+        stepMover(sp.m, speed, aiDecide(s, sp, target));
       }
       return;
     }
@@ -645,6 +801,7 @@ function eat(s: SimState, b: BarMan, m: Mover): void {
   } else if (item === ITEM_PINT) {
     addScore(s, b, SCORE.PINT);
     s.events |= EV.PINT;
+    s.pintRespawns.push(s.frame + PINT_RESPAWN_SEC * FPS);
     s.frightUntil = s.frame + frightFrames(s.level);
     for (const other of s.barmen) other.combo = 0;
     for (const sp of s.spirits) {
