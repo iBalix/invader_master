@@ -26,9 +26,11 @@
  * niveau (le temps de se disperser) : ensuite, c'est la chasse.
  *
  * Pintes : 4 par niveau, posées au hasard (une par quart du labyrinthe). Une
- * pinte bue réapparaît ailleurs PINT_RESPAWN_SEC plus tard, sur un verre
- * encore plein, loin des Bar-Men. Elle rend les Spiritueux effrayés (bleus,
- * lents, au hasard), qui valent alors 400, 800, 1600 puis 3200 points.
+ * pinte bue ne revient PAS toute seule : elle ne réapparaît dans son quart que
+ * lorsque tous les verres de ce quart ont été bus, une seule fois par niveau,
+ * sur une case vide du quart, loin des Bar-Men. Elle rend les Spiritueux
+ * effrayés (bleus, lents, au hasard), qui valent alors 400, 800, 1600 puis
+ * 3200 points.
  *
  * Position d'une entité sur la grille : case d'origine (tx, ty), direction
  * et avancement t dans [0, 1[ vers la case suivante. Les décisions (virage,
@@ -47,6 +49,7 @@ import {
   MAZE_W,
   PLAYER_SPAWNS,
   SCATTER_CORNERS,
+  TILE_PATH,
   TUNNEL_Y,
   openForGhost,
   openForPlayer,
@@ -79,6 +82,8 @@ export const EV = {
   EXTRA_LIFE: 64,
   OVER: 128,
   CATCH: 256,
+  /** une pinte revient dans un quart vidé */
+  PINT_BACK: 512,
 } as const;
 
 export type GameMode = 'coop' | 'versus';
@@ -159,8 +164,11 @@ export interface SimState {
   rng: () => number;
   /** compteur pour l'Absinthe */
   wobble: number;
-  /** frames auxquelles une pinte bue doit réapparaître */
-  pintRespawns: number[];
+  /**
+   * Pinte de chaque quart (0 haut-gauche, 1 haut-droit, 2 bas-gauche,
+   * 3 bas-droit) : bue ce niveau ? déjà réapparue ?
+   */
+  pintQuarters: Array<{ drunk: boolean; refilled: boolean }>;
 }
 
 // ---------------------------------------------------------------- réglages
@@ -191,10 +199,9 @@ const MODE_SCHEDULE = [4, Infinity];
 const PREY_LOOKAHEAD = 4;
 /** part de carrefours pris au hasard par l'Absinthe */
 const ABSINTHE_WOBBLE = 0.2;
-/** pintes par niveau, et délai de réapparition d'une pinte bue */
+/** pintes par niveau : une par quart du labyrinthe */
 const PINTS_PER_LEVEL = 4;
-const PINT_RESPAWN_SEC = 15;
-/** une pinte ne réapparaît pas sous le nez d'un Bar-Man */
+/** une pinte ne réapparaît pas sous le nez d'un Bar-Man (si le quart le permet) */
 const PINT_MIN_DIST = 6;
 /** promenade du lobby : changement de cible */
 const WANDER_SEC = 5;
@@ -374,7 +381,7 @@ export function createSim(players: PlayerSetup[], seed = Date.now()): SimState {
     attract,
     rng: mulberry32(seed),
     wobble: 0,
-    pintRespawns: [],
+    pintQuarters: [],
   };
   placePints(s);
   scheduleReleases(s, attract ? 0 : READY_FRAMES);
@@ -401,34 +408,55 @@ function glassCells(s: SimState): number[] {
  * Pintes d'un nouveau niveau : une au hasard dans chaque quart du labyrinthe,
  * à la place d'un verre (le nombre d'objets à boire ne change donc pas).
  */
+/** quart du labyrinthe d'une case : 0 haut-gauche, 1 haut-droit, 2 bas-gauche, 3 bas-droit */
+export function quarterOf(i: number): number {
+  const x = i % MAZE_W;
+  const y = Math.floor(i / MAZE_W);
+  return (x < MAZE_W / 2 ? 0 : 1) + (y < MAZE_H / 2 ? 0 : 2);
+}
+
 function placePints(s: SimState): void {
   for (let i = 0; i < s.items.length; i += 1) if (s.items[i] === ITEM_PINT) s.items[i] = ITEM_GLASS;
-  s.pintRespawns = [];
+  s.pintQuarters = Array.from({ length: PINTS_PER_LEVEL }, () => ({ drunk: false, refilled: false }));
   const cells = glassCells(s);
-  const midX = MAZE_W / 2;
-  const midY = MAZE_H / 2;
   for (let q = 0; q < PINTS_PER_LEVEL; q += 1) {
-    const inQuarter = cells.filter((i) => {
-      const x = i % MAZE_W;
-      const y = Math.floor(i / MAZE_W);
-      return (x < midX) === (q % 2 === 0) && (y < midY) === (q < 2);
-    });
+    const inQuarter = cells.filter((i) => quarterOf(i) === q);
     const pool = inQuarter.length ? inQuarter : cells;
     if (!pool.length) return;
     s.items[pool[Math.floor(s.rng() * pool.length)]] = ITEM_PINT;
   }
 }
 
-/** une pinte bue revient ailleurs : sur un verre plein, loin des Bar-Men */
-function respawnPint(s: SimState): boolean {
-  const cells = glassCells(s).filter((i) => {
+/**
+ * Règle de réapparition : la pinte d'un quart revient quand elle a été bue ET
+ * que tous les verres de ce quart ont été bus. Une seule fois par niveau et
+ * par quart, et jamais si le niveau est fini. Elle se pose sur une case vide du
+ * quart, de préférence à distance des Bar-Men, et compte parmi les objets à
+ * boire pour finir le niveau.
+ */
+function maybeRefillPint(s: SimState, q: number): void {
+  const state = s.pintQuarters[q];
+  if (!state || !state.drunk || state.refilled || s.remaining === 0) return;
+  for (let i = 0; i < s.items.length; i += 1) {
+    if (quarterOf(i) === q && s.items[i] !== ITEM_NONE) return; // il reste à boire dans ce quart
+  }
+  const empty: number[] = [];
+  for (let i = 0; i < s.items.length; i += 1) {
+    if (quarterOf(i) !== q || MAZE.tiles[i] !== TILE_PATH) continue;
+    if (nearStart(i % MAZE_W, Math.floor(i / MAZE_W))) continue;
+    empty.push(i);
+  }
+  const far = empty.filter((i) => {
     const x = i % MAZE_W;
     const y = Math.floor(i / MAZE_W);
     return s.barmen.every((b) => b.state !== 'alive' || Math.abs(moverX(b.m) - x) + Math.abs(moverY(b.m) - y) >= PINT_MIN_DIST);
   });
-  if (!cells.length) return false;
-  s.items[cells[Math.floor(s.rng() * cells.length)]] = ITEM_PINT;
-  return true;
+  const pool = far.length ? far : empty;
+  if (!pool.length) return;
+  s.items[pool[Math.floor(s.rng() * pool.length)]] = ITEM_PINT;
+  s.remaining += 1;
+  state.refilled = true;
+  s.events |= EV.PINT_BACK;
 }
 
 function scheduleReleases(s: SimState, from: number): void {
@@ -658,14 +686,6 @@ export function stepSim(s: SimState, wants: readonly Dir[]): void {
     if (b.m.dir !== D_NONE) b.facing = b.m.dir;
     else if (want !== D_NONE) b.facing = want;
   }
-  // pintes à faire réapparaître
-  if (s.pintRespawns.length) {
-    const due = s.pintRespawns.filter((f) => f <= s.frame);
-    if (due.length) {
-      s.pintRespawns = s.pintRespawns.filter((f) => f > s.frame);
-      for (let k = 0; k < due.length; k += 1) if (!respawnPint(s)) break;
-    }
-  }
   if (s.remaining === 0 && !s.attract) {
     s.phase = 'clear';
     s.phaseUntil = s.frame + CLEAR_FRAMES;
@@ -794,14 +814,17 @@ function eat(s: SimState, b: BarMan, m: Mover): void {
   if (item === ITEM_NONE) return;
   s.items[i] = ITEM_NONE;
   s.remaining -= 1;
+  const q = quarterOf(i);
   if (item === ITEM_GLASS) {
     b.glasses += 1;
     addScore(s, b, SCORE.GLASS);
     s.events |= EV.GLASS;
+    maybeRefillPint(s, q);
   } else if (item === ITEM_PINT) {
     addScore(s, b, SCORE.PINT);
     s.events |= EV.PINT;
-    s.pintRespawns.push(s.frame + PINT_RESPAWN_SEC * FPS);
+    if (s.pintQuarters[q]) s.pintQuarters[q].drunk = true;
+    maybeRefillPint(s, q);
     s.frightUntil = s.frame + frightFrames(s.level);
     for (const other of s.barmen) other.combo = 0;
     for (const sp of s.spirits) {

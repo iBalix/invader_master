@@ -74,6 +74,7 @@ export function createSfx(muted: boolean): BarManSfx {
         tone(220, 0.35, 'sawtooth', 0, 660, 0.6);
         tone(330, 0.35, 'square', 0.05, 990, 0.35);
       }
+      if (events & EV.PINT_BACK) [659, 880, 1175].forEach((f, i) => tone(f, 0.12, 'triangle', i * 0.08, undefined, 0.5));
       if (events & EV.EAT_SPIRIT) tone(300, 0.28, 'square', 0, 1600, 0.6);
       if (events & EV.DEATH) {
         tone(660, 0.7, 'sawtooth', 0, 80, 0.7);

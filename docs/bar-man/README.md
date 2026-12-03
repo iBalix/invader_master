@@ -175,8 +175,11 @@ Ce qui est géré :
 - **Mini-verre** (pac-gomme) : 10 pts. Il faut tous les vider pour finir le niveau.
 - **Pinte** (super pac-gomme) : 50 pts. Il y en a 4 par niveau, **posées au
   hasard**, une par quart du labyrinthe, jamais dans la zone de départ. Une pinte
-  bue **réapparaît ailleurs 15 s plus tard**, sur un verre encore plein et à au
-  moins 6 cases de tout Bar-Man.
+  bue **ne revient pas toute seule** : elle ne réapparaît dans son quart que
+  lorsque **tous les verres de ce quart ont été bus**. Elle ne revient qu'une
+  fois par quart et par niveau, jamais si le niveau est fini. Elle se pose sur
+  une case vide du quart, à distance des Bar-Men quand c'est possible, avec un
+  petit jingle, et il faut la boire aussi pour finir le niveau.
 - **Spiritueux effrayés** (règles classiques du genre) : après une pinte, tous
   les Spiritueux sortis deviennent bleus, ralentissent, font demi-tour et errent
   au hasard. Ils clignotent en blanc les 2 dernières secondes. Un bandeau
@@ -340,5 +343,6 @@ enchaîner les parties sans jamais quitter le jeu.
   et en versus, contrôle les collisions avec les murs et mesure le coût. Il
   vérifie enfin les règles : un Bar-Man immobile est attrapé (les Spiritueux ne
   tournent pas en rond), les 4 pintes sont posées au hasard (une par quart), une
-  pinte bue rend les Spiritueux effrayés, le premier mangé vaut 400 pts, et la
-  pinte réapparaît 15 s plus tard.
+  pinte bue rend les Spiritueux effrayés, et le premier mangé vaut 400 pts. Une
+  pinte bue ne revient pas toute seule, mais réapparaît une fois quand son quart
+  est vidé de ses verres.
