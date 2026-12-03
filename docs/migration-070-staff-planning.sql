@@ -93,3 +93,6 @@ FROM (VALUES
   ('François',  '#FFFF00', 12::numeric, 40)
 ) AS v(name, color, base_hours, sort_order)
 WHERE NOT EXISTS (SELECT 1 FROM public.staff_members);
+
+-- Recharge le cache de schema de PostgREST (sinon l'API ne voit pas les tables tout de suite).
+NOTIFY pgrst, 'reload schema';
