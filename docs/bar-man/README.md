@@ -180,6 +180,13 @@ Ce qui est géré :
   fois par quart et par niveau, jamais si le niveau est fini. Elle se pose sur
   une case vide du quart, à distance des Bar-Men quand c'est possible, avec un
   petit jingle, et il faut la boire aussi pour finir le niveau.
+- **Cercle de shots** : quand une pinte est bue, des verres réapparaissent en
+  cercle autour d'elle, sur les cases de couloir déjà vidées situées à 3 cases.
+  Un mur coupe le cercle. Ce sont des **verres bonus** : même apparence et
+  même valeur (10 pts), mais pas obligatoires pour finir le niveau, et ils
+  n'empêchent pas une pinte de revenir dans son quart. Sinon, chaque pinte
+  remettait des verres à boire dans des zones déjà nettoyées et rallongeait la
+  fin de niveau.
 - **Spiritueux effrayés** (règles classiques du genre) : après une pinte, tous
   les Spiritueux sortis deviennent bleus, ralentissent, font demi-tour et errent
   au hasard. Ils clignotent en blanc les 2 dernières secondes. Un bandeau
@@ -191,6 +198,9 @@ Ce qui est géré :
 - **Vies** : 3 par Bar-Man, plus une vie tous les 10 000 pts. Un Bar-Man touché
   réapparaît 2 s plus tard au départ, intouchable pendant 2 s. **La partie
   continue pour les autres** : on ne remet pas tout le monde au départ.
+- **Vitesse** : les Spiritueux vont à 6 cases/s au niveau 1, contre 7,6 pour
+  un Bar-Man (79 %). Un Spiritueux piloté par un joueur va à 6,8 cases/s. Tout
+  le monde accélère un peu à chaque niveau.
 - Les Spiritueux sortent de la cave l'un après l'autre. Ils suivent le **vrai
   plus court chemin** dans le labyrinthe (parcours en largeur depuis leur cible),
   et non plus un « je me rapproche à vol d'oiseau » qui les faisait tourner en

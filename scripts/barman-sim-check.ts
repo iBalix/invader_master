@@ -35,6 +35,7 @@ import {
   type SimState,
 } from '../frontend/src/tables/games/barman/sim/barmanSim.js';
 import {
+  ITEM_BONUS,
   ITEM_GLASS,
   ITEM_NONE,
   ITEM_PINT,
@@ -160,7 +161,12 @@ console.log('1. Labyrinthe');
 
 // ------------------------------------------------------------------ bots
 
-/** direction du plus court chemin vers l'objet le plus proche (BFS) */
+/**
+ * Direction du plus court chemin vers l'objet OBLIGATOIRE le plus proche (BFS).
+ * Les verres bonus du cercle d'une pinte sont ignorés : facultatifs, ils
+ * entourent le bot à égale distance et ce bot simpliste y piétinait (il
+ * changeait d'avis à chaque image), ce qui faussait la mesure de l'équilibre.
+ */
 function botDir(s: SimState, slot: number): Dir {
   const b = s.barmen.find((x) => x.slot === slot);
   if (!b || b.state !== 'alive') return D_NONE;
@@ -186,7 +192,7 @@ function botDir(s: SimState, slot: number): Dir {
     const i = queue[q];
     const x = i % MAZE_W;
     const y = Math.floor(i / MAZE_W);
-    if (i !== start && s.items[i] !== ITEM_NONE) return first[i] as Dir;
+    if (i !== start && s.items[i] !== ITEM_NONE && s.items[i] !== ITEM_BONUS) return first[i] as Dir;
     for (let d = 1; d <= 4; d += 1) {
       const nx = wrapX(x + DX[d]);
       const ny = y + DY[d];
@@ -283,6 +289,30 @@ console.log('3. Versus 1 Bar-Man contre 1 Spiritueux piloté');
 
 console.log('3 bis. Poursuite, pintes, Spiritueux effrayés');
 {
+  // Spiritueux plus lents que les Bar-Men : un Spiritueux seul, en ligne droite
+  {
+    const t = createSim([{ slot: 0, role: 'barman' }], 3);
+    const bm = t.barmen[0];
+    bm.invulnUntil = 1e9;
+    while (t.spirits.some((sp) => sp.mode !== 'active') && t.frame < 60 * 20) stepSim(t, [0, 0, 0, 0]);
+    const sp = t.spirits[0];
+    const before = { x: moverX(sp.m), y: moverY(sp.m), f: t.frame };
+    let walked = 0;
+    let px = before.x;
+    let py = before.y;
+    for (let k = 0; k < 120; k += 1) {
+      stepSim(t, [0, 0, 0, 0]);
+      const nx = moverX(sp.m);
+      const ny = moverY(sp.m);
+      const step = Math.abs(nx - px) + Math.abs(ny - py);
+      if (step < 1.5) walked += step; // un passage par le tunnel ne compte pas
+      px = nx;
+      py = ny;
+    }
+    const perSec = walked / 2;
+    check(perSec < 7.6 * 0.85, `Spiritueux plus lents que Bar-Man : ${perSec.toFixed(1)} cases/s contre 7,6`);
+  }
+
   // un Bar-Man immobile doit être attrapé : les Spiritueux ne tournent pas en rond
   let caught = 0;
   let worst = 0;
@@ -334,7 +364,24 @@ console.log('3 bis. Poursuite, pintes, Spiritueux effrayés');
     stepSim(s, [dir, 0, 0, 0]);
     drank = (s.events & EV.PINT) !== 0;
   }
+  // cercle de verres autour de la pinte bue (rayon 3, couloirs seulement)
+  {
+    const cx = target % MAZE_W;
+    const cy = Math.floor(target / MAZE_W);
+    let ring = 0;
+    let filled = 0;
+    for (let y = 0; y < MAZE_H; y += 1) {
+      for (let x = 0; x < MAZE_W; x += 1) {
+        const d = Math.hypot(x - cx, y - cy);
+        if (d < 2.5 || d > 3.5 || !openForPlayer(x, y)) continue;
+        ring += 1;
+        if (s.items[y * MAZE_W + x] !== ITEM_NONE) filled += 1;
+      }
+    }
+    check(drank && ring > 0 && filled === ring, `pinte bue : cercle de verres autour d'elle (${filled}/${ring} cases)`);
+  }
   const outside = s.spirits.filter((sp) => sp.mode === 'active');
+
   check(drank && outside.length > 0 && outside.every((sp) => sp.frightened), `pinte bue : les ${outside.length} Spiritueux dehors deviennent effrayés`);
   // on amène un Spiritueux effrayé sur le Bar-Man
   bm.invulnUntil = 0;

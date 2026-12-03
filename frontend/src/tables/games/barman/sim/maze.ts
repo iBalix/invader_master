@@ -57,6 +57,12 @@ export const TILE_DOOR = 3;
 export const ITEM_NONE = 0;
 export const ITEM_GLASS = 1;
 export const ITEM_PINT = 2;
+/**
+ * Verre bonus : un des verres qui apparaissent en cercle autour d'une pinte
+ * bue. Même apparence et même valeur qu'un verre, mais pas obligatoire pour
+ * finir le niveau (sinon chaque pinte rallongeait la fin de niveau).
+ */
+export const ITEM_BONUS = 3;
 
 /** ligne du tunnel (et de la cave) */
 export const TUNNEL_Y = 11;
