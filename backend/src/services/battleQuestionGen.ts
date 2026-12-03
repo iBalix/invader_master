@@ -22,7 +22,7 @@ export function isBattleDifficulty(v: string): v is BattleDifficulty {
 export const DEFAULT_CATEGORIES = [
   'Actualités', 'Célébrités', 'Cinéma', 'Culture', 'Culture Pop',
   'France', 'Géographie', 'Histoire', 'Jeux-vidéo', 'Mathématiques',
-  'Montpellier', 'Musique', 'Séries TV', 'Sport',
+  'Montpellier', 'Musique', 'Sciences', 'Séries TV', 'Sport',
 ];
 
 export interface BattleQuestionRow {
@@ -80,6 +80,9 @@ function sanitizeGenerated(
 
 async function knownCategories(): Promise<string[]> {
   const { data } = await supabaseAdmin.from('battle_questions').select('theme');
+  // seuls les thèmes qui ont déjà des questions sont tirés au hasard : une
+  // catégorie vide (ex. Sciences au départ) n'y entre qu'après une première
+  // génération manuelle depuis la page Battle questions
   const fromDb = [...new Set((data ?? []).map((r) => r.theme as string).filter(Boolean))];
   return fromDb.length > 0 ? fromDb : DEFAULT_CATEGORIES;
 }
