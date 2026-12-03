@@ -439,7 +439,7 @@ function MiniCountdown({ state }: { state: TournamentPublicState }) {
     return <p className="ia-pixel ia-blink mt-4 text-xs text-ia-gold">En attente d'autres joueurs...</p>;
   }
   const reste = Math.max(0, state.phaseEndsAt - now);
-  if (reste <= 0) return <p className="ia-pixel ia-blink mt-4 text-sm text-ia-gold">Tirage imminent !</p>;
+  if (reste <= 0 && state.format !== 'waves') return <p className="ia-pixel ia-blink mt-4 text-sm text-ia-gold">Tirage imminent !</p>;
   return (
     <div className="ia-px ia-px--cyan mt-4 inline-flex items-center gap-3 px-4 py-2">
       <span className="ia-pixel text-[11px] text-ia-cyan">Début dans</span>
@@ -790,7 +790,9 @@ function MeTab({
   }
 
   const leaveWarning =
-    open && open.status === 'pending'
+    state.format === 'waves' && state.phase !== 'bracket'
+      ? 'Tu seras supprimé du tournoi : ton pseudo et tes points disparaissent du classement.'
+      : open && open.status === 'pending'
       ? `Tu as un match à jouer contre ${pseudoOf(state, opponentOf(open, playerId))} : si tu quittes maintenant, tu perds ce match par forfait.`
       : open && open.status === 'playing'
         ? 'Ta partie en cours comptera, puis tu ne seras plus apparié.'

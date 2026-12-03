@@ -95,6 +95,7 @@ export function WavesGmBody({
   const mk = state.game === 'mariokart';
   const [ref, narrow] = useMeasuredNarrow();
   const [qr, setQr] = useState(false);
+  const [rosterPseudo, setRosterPseudo] = useState('');
 
   return (
     <div ref={ref} className="mx-auto max-w-[1200px] space-y-3 px-3 pb-16 pt-0 sm:px-5">
@@ -126,6 +127,10 @@ export function WavesGmBody({
       )}
       {state.phase === 'wave_done' && <Suite state={state} busy={busy} act={act} actifs={actifs} mk={mk} readOnly={readOnly} />}
       {state.phase === 'bracket' && <Tableau state={state} busy={busy} act={act} mk={mk} readOnly={readOnly} />}
+      {/* en cours de salve aussi : le GM doit pouvoir supprimer un joueur */}
+      {(state.phase === 'wave' || state.phase === 'barrage' || state.phase === 'wave_done') && (
+        <Roster state={state} busy={busy} act={act} readOnly={readOnly} pseudo={rosterPseudo} setPseudo={setRosterPseudo} />
+      )}
       {state.phase === 'final' && (
         <Card tone="gold">
           <div className="flex items-center gap-4">
@@ -171,7 +176,7 @@ function Inscriptions({
       <Card tone="cyan">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="ia-pixel text-[11px] text-ia-cyan">{reste === null ? 'En attente de joueurs' : 'Départ dans'}</p>
+            <p className="ia-pixel text-[11px] text-ia-cyan">{reste === null ? 'En attente de joueurs' : reste <= 0 ? 'Temps écoulé : lance la salve' : 'Départ dans'}</p>
             <p className="ia-pixel mt-1 text-4xl tabular-nums text-white">{reste === null ? '--:--' : mmss(reste ?? 0)}</p>
           </div>
           <p className="text-sm text-ia-soft">
@@ -974,7 +979,23 @@ function Roster({
                 {p.controller === 'wired' ? 'Filaire' : 'Sans fil'}
               </button>
             )}
-            {!readOnly && p.status === 'active' && state.phase !== 'final' && (
+            {!readOnly && state.phase !== 'bracket' && state.phase !== 'final' && (
+              <button
+                type="button"
+                className="ia-btn ia-btn--ghost-red min-h-[40px] shrink-0 px-3 text-xs"
+                disabled={busy}
+                onClick={() =>
+                  void act(
+                    'remove-player',
+                    { playerId: p.id },
+                    `Supprimer ${p.pseudo} du tournoi ? Il disparaît du classement et de ses groupes.`,
+                  )
+                }
+              >
+                Supprimer
+              </button>
+            )}
+            {!readOnly && p.status === 'active' && state.phase === 'bracket' && (
               <button
                 type="button"
                 className="ia-btn ia-btn--ghost-red min-h-[40px] shrink-0 px-3 text-xs"

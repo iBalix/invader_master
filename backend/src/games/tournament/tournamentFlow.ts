@@ -459,6 +459,7 @@ export async function tournamentGmAction(
         const base = Math.max(Date.now(), s.phase_ends_at ? Date.parse(s.phase_ends_at) : Date.now());
         s.phase_ends_at = iso(base + Math.round(minutes * 60_000));
         st.waitingForPlayers = false;
+        st.countdownEndedAt = null;
         st.lastMutationAt = iso();
         break;
       }
@@ -588,6 +589,15 @@ export async function tournamentGmAction(
         }
         break;
       }
+      case 'remove-player': {
+        const playerId = String(params.playerId ?? '');
+        const removed = core.removePlayer(st, ctx, playerId);
+        if (removed) {
+          const { data } = await supabaseAdmin.from('game_players').select('id, pseudo_norm').eq('id', playerId).maybeSingle();
+          if (data) toSoftDelete = data as PlayerRow;
+        }
+        break;
+      }
       case 'reinstate-player':
         core.reinstatePlayer(st, ctx, String(params.playerId ?? ''), 'gm');
         break;
@@ -711,6 +721,14 @@ function tournamentAdvance(session: SessionRow): boolean {
   const st = tournamentStateOf(session);
   const now = Date.now();
   if (!session.ended_at && session.status === 'lobby' && st.phase === 'registration') {
+    // salves (Smash, Mario Kart) : le compte à rebours reste à 0 et c'est le
+    // GM qui lance la salve (bouton « Lancer la salve »), jamais l'échéance
+    if (tournamentConfigOf(session).format === 'waves') {
+      st.countdownEndedAt = session.phase_ends_at;
+      st.lastMutationAt = iso(now);
+      session.phase_ends_at = null;
+      return true;
+    }
     // fin du compte à rebours : tirage de la ronde 1, ou attente du GM
     if (core.activeIds(st).length >= 2) {
       try {
