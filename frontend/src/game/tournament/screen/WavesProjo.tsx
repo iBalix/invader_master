@@ -122,7 +122,7 @@ function WaveBoard({ state }: { state: TournamentPublicState }) {
           {wave && wave.sitOuts.length > 0 && (
             <p className="mt-3 flex items-center gap-4 text-2xl text-ia-soft">
               <PixelSprite sprite={HOURGLASS} scale={3} className="text-ia-muted" />
-              Ne joue pas cette salve : <span className="font-black text-white">{wave.sitOuts.map((id) => pseudoOf(state, id)).join(', ')}</span>
+              Ne joue pas cette salve : <span className="font-black text-white">{wave.sitOuts.map((id) => pseudoOf(state, id) + (typeof wave.sitOutPoints?.[id] === 'number' ? ` (+${wave.sitOutPoints[id]})` : '')).join(', ')}</span>
             </p>
           )}
         </footer>

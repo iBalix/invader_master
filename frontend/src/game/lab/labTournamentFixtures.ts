@@ -857,7 +857,7 @@ export function labGmState(state: TournamentPublicState): TournamentGmState {
   if (wave) {
     const file = wave.groups.filter((g) => g.status === 'queued').length;
     if (file > 0) alerts.push(`${file} groupe${file > 1 ? 's' : ''} en file : ils s’affichent « à suivre » sur les écrans.`);
-    if (wave.sitOuts.length > 0) alerts.push('Un joueur ne joue pas cette salve. Il marque 0 et revient à la suivante.');
+    if (wave.sitOuts.length > 0) alerts.push('Un joueur ne joue pas cette salve : donne-lui des points si besoin, il joue la suivante.');
     for (const g of wave.groups) {
       if (g.places || g.status !== 'playing' || g.claims.length === 0) continue;
       const last = g.claims[g.claims.length - 1];

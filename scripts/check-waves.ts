@@ -19,6 +19,7 @@ import {
   recomposeWave,
   scoreGroup,
   seededOrder,
+  setSitOutPoints,
   startBarrage,
   startBracket,
   startPoolWave,
@@ -622,6 +623,29 @@ for (const seed of [11, 12, 13, 14]) {
   }
   check(trio.places?.length === 3 && state.phase === 'wave_done', 'barrage à 3 : classé, barrage terminé');
   expectCode(() => startBarrage(state, c, [['p1', 'p2', 'p3', 'p5', 'p6']]), 'error_tournament_bad_result');
+}
+
+// points donnés à la main au joueur sans match (0 à 3 en Smash)
+{
+  const state = smashPlayers(5, []);
+  const c = { cfg: sb, now: 800_000, rng: mulberry32(8) };
+  startPoolWave(state, c);
+  const sitter = state.waves[0].sitOuts[0];
+  setSitOutPoints(state, c, 1, sitter, 2);
+  core.commit(state, c);
+  const row = () => computeWaveStandings(state).find((r) => r.playerId === sitter);
+  check(row()?.points === 2 && row()?.played === 0 && row()?.wins === 0, 'sans match : 2 points, ni match ni victoire');
+  scoreAll(state, sb, 801_000);
+  setSitOutPoints(state, c, 1, sitter, 3);
+  check(row()?.points === 3, 'sans match : corrigible après la salve');
+  setSitOutPoints(state, c, 1, sitter, null);
+  check(row()?.points === 0, 'sans match : points retirés');
+  expectCode(() => setSitOutPoints(state, c, 1, sitter, 4), 'error_tournament_bad_points');
+  const other = state.waves[0].groups[0].playerIds[0];
+  expectCode(() => setSitOutPoints(state, c, 1, other, 1), 'error_tournament_not_sitting_out');
+  // la salve suivante : il joue
+  startPoolWave(state, { ...c, now: 802_000 });
+  check(!state.waves[1].sitOuts.includes(sitter), 'sans match : il joue la salve suivante');
 }
 
 // un échecs par défaut ne gagne pas de salves vides qui casseraient le classement suisse

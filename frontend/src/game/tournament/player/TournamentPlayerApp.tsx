@@ -1030,8 +1030,20 @@ function WaveMe({
   }
   if (!wave) return <Message icon={<PixelSprite sprite={HOURGLASS} scale={5} className="text-ia-cyan" />} title="En attente de la prochaine salve" />;
   if (wave.sitOuts.includes(playerId)) {
-    return <Message icon={<PixelSprite sprite={HOURGLASS} scale={5} className="text-ia-muted" />} title="Tu ne joues pas cette salve" sub="Tu reviens à la suivante. Aucun point ce tour-ci." />;
+    const given = wave.sitOutPoints?.[playerId];
+    return (
+      <Message
+        icon={<PixelSprite sprite={HOURGLASS} scale={5} className="text-ia-muted" />}
+        title="Tu ne joues pas cette salve"
+        sub={
+          typeof given === 'number'
+            ? `Tu joues la suivante. L'animateur te donne ${given} pt${given > 1 ? 's' : ''} pour celle-ci.`
+            : 'Tu joues la suivante. L’animateur peut te donner des points pour celle-ci.'
+        }
+      />
+    );
   }
+
   const group = wave.groups.find((g) => g.playerIds.includes(playerId));
   if (!group) return <Message icon={<PixelSprite sprite={HOURGLASS} scale={5} className="text-ia-cyan" />} title="Tu joues à la prochaine salve" sub="Tu es arrivé après le tirage." />;
   const names = group.playerIds.map((id) => pseudoOf(state, id)).join(', ');
