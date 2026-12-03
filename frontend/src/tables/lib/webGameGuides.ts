@@ -46,7 +46,7 @@ import {
 } from 'lucide-react';
 
 /** lobby interrogé pour la ligne « en ce moment dans le bar » */
-export type WebGameLive = 'chess' | 'blackjack' | 'flappybar' | 'barinvaders';
+export type WebGameLive = 'chess' | 'blackjack' | 'flappybar' | 'barinvaders' | 'slitherbar';
 
 export interface WebGameGuideItem {
   icon: LucideIcon;
@@ -253,6 +253,28 @@ const SNAKE: WebGameGuide = {
   live: null,  playHint: 'table.webgame.snake.play.hint',
 };
 
+const SLITHER: WebGameGuide = {
+  accent: '#33E2FF',
+  facts: [
+    { icon: Users, key: 'table.webgame.slither.fact.players' },
+    { icon: Gamepad2, key: 'table.webgame.slither.fact.controls' },
+    { icon: Trophy, key: 'table.webgame.slither.fact.records' },
+  ],
+  steps: [
+    { icon: Swords, key: 'table.webgame.slither.step.arena' },
+    { icon: Pointer, key: 'table.webgame.slither.step.steer' },
+    { icon: Zap, key: 'table.webgame.slither.step.boost' },
+    { icon: Eye, key: 'table.webgame.slither.step.radar' },
+  ],
+  rules: [
+    'table.webgame.slither.rule.orbs',
+    'table.webgame.slither.rule.crash',
+    'table.webgame.slither.rule.boost',
+    'table.webgame.slither.rule.border',
+  ],
+  live: 'slitherbar',
+};
+
 /** jeu web pas encore décrit ici : l'essentiel, valable pour tous */
 const GENERIC: WebGameGuide = {
   accent: '#A664FF',
@@ -275,6 +297,7 @@ const GUIDES: Record<string, WebGameGuide> = {
   '/table/games/solibar': SOLIBAR,
   '/table/games/barmined': MINED,
   '/table/games/snakeshots': SNAKE,
+  '/table/games/slitherbar': SLITHER,
 };
 
 export function webGameGuide(gameUrl: string | null | undefined): WebGameGuide {

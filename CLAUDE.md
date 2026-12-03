@@ -14,6 +14,10 @@ s'affiche dans le bar :
 - **Carte / menu** du bar (boissons, cocktails, food)
 - **Jeux** disponibles sur les consoles rétro (NES, SNES, N64, etc.)
 - **Écrans TV** (config par device, médias en boucle, événements live)
+- **Projecteur « Programmation »** (`/screen/PROJO?vue=programmation`, remplace
+  `projo.php`) : programme des événements de Contenus > Événements, réglé dans
+  Config écrans > Projecteur V2 (`projector_v2_config`, migration 069). Un quiz,
+  un battle ou un tournoi lancé prend la main puis l'écran revient au programme.
 - **Tables tactiles** (une dizaine de tables, deux dalles par table) :
   - Sous-app frontend `/table/*` (publique, pas d'auth user)
   - Affiche menu / jeux / événements / mises en avant
@@ -84,7 +88,9 @@ Il y a **2 dépôts/dossiers liés** qu'il ne faut pas confondre :
 - Jeux web maison dans `tables/games/` : tactiles et un par dalle, SAUF
   **Bar-Man** (`games/barman`). Il se joue à la manette sur le master, la dalle
   du slave dupliquant son image, et se lance par ordre de lancement comme un
-  émulateur. Cf. `docs/bar-man/README.md`.
+  émulateur. Le slave affiche la partie par bascule DDC de la dalle ET par un
+  miroir logiciel (pont WebSocket `/ws/barman`, le master envoie ce qu'il
+  dessine). Cf. `docs/bar-man/README.md`.
 - État local via Zustand (cf. `tables/store/`)
 
 ### Agent Windows (`agent/`)
@@ -318,6 +324,7 @@ URLs locales :
 - `docs/snake-shots.md` : snake solo des tables (tactile, croix directionnelle ; classement du bar par rejeu serveur, moteur en 2 copies identiques)
 - `docs/supabase-schema.sql` + `docs/migration-NNN-*.sql` : schéma BDD
 - `docs/solibar.md` : Soli Bar (Solitaire solo des tables ; serveur limité à la donne signée et au classement au nombre de coups)
+- `docs/slither-bar/README.md` : Slither Bar (arène multijoueur partagée entre tables, simulation serveur faisant foi sur `/ws/slitherbar`, Hall of Fame du bar)
 
 ---
 

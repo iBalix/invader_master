@@ -87,6 +87,8 @@ export interface ViewTexts {
   quitHint: string;
   versus: string;
   coop: string;
+  /** pendant la frayeur : « PINTE ! LES SPIRITUEUX ONT PEUR » */
+  fright: string;
 }
 
 /** dessine les murs néon d'un niveau : tubes passant par le centre des cases murs */
@@ -280,6 +282,7 @@ export class BarManView {
       this.drawHud(s, opts.pads ?? []);
       ctx.drawImage(this.hudLayer, 0, 0);
       this.drawBanner(s);
+      this.drawFright(s);
     }
     if (opts.dim) {
       ctx.fillStyle = 'rgba(5,3,16,0.62)';
@@ -363,15 +366,39 @@ export class BarManView {
   private drawPopups(s: SimState): void {
     const ctx = this.ctx;
     ctx.save();
-    ctx.font = `18px ${FONT_PIXEL}`;
+    ctx.font = `24px ${FONT_PIXEL}`;
     ctx.textAlign = 'center';
-    ctx.fillStyle = BM_COLORS.cyan;
+    ctx.shadowColor = BM_COLORS.amber;
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = '#ffe9a8';
     for (const sp of s.spirits) {
       if (!sp.popup) continue;
       const x = MAZE_X + sp.popup.x * TILE + TILE / 2;
       const y = MAZE_Y + sp.popup.y * TILE + TILE / 2 - (60 - (sp.popup.until - s.frame) / 2);
       ctx.fillText(String(sp.popup.value), x, y);
     }
+    ctx.restore();
+  }
+
+  /**
+   * Frayeur en cours : bandeau ambré à la place de la ligne d'état, avec le
+   * décompte. Il clignote les 2 dernières secondes, comme les Spiritueux.
+   */
+  private drawFright(s: SimState): void {
+    if (s.phase !== 'play' || s.frame >= s.frightUntil) return;
+    const left = (s.frightUntil - s.frame) / FPS;
+    if (left < 2 && Math.floor(s.frame / 10) % 2 === 0) return;
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.fillStyle = '#0c0820';
+    ctx.fillRect(VIEW_W / 2 - 430, 94, 860, 36);
+    ctx.font = `20px ${FONT_PIXEL}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.shadowColor = BM_COLORS.amber;
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = BM_COLORS.amber;
+    ctx.fillText(`${this.texts.fright}  ${Math.ceil(left)}`, VIEW_W / 2, 113);
     ctx.restore();
   }
 

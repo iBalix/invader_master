@@ -91,7 +91,25 @@ const V2_PROJO_URL = `${V2_ORIGIN}/screen/PROJO`;
  * (deux options de meme valeur se confondraient dans le select).
  */
 const V2_PROJO_EVENT_URL = `${V2_ORIGIN}/screen/PROJO?vue=evenement`;
+/**
+ * Programme des evenements entre deux parties (remplace projo.php) : regle
+ * dans Config ecrans > Projecteur V2. Un quiz, un battle ou un tournoi lance
+ * prend la main, puis l'ecran revient au programme.
+ */
+const V2_PROJO_PROG_URL = `${V2_ORIGIN}/screen/PROJO?vue=programmation`;
 const V2_BAR_URL = `${V2_ORIGIN}/screen/BAR`;
+
+/**
+ * Le meme ecran du projecteur, servi par staging : bouton « Passer en
+ * staging » de la fiche PROJO, pendant de celui des tables. « Revenir en
+ * production » renvoie sur V2_PROJO_URL.
+ *
+ * Le front de staging parle au backend de staging : l'ecran ne suit que les
+ * sessions lancees depuis le back-office de staging. Et lancer ou arreter une
+ * session depuis la production renvoie le projecteur sur V2_PROJO_URL
+ * (bascule automatique, backend/src/games/screens.ts).
+ */
+const STAGING_PROJO_URL = 'https://invadermaster-frontend-staging.up.railway.app/screen/PROJO';
 /**
  * Retour a l'ecran de demarrage du poste (kioskURL.txt), resolu par le script
  * SRV1. Une chaine vide ne marchait pas : l'agent ne la transmettait pas, et
@@ -112,6 +130,7 @@ const PROJO_MODES: ScreenMode[] = [
   { label: 'Stand Up', value: 'http://localhost/standup.php?type=projecteur&hostname=PROJO' },
   { label: 'V2 · Quiz + Battle (Invader Master)', value: V2_PROJO_URL },
   { label: 'V2 · Événement / tournoi (Invader Master)', value: V2_PROJO_EVENT_URL },
+  { label: 'V2 · Programmation (Invader Master)', value: V2_PROJO_PROG_URL },
 ];
 
 /** TV du bar (BAR01 / BAR02) : ecran par defaut ou page permanente du quiz */
@@ -386,6 +405,51 @@ export default function MachineActionModal({ machine, agentConnected, labels, pi
           : `${nom} revenue sur l'interface de production`,
       );
       onInterfaceSwitched?.();
+    } catch (err: any) {
+      const msg = err.response?.data?.message ?? 'Erreur lors de l\'exécution';
+      toast.error(msg);
+    } finally {
+      setExecuting(null);
+    }
+  };
+
+  /**
+   * Projecteur : meme bascule que les tables, sur un seul poste. Meme
+   * mecanique que le mode d'affichage (url_edge_server puis restart_edge),
+   * confirmation pour staging seulement, trace dans l'historique du poste.
+   */
+  const handleSwitchProjo = async (target: TableInterface) => {
+    const nom = labels?.display_name || machine.label;
+    if (
+      target === 'staging' &&
+      !confirm(
+        `Passer ${nom} sur l'écran de staging ?\n\n` +
+          "C'est la version en essai, pas celle du bar. Le navigateur du projecteur redémarre.",
+      )
+    ) {
+      return;
+    }
+    setExecuting(`switch_${target}`);
+    try {
+      await api.post('/api/bar/execute-command', {
+        command: 'url_edge_server',
+        targetName,
+        gameName: target === 'staging' ? STAGING_PROJO_URL : V2_PROJO_URL,
+      });
+      await api.post('/api/bar/execute-command', {
+        command: 'restart_edge',
+        targetName,
+      });
+      api.post('/api/bar/action-logs', {
+        machine_name: machine.name,
+        action_label:
+          target === 'staging' ? 'Passage sur l\'écran staging' : 'Retour sur l\'écran de production',
+      }).then(loadActionLogs).catch(() => {});
+      toast.success(
+        target === 'staging'
+          ? `${nom} basculé sur l'écran de staging`
+          : `${nom} revenu sur l'écran de production`,
+      );
     } catch (err: any) {
       const msg = err.response?.data?.message ?? 'Erreur lors de l\'exécution';
       toast.error(msg);
@@ -760,6 +824,47 @@ export default function MachineActionModal({ machine, agentConnected, labels, pi
                       {machine.name}-1 et {machine.name}-2) changent et leur navigateur redémarre, sans
                       effet sur les autres tables. Pour en sortir : « Revenir en production », ou
                       redémarrer le PC.
+                    </p>
+                  </div>
+                )}
+
+                {/* Essai d'une version de l'ecran du projecteur, comme les tables */}
+                {machine.type === 'projo' && (
+                  <div className="mt-4 pt-4 border-t">
+                    <label className="block text-xs font-medium text-gray-500 mb-2">
+                      Interface du projecteur
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        disabled={!agentConnected || executing !== null}
+                        onClick={() => handleSwitchProjo('staging')}
+                        className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium border border-amber-300 bg-amber-100 hover:bg-amber-200 text-amber-900 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        {executing === 'switch_staging' ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <TestTube2 className="w-4 h-4" />
+                        )}
+                        Passer en staging
+                      </button>
+                      <button
+                        disabled={!agentConnected || executing !== null}
+                        onClick={() => handleSwitchProjo('production')}
+                        className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium bg-gray-100 hover:bg-gray-200 text-gray-800 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        {executing === 'switch_production' ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <RotateCcw className="w-4 h-4" />
+                        )}
+                        Revenir en production
+                      </button>
+                    </div>
+                    <p className="mt-2 text-xs text-gray-400">
+                      Staging : la version en essai de l'écran du projecteur, qui ne suit que les
+                      sessions lancées depuis le back-office de staging. Lancer ou arrêter une
+                      session en production ramène le projecteur sur l'écran de production. Pour en
+                      sortir : « Revenir en production », ou redémarrer le PC.
                     </p>
                   </div>
                 )}

@@ -120,3 +120,14 @@
   100% { transform: scale(1); color: rgb(255 255 255); }
 }
 .anim-count-down { animation: battle-count-down 0.5s ease-out both; }
+
+/* ecran Programmation du projecteur : le programme defile de bas en haut en
+   boucle (la liste est rendue deux fois, -50 % = une copie). Duree posee en
+   style inline selon le nombre d'evenements. Volontairement hors du bloc
+   prefers-reduced-motion : sans defilement, la fin du programme serait
+   invisible. */
+@keyframes prog-defile {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(0, -50%, 0); }
+}
+.anim-prog-defile { animation: prog-defile linear infinite; }

@@ -11,13 +11,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Bird, Crown, Rocket, Spade, X } from 'lucide-react';
+import { Bird, Crown, Rocket, Spade, Spline, X } from 'lucide-react';
 import { useRealtimeTopic } from '../../hooks/useRealtimeTopic';
 import { useT } from '../../i18n/useT';
 import { EASE_OUT_QUART } from '../../lib/motion';
 
 interface Invite {
-  game: 'chess' | 'blackjack' | 'flappybar' | 'barinvaders';
+  game: 'chess' | 'blackjack' | 'flappybar' | 'barinvaders' | 'slitherbar';
   sessionId: string;
   pseudo: string;
   at: number;
@@ -54,6 +54,12 @@ const GAME_STYLE: Record<Invite['game'], { accent: string; bg: string; icon: Rea
     bg: 'linear-gradient(90deg, rgba(8,40,22,0.97), rgba(5,20,12,0.97))',
     icon: <Rocket className="h-8 w-8" />,
     labelKey: 'table.invite.barinvaders',
+  },
+  slitherbar: {
+    accent: '#33E2FF',
+    bg: 'linear-gradient(90deg, rgba(10,30,52,0.97), rgba(7,12,30,0.97))',
+    icon: <Spline className="h-8 w-8" />,
+    labelKey: 'table.invite.slitherbar',
   },
 };
 

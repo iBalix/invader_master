@@ -58,6 +58,7 @@ function getRouteKind(pathname: string): RouteKind {
   if (pathname.startsWith('/table/games/blackjack/')) return 'fullscreen';
   if (pathname.startsWith('/table/games/flappybar/')) return 'fullscreen';
   if (pathname.startsWith('/table/games/barinvaders/')) return 'fullscreen';
+  if (pathname.startsWith('/table/games/slitherbar/')) return 'fullscreen';
   // Soli Bar n'a pas de lobby : sa page est directement la partie (la page gère
   // elle-même un retour à la veille après 5 min d'abandon).
   if (pathname.startsWith('/table/games/solibar')) return 'fullscreen';

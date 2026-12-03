@@ -17,6 +17,7 @@
  *   /table/games/barmined[/:level] -> Bar Mined (démineur solo, 100 % local, tactile uniquement)
  *   /table/games/snakeshots[/:mode] -> Snake & Shots (snake solo, tactile, classement du bar)
  *   /table/games/barman -> Bar-Man (manettes, master + duplication sur le slave)
+ *   /table/games/slitherbar[/:sessionId] -> Slither Bar (arène multijoueur entre tables, serveur temps réel)
  *
  * Si aucun hostname n'est connu (URL ni localStorage), on force /table/setup.
  */
@@ -39,6 +40,7 @@ import FlapLobbyPage from './games/flappybar/pages/FlapLobbyPage';
 import InvLobbyPage from './games/barinvaders/pages/InvLobbyPage';
 import MinedLobbyPage from './games/barmined/pages/MinedLobbyPage';
 import SnakeLobbyPage from './games/snakeshots/pages/SnakeLobbyPage';
+import SlitherLobbyPage from './games/slitherbar/pages/SlitherLobbyPage';
 import RetroLoader from './components/ui/RetroLoader';
 import { useHostname } from './hooks/useHostname';
 import { useSansZoom } from '../hooks/useSansZoom';
@@ -56,6 +58,8 @@ const MinedGamePage = lazy(() => import('./games/barmined/pages/MinedGamePage'))
 const SnakeGamePage = lazy(() => import('./games/snakeshots/pages/SnakeGamePage'));
 // Bar-Man : jeu à la manette joué sur le master, la dalle du slave duplique son image
 const BarManPage = lazy(() => import('./games/barman/pages/BarManPage'));
+// Slither Bar : la page de partie embarque le moteur de rendu et le client réseau, chargée à la demande
+const SlitherGamePage = lazy(() => import('./games/slitherbar/pages/SlitherGamePage'));
 
 function LazyFallback() {
   return (
@@ -175,6 +179,15 @@ export default function TablesApp() {
           element={
             <Suspense fallback={<LazyFallback />}>
               <SnakeGamePage />
+            </Suspense>
+          }
+        />
+        <Route path="games/slitherbar" element={<SlitherLobbyPage />} />
+        <Route
+          path="games/slitherbar/:sessionId"
+          element={
+            <Suspense fallback={<LazyFallback />}>
+              <SlitherGamePage />
             </Suspense>
           }
         />
