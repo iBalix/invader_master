@@ -34,6 +34,10 @@ import WebGameIntroModal from '../components/games/WebGameIntroModal';
 import RetroLoader from '../components/ui/RetroLoader';
 import AnimatedGrid, { AnimatedGridItem } from '../components/ui/AnimatedGrid';
 import ScrollIndicator from '../components/menu/ScrollIndicator';
+import { requestLaunch } from '../lib/gameLaunch';
+import { isMirrorGamePath } from '../lib/mirror';
+// un échec de lancement est affiché par l'écran plein cadre (useLaunchNavigation)
+import { primeLaunchOrder } from '../hooks/useLaunchOrder';
 
 /**
  * Puces du filtre joueurs. Ce sont des CONFIGURATIONS, pas des seuils.
@@ -88,6 +92,10 @@ export default function GamesPage() {
   const [selected, setSelected] = useState<Game | null>(null);
   // jeu maison : pop-up de presentation avant d'entrer dans son lobby
   const [selectedWeb, setSelectedWeb] = useState<Game | null>(null);
+  // jeu web à la manette (Bar-Man) : il passe par un ordre de lancement
+  const [webLaunching, setWebLaunching] = useState(false);
+  const [webNotice, setWebNotice] = useState<string | null>(null);
+  const [webBusyGame, setWebBusyGame] = useState<string | null>(null);
   // null = aucun filtre, et c'est l'etat par defaut : on entre dans une
   // categorie en voyant tous ses jeux, pas une grille a moitie grisee.
   const [playerFilter, setPlayerFilter] = useState<ConfigJoueurs | null>(null);
@@ -300,9 +308,42 @@ export default function GamesPage() {
       <WebGameIntroModal
         open={!!selectedWeb}
         game={selectedWeb}
-        onClose={() => setSelectedWeb(null)}
-        onPlay={(g) => {
-          if (g.gameUrl?.startsWith('/table/')) navigate(g.gameUrl);
+        onClose={() => {
+          setSelectedWeb(null);
+          setWebLaunching(false);
+          setWebNotice(null);
+          setWebBusyGame(null);
+        }}
+        launching={webLaunching}
+        notice={webNotice}
+        busyGame={webBusyGame}
+        onPlay={(g, opts) => {
+          if (!g.gameUrl?.startsWith('/table/')) return;
+          if (!isMirrorGamePath(g.gameUrl)) {
+            navigate(g.gameUrl);
+            return;
+          }
+          // Bar-Man : ordre de lancement, comme un émulateur. Le master ouvre
+          // le jeu et la dalle du slave bascule sur son image ; la bascule des
+          // écrans (useLaunchNavigation) emmène les deux dalles, y compris
+          // celle-ci, dès que le master a réclamé l'ordre.
+          setWebLaunching(true);
+          setWebNotice(null);
+          setWebBusyGame(null);
+          requestLaunch(g.id, { replace: opts?.replace === true })
+            .then(({ order: created, alreadyActive }) => {
+              if (alreadyActive && created && created.gameId !== g.id) {
+                setWebLaunching(false);
+                setWebBusyGame(created.gameName);
+                return;
+              }
+              primeLaunchOrder(created);
+            })
+            .catch((err: unknown) => {
+              const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+              setWebLaunching(false);
+              setWebNotice(message ?? t('table.games.error.launch', 'Erreur au lancement'));
+            });
         }}
       />
     </div>

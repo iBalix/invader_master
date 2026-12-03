@@ -73,6 +73,11 @@ export interface Game {
   controlStart?: string | null;
   controlSelect?: string | null;
   specialNote?: string | null;
+  /**
+   * Jeu à la manette (Bar-Man) : bouton tactile « Quitter » sur son lobby.
+   * Absent tant que la migration 067 n'est pas appliquée : bouton affiché.
+   */
+  lobbyQuitButton?: boolean;
 }
 
 export interface GamesPayload {

@@ -11,7 +11,7 @@
  * s'il rate tous les evenements temps reel, le prochain sondage le libere.
  */
 
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Gamepad2, Loader2, AlertTriangle } from 'lucide-react';
 import { useHostname } from '../hooks/useHostname';
@@ -20,6 +20,9 @@ import { useT } from '../i18n/useT';
 import ArcadeButton from '../components/ui/ArcadeButton';
 import { endOrder, reportFocus } from '../lib/gameLaunch';
 
+
+// miroir de Bar-Man (canvas + moteur de rendu) : charge seulement sur le slave, pendant une partie
+const BarManMirror = lazy(() => import('../games/barman/pages/BarManMirror'));
 /** sur le master, cadence a laquelle on regarde si Edge a repris la main */
 const FOCUS_CHECK_MS = 3_000;
 
@@ -94,6 +97,20 @@ export default function InGamePage() {
           </>
         )}
       </div>
+    );
+  }
+
+  // Jeu web duplique (Bar-Man) en cours, sur le slave : miroir logiciel de
+  // l'ecran du master (le master envoie ce qu'il dessine, cette dalle le
+  // redessine). Si la bascule materielle de la dalle fonctionne, cette page est
+  // de toute facon recouverte par l'image HDMI du master. AUCUN bouton ici
+  // hors celui du lobby que le master propose : un toucher ne doit ni terminer
+  // la partie ni lancer autre chose a l'aveugle.
+  if (order.webPath && order.status === 'dispatched' && !isMaster) {
+    return (
+      <Suspense fallback={null}>
+        <BarManMirror order={order} />
+      </Suspense>
     );
   }
 

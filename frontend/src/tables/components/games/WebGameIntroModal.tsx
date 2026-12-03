@@ -14,7 +14,7 @@
  * 84 px, et rien ne défile (tout tient dans 1080 px de haut).
  */
 
-import { Hand, Play, Trophy } from 'lucide-react';
+import { Gamepad2, Hand, Loader2, Play, Repeat, Trophy } from 'lucide-react';
 import ArcadeModal from '../ui/ArcadeModal';
 import ArcadeButton from '../ui/ArcadeButton';
 import type { Game } from '../../hooks/useGames';
@@ -28,7 +28,13 @@ interface Props {
   open: boolean;
   game: Game | null;
   onClose: () => void;
-  onPlay: (game: Game) => void;
+  onPlay: (game: Game, opts?: { replace?: boolean }) => void;
+  /** jeu à la manette (Bar-Man) : l'ordre de lancement est en cours */
+  launching?: boolean;
+  /** message d'erreur du lancement */
+  notice?: string | null;
+  /** une autre partie tourne sur la table : son nom, pour proposer de changer */
+  busyGame?: string | null;
 }
 
 /** ligne « en ce moment dans le bar » */
@@ -52,7 +58,7 @@ function libelleLive(info: WebGameLiveInfo, t: TFunction): string {
   return t('table.webgame.live.none', 'Aucune partie en cours : ouvre la première !');
 }
 
-export default function WebGameIntroModal({ open, game, onClose, onPlay }: Props) {
+export default function WebGameIntroModal({ open, game, onClose, onPlay, launching = false, notice = null, busyGame = null }: Props) {
   const t = useT();
   const locale = useLocaleStore((s) => s.locale);
   const guide = webGameGuide(game?.gameUrl);
@@ -99,10 +105,17 @@ export default function WebGameIntroModal({ open, game, onClose, onPlay }: Props
                 {c}
               </span>
             ))}
-            <span className="inline-flex items-center gap-2 rounded-full border border-table-mint/40 bg-table-mint/15 px-4 py-1.5 font-display text-lg uppercase tracking-widest text-table-mint">
-              <Hand className="h-5 w-5" />
-              {t('table.webgame.noController', 'Sans manette')}
-            </span>
+            {guide.controllers ? (
+              <span className="inline-flex items-center gap-2 rounded-full border border-table-cyan/40 bg-table-cyan/15 px-4 py-1.5 font-display text-lg uppercase tracking-widest text-table-cyan">
+                <Gamepad2 className="h-5 w-5" />
+                {t('table.webgame.controllers', '1 à 4 manettes')}
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-2 rounded-full border border-table-mint/40 bg-table-mint/15 px-4 py-1.5 font-display text-lg uppercase tracking-widest text-table-mint">
+                <Hand className="h-5 w-5" />
+                {t('table.webgame.noController', 'Sans manette')}
+              </span>
+            )}
           </div>
 
           {game.subtitle && (
@@ -219,18 +232,40 @@ export default function WebGameIntroModal({ open, game, onClose, onPlay }: Props
           )}
 
           <div className="mt-auto pt-6">
-            <ArcadeButton
-              variant="primary"
-              size="xl"
-              fullWidth
-              className="min-h-[84px] !text-3xl"
-              icon={<Play className="h-7 w-7" />}
-              onClick={() => onPlay(game)}
-            >
-              {t('table.webgame.play', 'Jouer')}
-            </ArcadeButton>
+            {busyGame ? (
+              <>
+                <div className="mb-3 rounded-2xl border border-table-yellow/40 bg-table-yellow/10 px-5 py-3 text-lg text-table-ink">
+                  {t('table.games.busy.info', 'Sur cette table : {game}. Veux-tu changer de jeu ?').replace('{game}', busyGame)}
+                </div>
+                <ArcadeButton
+                  variant="primary"
+                  size="xl"
+                  fullWidth
+                  className="min-h-[84px] !text-3xl"
+                  icon={<Repeat className="h-7 w-7" />}
+                  onClick={() => onPlay(game, { replace: true })}
+                >
+                  {t('table.games.busy.replace', 'Changer de jeu')}
+                </ArcadeButton>
+              </>
+            ) : (
+              <ArcadeButton
+                variant="primary"
+                size="xl"
+                fullWidth
+                className="min-h-[84px] !text-3xl"
+                icon={launching ? <Loader2 className="h-7 w-7 animate-spin" /> : <Play className="h-7 w-7" />}
+                disabled={launching}
+                onClick={() => onPlay(game)}
+              >
+                {launching ? t('table.ingame.launching', 'Lancement en cours') : t('table.webgame.play', 'Jouer')}
+              </ArcadeButton>
+            )}
+            {notice && <div className="mt-2 text-center text-lg text-table-red">{notice}</div>}
             <div className="mt-2 text-center text-lg text-table-ink-muted">
-              {t('table.webgame.play.hint', 'Ensuite : crée ta partie ou rejoins une table')}
+              {guide.controllers
+                ? t('table.webgame.play.mirrorHint', 'Le jeu s’ouvre sur les deux écrans de la table')
+                : t('table.webgame.play.hint', 'Ensuite : crée ta partie ou rejoins une table')}
             </div>
           </div>
         </div>

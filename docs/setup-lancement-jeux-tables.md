@@ -81,6 +81,18 @@ Deux corrections annexes au passage :
   seul `fetch` au montage puis dépendait entièrement de l'événement : une borne
   déjà allumée qui ratait `event-start` ne voyait jamais l'event.
 
+## Jeux web à la manette (Bar-Man)
+
+Un jeu web peut emprunter le même chemin qu'un émulateur. Il est joué à la
+manette dans Edge, sur le master, et la dalle du slave duplique l'image. Le
+backend le reconnaît à son `game_url` (`MIRROR_WEB_GAMES` dans
+`services/tableLaunch.ts`) et lui associe deux deeplinks :
+`cmd=webmirror&game=<slug>` à l'ack, `cmd=webunmirror` à la fin. Le master ouvre
+la route du jeu au lieu de `/table/in-game`, et le slave affiche un écran sans
+bouton, recouvert par l'image du master. Pendant la partie,
+`C:\INVADER\webmirror.lock` signale aux chiens de garde qu'un jeu tient la
+dalle. Détails : `docs/bar-man/README.md`.
+
 ## Diagnostiquer
 
 ```sql
@@ -107,3 +119,4 @@ order by created_at desc limit 20;
 | Temps réel des tables | `frontend/src/tables/lib/realtime.ts`, `backend/src/games/realtime.ts` |
 | Appels API et deeplink local | `frontend/src/tables/lib/gameLaunch.ts` |
 | Écran plein cadre | `frontend/src/tables/pages/InGamePage.tsx` |
+| Duplication d'écran des jeux web à la manette | `frontend/src/tables/lib/mirror.ts`, `agent/tables/WebCall.ps1` |

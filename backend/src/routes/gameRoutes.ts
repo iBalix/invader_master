@@ -16,6 +16,7 @@ const ALLOWED = [
   'control_a', 'control_b', 'control_x', 'control_y',
   'control_l', 'control_r', 'control_start', 'control_select',
   'special_note', 'game_type', 'game_url', 'active', 'staging_only',
+  'lobby_quit_button',
 ] as const;
 
 /** configurations de joueurs, alignees une a une sur les puces de filtre */
@@ -41,6 +42,8 @@ function pick(body: Record<string, unknown>): Record<string, unknown> {
     else if (v === false || v === 'false' || v === 0) out[flag] = false;
     else delete out[flag];
   }
+  // bouton « Quitter » du lobby (Bar-Man) : booleen strict, vrai par defaut
+  if ('lobby_quit_button' in out) out.lobby_quit_button = out.lobby_quit_button !== false;
   // Clamp max_players to 1-20 (Flappy Bar accueille tout le bar, CHECK releve
   // a 20 par docs/migration-051-flappybar.sql)
   if (out.max_players != null) {
@@ -212,11 +215,32 @@ async function colonneTagsPresente(): Promise<boolean> {
   return true;
 }
 
+/**
+ * La colonne lobby_quit_button existe-t-elle deja ? (docs/migration-067)
+ * Meme sonde que colonneTagsPresente : tant qu'elle manque, le champ est
+ * retire de l'ecriture au lieu de casser l'enregistrement du jeu.
+ */
+let colonneQuitterVue = false;
+
+async function colonneQuitterPresente(): Promise<boolean> {
+  if (colonneQuitterVue) return true;
+  const { error } = await supabaseAdmin.from('games').select('lobby_quit_button').limit(1);
+  if (error) {
+    console.warn(
+      '[games] colonne lobby_quit_button absente, option ignoree a l\'ecriture. Appliquer docs/migration-067-games-lobby-quit-button.sql.',
+    );
+    return false;
+  }
+  colonneQuitterVue = true;
+  return true;
+}
+
 gameRoutes.post('/', async (req, res) => {
   try {
     const { category_ids, images } = req.body;
     const fields = pick(req.body);
     if (!(await colonneTagsPresente())) delete fields.player_counts;
+    if ('lobby_quit_button' in fields && !(await colonneQuitterPresente())) delete fields.lobby_quit_button;
     await reglerVisibilite(fields);
 
     const { data: game, error } = await supabaseAdmin
@@ -269,6 +293,7 @@ gameRoutes.put('/:id', async (req, res) => {
     const { category_ids, images } = req.body;
     const fields = pick(req.body);
     if (!(await colonneTagsPresente())) delete fields.player_counts;
+    if ('lobby_quit_button' in fields && !(await colonneQuitterPresente())) delete fields.lobby_quit_button;
     await reglerVisibilite(fields);
 
     // On selectionne la ligne mise a jour pour detecter un update silencieux
