@@ -179,6 +179,6 @@ export function frameToSim(cur: MirrorFrame, prev: MirrorFrame | null, k: number
     attract: cur.at === 1,
     rng: () => 0,
     wobble: 0,
-    pintRespawns: [],
+    pintQuarters: [],
   };
 }

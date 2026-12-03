@@ -7,6 +7,9 @@
  *    AUCUN « pont » (couloir dont la coupure isolerait une zone : un recoin à
  *    une seule entrée, donc un cul-de-sac même sans case en bout de ligne),
  *    aucun pilier isolé, symétrie gauche/droite, verres et pintes.
+ * 3 bis. Règles : poursuite (un Bar-Man immobile est attrapé), pintes au hasard
+ *    (une par quart), frayeur et barème, et réapparition d'une pinte bue
+ *    seulement quand tous les verres de son quart sont bus.
  * 2. Coop à 4 : des bots (plus court chemin vers le verre le plus proche)
  *    jouent ; on vérifie qu'aucune entité ne sort des couloirs, que les
  *    niveaux se vident et que la partie finit proprement.
@@ -24,6 +27,7 @@ import {
   DY,
   createSim,
   moverX,
+  quarterOf,
   moverY,
   spiritPos,
   stepSim,
@@ -312,7 +316,7 @@ console.log('3 bis. Poursuite, pintes, Spiritueux effrayés');
   const quarters = new Set(a.map((i) => `${(i % MAZE_W) < MAZE_W / 2 ? 'g' : 'd'}${Math.floor(i / MAZE_W) < MAZE_H / 2 ? 'h' : 'b'}`));
   check(quarters.size === 4, 'une pinte par quart du labyrinthe');
 
-  // une pinte bue : Spiritueux effrayés, 400 pts le premier, réapparition 15 s plus tard
+  // une pinte bue : Spiritueux effrayés, 400 pts le premier, réapparition quand son quart est vidé
   const s = createSim([{ slot: 0, role: 'barman' }], 5);
   const bm = s.barmen[0];
   const idle: Dir[] = [0, 0, 0, 0];
@@ -341,10 +345,44 @@ console.log('3 bis. Poursuite, pintes, Spiritueux effrayés');
   stepSim(s, idle);
   check(bm.score - before === 400 && SCORE.SPIRIT === 400, `premier Spiritueux mangé : +${bm.score - before} pts`);
   check(victim.mode === 'eyes', 'le Spiritueux mangé rentre à la cave (yeux seuls)');
+  // pas de réapparition toute seule : 20 s plus tard, toujours une pinte de moins
   bm.invulnUntil = 1e9;
-  for (let k = 0; k < 15 * 60 + 5; k += 1) stepSim(s, idle);
-  const pintsAfter = [...s.items].filter((v) => v === ITEM_PINT).length;
-  check(pintsAfter === pintsBefore, `la pinte bue réapparaît ailleurs 15 s plus tard (${pintsBefore} avant, ${pintsAfter} après)`);
+  for (let k = 0; k < 20 * 60; k += 1) stepSim(s, idle);
+  const pintsLater = [...s.items].filter((v) => v === ITEM_PINT).length;
+  check(pintsLater === pintsBefore - 1, `la pinte bue ne revient pas toute seule (${pintsBefore} avant, ${pintsLater} 20 s après)`);
+
+  // ... mais revient dans son quart quand tous les verres du quart sont bus
+  const q = quarterOf(target);
+  for (let i = 0; i < s.items.length; i += 1) {
+    // le scénario a ajouté une pinte à la main : on vide aussi celle d'origine du quart
+    if (quarterOf(i) === q && s.items[i] !== ITEM_NONE) {
+      s.items[i] = ITEM_NONE;
+      s.remaining -= 1;
+    }
+  }
+  // un dernier verre sur une case voisine du Bar-Man, dans ce même quart
+  let lastDir: Dir = 0;
+  let last = -1;
+  for (let d = 1; d <= 4 && lastDir === 0; d += 1) {
+    const x = wrapX(bm.m.tx + DX[d]);
+    const y = bm.m.ty + DY[d];
+    if (openForPlayer(x, y) && quarterOf(y * MAZE_W + x) === q && s.items[y * MAZE_W + x] === ITEM_NONE) {
+      lastDir = d as Dir;
+      last = y * MAZE_W + x;
+    }
+  }
+  if (last >= 0) {
+    s.items[last] = ITEM_GLASS;
+    s.remaining += 1;
+  }
+  let back = false;
+  for (let k = 0; k < 40 && !back && last >= 0; k += 1) {
+    stepSim(s, [lastDir, 0, 0, 0]);
+    back = (s.events & EV.PINT_BACK) !== 0;
+  }
+  const inQuarter = [...s.items.keys()].filter((i) => s.items[i] === ITEM_PINT && quarterOf(i) === q).length;
+  check(last >= 0 && back && inQuarter === 1, 'quart vidé de ses verres : la pinte y réapparaît');
+  check(s.pintQuarters[q].refilled, 'une seule réapparition par quart et par niveau');
 }
 
 // ------------------------------------------------------------------ 4. coût
