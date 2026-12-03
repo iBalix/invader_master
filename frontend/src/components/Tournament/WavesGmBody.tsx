@@ -9,9 +9,9 @@
  */
 
 import { useState } from 'react';
-import { groupRankOf, poolMaxFor, pseudoOf } from '../../game/tournament/tournamentClient';
+import { STATION_NAMES, groupName, groupRankOf, poolMaxFor, pseudoOf } from '../../game/tournament/tournamentClient';
 import { useServerNow } from '../../game/tournament/useTournamentSession';
-import type { TBracketMatch, TClaim, TWaveGroup, TournamentGmState } from '../../game/tournament/tournamentTypes';
+import type { ControllerKind, SmashStation, TBracketMatch, TClaim, TWaveGroup, TournamentGmState } from '../../game/tournament/tournamentTypes';
 import { Crown, GameGlyph, Invader, Trophy, invaderTone, mmss, rankClass, rankText } from '../../game/tournament/arcade/kit';
 import { CHECK, HOURGLASS, PixelSprite } from '../../game/tournament/arcade/pixel';
 import { GmAlerts, GmHeader, QrOverlay, type GmAction } from './TournamentGmBody';
@@ -28,8 +28,50 @@ function salveLabel(state: TournamentGmState): string {
   return wave ? `Salve ${wave.number}${state.config.plannedRounds ? `/${state.config.plannedRounds}` : ''}` : 'En cours';
 }
 
-function letter(board: number): string {
-  return String.fromCharCode(64 + board);
+/**
+ * Classement complet de la poule, dans une boîte qui défile : sur l'iPad on
+ * descend et remonte au doigt pour voir tout le monde, la page reste en place.
+ */
+function StandingsCard({ state, title = 'Classement' }: { state: TournamentGmState; title?: string }) {
+  const rows = state.standings.filter((s) => s.status !== 'excluded');
+  return (
+    <Card title={`${title} (${rows.length})`} tone="plain">
+      {rows.length === 0 ? (
+        <p className="text-sm text-ia-soft">Pas encore de résultat.</p>
+      ) : (
+        <ol
+          className="-mx-1 max-h-[55dvh] space-y-1 overflow-y-auto overscroll-contain px-1"
+          style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-y' }}
+        >
+          {rows.map((s) => (
+            <li key={s.playerId} className="flex min-h-[36px] items-center gap-3 text-sm">
+              <span className={`ia-pixel w-10 shrink-0 text-right text-xs ${rankClass(s.rank)}`}>{rankText(s.rank)}</span>
+              <span className="flex w-6 shrink-0 justify-center">{s.rank === 1 ? <Crown scale={2} /> : <Invader seed={s.playerId} scale={2} className={invaderTone(s.playerId)} />}</span>
+              <span className="min-w-0 flex-1 truncate font-bold text-ia-ink">{s.pseudo}</span>
+              {s.status === 'left' && <span className="ia-pixel text-[10px] text-ia-muted">parti</span>}
+              <span className="ia-display text-2xl tabular-nums text-ia-cyan">{s.points}</span>
+              <span className="ia-pixel text-[10px] text-ia-muted">pts</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </Card>
+  );
+}
+
+/** Smash : choix filaire / sans fil (inscription GM, correction) */
+function ControllerToggle({ value, disabled, onChange }: { value: ControllerKind | null; disabled: boolean; onChange: (v: ControllerKind) => void }) {
+  return (
+    <Segmented
+      value={value ?? ''}
+      disabled={disabled}
+      options={[
+        { value: 'wireless', label: 'Sans fil' },
+        { value: 'wired', label: 'Filaire' },
+      ]}
+      onChange={(v) => onChange(v as ControllerKind)}
+    />
+  );
 }
 
 export function WavesGmBody({
@@ -81,7 +123,7 @@ export function WavesGmBody({
 
       {state.phase === 'registration' && <Inscriptions state={state} busy={busy} act={act} actifs={actifs} mk={mk} readOnly={readOnly} />}
       {(state.phase === 'wave' || state.phase === 'barrage') && wave && (
-        <Salve state={state} busy={busy} act={act} waveGroups={wave.groups} sitOuts={wave.sitOuts} mk={mk} readOnly={readOnly} />
+        <Salve state={state} busy={busy} act={act} waveGroups={wave.groups} sitOuts={wave.sitOuts} mk={mk} readOnly={readOnly} narrow={narrow} />
       )}
       {state.phase === 'wave_done' && <Suite state={state} busy={busy} act={act} actifs={actifs} mk={mk} readOnly={readOnly} />}
       {state.phase === 'bracket' && <Tableau state={state} busy={busy} act={act} mk={mk} readOnly={readOnly} />}
@@ -139,7 +181,12 @@ function Inscriptions({
           </div>
           <p className="text-sm text-ia-soft">
             <b className="text-ia-ink">{actifs}</b> joueur{actifs > 1 ? 's' : ''} · {state.config.grouping === 'random' ? 'tirage au sort' : 'selon le classement'} ·{' '}
-            {state.config.parallelSlots} en même temps
+            {mk
+              ? `${state.config.parallelSlots} en même temps`
+              : state.config.parallelSlots >= 2
+                ? '2 consoles (Projo, Salon)'
+                : '1 console (Salon)'}
+            {!mk && ` · ${state.players.filter((p) => p.status === 'active' && p.controller === 'wired').length} en filaire`}
           </p>
         </div>
         {!readOnly && (
@@ -159,6 +206,21 @@ function Inscriptions({
       {!readOnly && (
         <Card title="Réglages de la prochaine salve">
           <div className="grid gap-3 sm:grid-cols-2">
+            {!mk ? (
+              <div>
+                <span className="ia-pixel mb-1.5 block text-[11px] text-ia-muted">Consoles</span>
+                <Segmented
+                  value={state.config.parallelSlots >= 2 ? '2' : '1'}
+                  disabled={busy}
+                  options={[
+                    { value: '2', label: 'Projo + Salon' },
+                    { value: '1', label: 'Salon seul' },
+                  ]}
+                  onChange={(v) => setCfg({ parallelSlots: Number(v) })}
+                />
+                <span className="mt-1 block text-xs text-ia-muted">Projo : sans fil seulement. Salon : filaires et sans fil. Un match par console à la fois.</span>
+              </div>
+            ) : (
             <div>
               <span className="ia-pixel mb-1.5 block text-[11px] text-ia-muted">En même temps</span>
               <div className="ia-px ia-px--deep flex items-center gap-2 p-1.5">
@@ -181,6 +243,7 @@ function Inscriptions({
                 </button>
               </div>
             </div>
+            )}
             <div>
               <span className="ia-pixel mb-1.5 block text-[11px] text-ia-muted">Composition</span>
               <Segmented
@@ -261,7 +324,7 @@ function MaxPointsField({
 }
 
 function Salve({
-  state, busy, act, waveGroups, sitOuts, mk, readOnly,
+  state, busy, act, waveGroups, sitOuts, mk, readOnly, narrow,
 }: {
   state: TournamentGmState;
   busy: boolean;
@@ -270,7 +333,10 @@ function Salve({
   sitOuts: string[];
   mk: boolean;
   readOnly: boolean;
+  /** console étroite (téléphone, iPad en portrait) : une seule colonne */
+  narrow: boolean;
 }) {
+  const cols = narrow ? 'grid-cols-1' : 'grid-cols-2';
   const toScore = waveGroups.filter((g) => !g.places && g.status !== 'queued').length;
   const done = waveGroups.filter((g) => g.places).length;
   return (
@@ -283,11 +349,31 @@ function Salve({
           <span className="text-ia-mint">{done}</span>/{waveGroups.length} terminés
         </span>
       </p>
-      <div className="grid gap-3 lg:grid-cols-2">
-        {waveGroups.map((g) => (
-          <GroupScore key={g.id} state={state} group={g} busy={busy} act={act} mk={mk} readOnly={readOnly} />
-        ))}
-      </div>
+      {waveGroups.some((g) => g.station) ? (
+        <div className={`grid gap-3 ${cols}`}>
+          {(['A', 'B'] as SmashStation[])
+            .filter((st) => waveGroups.some((g) => g.station === st))
+            .map((st) => (
+              <div key={st} className="space-y-3">
+                <p className="ia-pixel px-1 text-[11px] text-ia-cyan">
+                  Console {STATION_NAMES[st]} · {st === 'A' ? 'sans fil' : 'filaire et sans fil'}
+                </p>
+                {waveGroups
+                  .filter((g) => g.station === st)
+                  .sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0))
+                  .map((g) => (
+                    <GroupScore key={g.id} state={state} group={g} busy={busy} act={act} mk={mk} readOnly={readOnly} />
+                  ))}
+              </div>
+            ))}
+        </div>
+      ) : (
+        <div className={`grid gap-3 ${cols}`}>
+          {waveGroups.map((g) => (
+            <GroupScore key={g.id} state={state} group={g} busy={busy} act={act} mk={mk} readOnly={readOnly} />
+          ))}
+        </div>
+      )}
       {sitOuts.length > 0 && (
         <p className="flex items-center gap-2 px-1 text-sm text-ia-soft">
           <PixelSprite sprite={HOURGLASS} scale={2} className="text-ia-muted" />
@@ -304,6 +390,7 @@ function Salve({
           </Btn>
         </div>
       )}
+      <StandingsCard state={state} />
     </>
   );
 }
@@ -331,7 +418,8 @@ function GroupScore({
       title={
         <span className="flex items-center gap-2">
           <GameGlyph game={state.game} scale={2} />
-          {kind} {letter(group.board)}
+          {kind} {groupName(group)}
+          {group.station && <span className="ia-pixel text-[10px] text-ia-muted">{STATION_NAMES[group.station]}</span>}
         </span>
       }
       right={queued ? <Badge tone="amber">en file</Badge> : group.status === 'playing' ? <Badge tone="cyan">en piste</Badge> : <Badge tone="emerald">saisi</Badge>}
@@ -610,22 +698,7 @@ function Suite({
 }) {
   return (
     <>
-      <Card title="Classement" tone="plain">
-        <ol className="space-y-1">
-          {state.standings
-            .filter((s) => s.status !== 'excluded')
-            .slice(0, 12)
-            .map((s) => (
-              <li key={s.playerId} className="flex items-center gap-3 text-sm">
-                <span className={`ia-pixel w-10 text-right text-xs ${rankClass(s.rank)}`}>{rankText(s.rank)}</span>
-                <span className="flex w-6 justify-center">{s.rank === 1 ? <Crown scale={2} /> : <Invader seed={s.playerId} scale={2} className={invaderTone(s.playerId)} />}</span>
-                <span className="min-w-0 flex-1 truncate font-bold text-ia-ink">{s.pseudo}</span>
-                <span className="ia-display text-2xl tabular-nums text-ia-cyan">{s.points}</span>
-                <span className="ia-pixel text-[10px] text-ia-muted">pts</span>
-              </li>
-            ))}
-        </ol>
-      </Card>
+      <StandingsCard state={state} />
       {!readOnly && (
         <>
           <Btn variant="primary" big full disabled={busy || actifs < 2} onClick={() => void act('start-wave', {}, 'Lancer la salve suivante ?')}>
@@ -661,18 +734,22 @@ function Barrage({ state, busy, act, mk }: { state: TournamentGmState; busy: boo
   const [built, setBuilt] = useState<string[][]>([]);
   const used = new Set(built.flat());
   const pool = state.players.filter((p) => p.status === 'active' && !used.has(p.id));
-  const max = mk ? 4 : 2;
+  // Smash : un duel, ou une mêlée jusqu'à 4 (5 ex aequo : 3 + 2)
+  const max = 4;
   const ok = picked.length >= 2 && picked.length <= max;
   return (
     <Card title="Barrage" tone="indigo">
-      <p className="mb-2 text-sm text-ia-soft">Un ou deux matchs, sans point de poule. Le résultat ne réordonne que ces joueurs entre eux.</p>
+      <p className="mb-2 text-sm text-ia-soft">
+        Autant de matchs que nécessaire, de 2 à 4 joueurs chacun, sans point de poule. Le résultat ne réordonne que ces joueurs entre eux.
+        {!mk && ' Un match avec une manette filaire se joue au Salon.'}
+      </p>
       {built.map((ids, i) => (
         <p key={i} className="ia-px ia-px--deep mb-1.5 px-3 py-2 text-sm font-bold text-ia-ink">
           <span className="ia-pixel mr-2 text-[11px] text-[#c7a8ff]">Match {i + 1}</span>
           {ids.map((id) => pseudoOf(state, id)).join(', ')}
         </p>
       ))}
-      {built.length < 2 && (
+      {pool.length >= 2 && (
         <div className="mt-2 flex flex-wrap gap-2">
           {pool.map((p) => {
             const on = picked.includes(p.id);
@@ -689,9 +766,14 @@ function Barrage({ state, busy, act, mk }: { state: TournamentGmState; busy: boo
           })}
         </div>
       )}
+      {built.length > 0 && (
+        <button type="button" className="ia-pixel mt-2 min-h-[40px] text-[11px] text-ia-muted" disabled={busy} onClick={() => setBuilt(built.slice(0, -1))}>
+          Retirer le dernier match
+        </button>
+      )}
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
         <Btn
-          disabled={busy || !ok || built.length >= 2}
+          disabled={busy || !ok}
           onClick={() => {
             setBuilt([...built, picked]);
             setPicked([]);
@@ -850,17 +932,27 @@ function Roster({
   pseudo: string;
   setPseudo: (v: string) => void;
 }) {
+  const smash = state.game === 'smash';
+  const [pad, setPad] = useState<ControllerKind | null>(null);
   return (
     <Card title={`Inscrits (${state.playerCount})`}>
+      {!readOnly && smash && state.phase !== 'bracket' && state.phase !== 'final' && (
+        <div className="mb-2">
+          <ControllerToggle value={pad} disabled={busy} onChange={setPad} />
+        </div>
+      )}
       {!readOnly && state.phase !== 'bracket' && state.phase !== 'final' && (
         <div className="mb-3 flex gap-2">
           <input value={pseudo} onChange={(e) => setPseudo(e.target.value)} placeholder="Ajouter un pseudo" className={`${inputClass} flex-1`} />
           <Btn
             variant="primary"
-            disabled={busy || !pseudo.trim()}
+            disabled={busy || !pseudo.trim() || (smash && !pad)}
             onClick={() => {
-              if (!pseudo.trim()) return;
-              void act('add-player', { pseudo: pseudo.trim() }).then(() => setPseudo(''));
+              if (!pseudo.trim() || (smash && !pad)) return;
+              void act('add-player', { pseudo: pseudo.trim(), ...(smash ? { controller: pad } : {}) }).then(() => {
+                setPseudo('');
+                setPad(null);
+              });
             }}
           >
             OK
@@ -874,6 +966,19 @@ function Roster({
               <Invader seed={p.id} scale={2} className={invaderTone(p.id)} />
               <span className="truncate font-bold text-ia-ink">{p.pseudo}</span>
             </span>
+            {smash && (
+              <button
+                type="button"
+                disabled={busy || readOnly || state.phase === 'final'}
+                title="Changer de manette"
+                onClick={() =>
+                  void act('set-controller', { playerId: p.id, controller: p.controller === 'wired' ? 'wireless' : 'wired' })
+                }
+                className={`ia-btn min-h-[40px] shrink-0 px-2.5 text-xs ${p.controller === 'wired' ? 'ia-btn--gold' : 'ia-btn--ghost'}`}
+              >
+                {p.controller === 'wired' ? 'Filaire' : 'Sans fil'}
+              </button>
+            )}
             {!readOnly && state.phase !== 'bracket' && state.phase !== 'final' && (
               <button
                 type="button"

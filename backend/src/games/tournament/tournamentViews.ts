@@ -13,6 +13,8 @@ import { gameScore } from './swiss.js';
 import { claimsConflict } from './waves.js';
 import { TOURNAMENT_FORMATS, TOURNAMENT_GAMES } from './registry.js';
 import {
+  controllerOf,
+  groupLabel,
   poolMaxOf,
   tournamentConfigOf,
   tournamentStateOf,
@@ -61,7 +63,15 @@ export function buildTournamentPublicState(session: SessionRow): Record<string, 
   const st: TournamentState = tournamentStateOf(session);
   const players = Object.entries(st.roster)
     .sort((x, y) => x[1].seq - y[1].seq)
-    .map(([id, r]) => ({ id, pseudo: r.pseudo, status: r.status, seq: r.seq, joinedAt: ms(r.joinedAt) }));
+    .map(([id, r]) => ({
+      id,
+      pseudo: r.pseudo,
+      status: r.status,
+      seq: r.seq,
+      joinedAt: ms(r.joinedAt),
+      // Smash : la console dépend de la manette (filaire = Salon)
+      controller: cfg.game === 'smash' ? controllerOf(r) : null,
+    }));
   const current = st.rounds[st.rounds.length - 1] ?? null;
   return {
     id: session.id,
@@ -133,6 +143,9 @@ export function buildTournamentPublicState(session: SessionRow): Record<string, 
         points: g.points,
         counts: g.counts,
         scoredAt: ms(g.scoredAt),
+        station: g.station ?? null,
+        slot: g.slot ?? null,
+        label: groupLabel(g),
         claims: (g.claims ?? []).map((c) => ({
           playerId: c.playerId,
           places: c.places,
@@ -256,7 +269,7 @@ function gmAlerts(session: SessionRow, liveInfo: Record<string, LiveGameInfo>): 
       }
       for (const g of wave.groups) {
         if (g.places || g.status !== 'playing') continue;
-        pushClaimAlert(alerts, pseudo, `le groupe ${String.fromCharCode(64 + g.board)}`, g.claims);
+        pushClaimAlert(alerts, pseudo, `le match ${groupLabel(g)}`, g.claims);
       }
     }
     if (st.phase === 'bracket' && st.bracket) {

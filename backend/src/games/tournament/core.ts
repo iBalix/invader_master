@@ -30,6 +30,7 @@ import {
   TOURNAMENT_MAX_PLAYERS,
   httpErr,
   type ChessSide,
+  type ControllerKind,
   type FeedKind,
   type MatchResult,
   type Side,
@@ -179,6 +180,8 @@ export interface AddPlayerInput {
   key: string;
   device: string;
   gmAdded?: boolean;
+  /** Smash seulement, ignoré ailleurs */
+  controller?: ControllerKind;
 }
 
 /** refus possible AVANT l'insert game_players : mêmes règles que addPlayer */
@@ -208,6 +211,7 @@ export function addPlayer(state: TournamentState, ctx: CoreCtx, input: AddPlayer
     seq: state.rosterSeq,
     device: input.device,
     ...(input.gmAdded ? { gmAdded: true } : {}),
+    ...(ctx.cfg.game === 'smash' ? { controller: input.controller ?? 'wireless' } : {}),
   };
   pushFeed(state, ctx, 'join', `${input.pseudo} rejoint le tournoi`);
   commit(state, ctx);
@@ -302,6 +306,18 @@ export function renamePlayer(
   }
   entry.pseudo = pseudo;
   entry.key = key;
+  commit(state, ctx);
+}
+
+/**
+ * Smash : manette filaire ou sans fil. Vaut pour les prochains tirages ; un
+ * match déjà tiré garde sa console (le GM recompose s'il le faut).
+ */
+export function setController(state: TournamentState, ctx: CoreCtx, playerId: string, controller: ControllerKind): void {
+  const entry = state.roster[playerId];
+  if (!entry) throw httpErr('error_unknown_player', 404);
+  if (ctx.cfg.game !== 'smash') throw httpErr('error_tournament_bad_config: manettes réservées à Smash', 400);
+  entry.controller = controller;
   commit(state, ctx);
 }
 
