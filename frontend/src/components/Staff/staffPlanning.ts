@@ -39,6 +39,8 @@ export interface StaffPlanningEvent {
   event_type: StaffEventType;
   custom_type: string | null;
   note: string | null;
+  /** Evenement programme (Contenus > Evenements) cree depuis le planning (migration 071). */
+  content_event_id?: string | null;
 }
 
 export const EVENT_TYPES: { value: StaffEventType; label: string; color: string }[] = [
@@ -78,6 +80,14 @@ export function toYmd(d: Date): string {
 export function fromYmd(s: string): Date {
   const [y, m, d] = s.split('-').map(Number);
   return new Date(y, m - 1, d);
+}
+
+/** Date + heure locales (navigateur, heure du bar) -> ISO UTC pour la table `events`. */
+export function localDateTimeIso(ymd: string, time: string): string {
+  const d = fromYmd(ymd);
+  const [h, m] = time.split(':').map(Number);
+  d.setHours(h, m || 0, 0, 0);
+  return d.toISOString();
 }
 
 export function addDays(d: Date, n: number): Date {
