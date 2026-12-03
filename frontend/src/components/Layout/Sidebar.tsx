@@ -29,6 +29,8 @@ import {
   BarChart3,
   Landmark,
   Target,
+  CalendarDays,
+  Clock,
   type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
@@ -132,6 +134,15 @@ const SIDEBAR_MENU: SidebarItem[] = [
       { title: 'Ventes', icon: BarChart3, disabled: false, path: '/stats/ventes', pageKey: 'stats/ventes', badgeText: 'NEW' },
       { title: 'Trésorerie', icon: Landmark, disabled: false, path: '/stats/tresorerie', pageKey: 'stats/tresorerie' },
       { title: 'Rentabilité', icon: Target, disabled: false, path: '/stats/rentabilite', pageKey: 'stats/rentabilite' },
+    ],
+  },
+  {
+    kind: 'accordion',
+    title: 'Staff',
+    defaultOpen: false,
+    items: [
+      { title: 'Planning event', icon: CalendarDays, disabled: false, path: '/staff/planning-event', pageKey: 'staff/planning-event', badgeText: 'NEW' },
+      { title: 'Planning staff', icon: Clock, disabled: false, path: '/staff/planning-staff', pageKey: 'staff/planning-staff', badgeText: 'NEW' },
     ],
   },
   {
