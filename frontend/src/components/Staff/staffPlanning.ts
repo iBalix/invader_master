@@ -211,14 +211,14 @@ export interface WeekLayout {
   endMin: number;
 }
 
-/** Grille par défaut 14h - 1h, élargie si un créneau en sort. */
+/** Grille par défaut 14h - 2h (fermeture max du bar), élargie si un créneau en sort. */
 export function computeWeekLayout(
   monday: Date,
   shifts: StaffShift[],
   events: StaffPlanningEvent[],
 ): WeekLayout {
   let startMin = 14 * 60;
-  let endMin = 25 * 60;
+  let endMin = 26 * 60;
 
   const days: WeekDay[] = Array.from({ length: 7 }, (_, i) => {
     const date = addDays(monday, i);
@@ -266,10 +266,11 @@ export function totalHoursByMember(shifts: StaffShift[]): Record<string, number>
   return out;
 }
 
-/** "14 - 15", "23 - 00", "00H - 1H" comme sur le planning papier. */
+/** "14 - 15", "23 - 00", "00H - 1H", "1H - 2H" comme sur le planning papier. */
 export function hourRowLabel(min: number): string {
   const h = Math.floor(min / 60) % 24;
   const n = (h + 1) % 24;
   if (h === 0) return '00H - 1H';
+  if (h < 6) return `${h}H - ${n}H`;
   return `${h} - ${n === 0 ? '00' : n}`;
 }
