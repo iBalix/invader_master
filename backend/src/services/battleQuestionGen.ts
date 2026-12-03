@@ -80,11 +80,11 @@ function sanitizeGenerated(
 
 async function knownCategories(): Promise<string[]> {
   const { data } = await supabaseAdmin.from('battle_questions').select('theme');
-  // catégories par défaut + thèmes déjà en base : une catégorie ajoutée à
-  // DEFAULT_CATEGORIES (ex. Sciences) entre dans le tirage aléatoire même
-  // tant qu'aucune question de ce thème n'existe encore
-  const fromDb = (data ?? []).map((r) => r.theme as string).filter(Boolean);
-  return [...new Set([...DEFAULT_CATEGORIES, ...fromDb])];
+  // seuls les thèmes qui ont déjà des questions sont tirés au hasard : une
+  // catégorie vide (ex. Sciences au départ) n'y entre qu'après une première
+  // génération manuelle depuis la page Battle questions
+  const fromDb = [...new Set((data ?? []).map((r) => r.theme as string).filter(Boolean))];
+  return fromDb.length > 0 ? fromDb : DEFAULT_CATEGORIES;
 }
 
 function pickRandom<T>(arr: T[]): T {
