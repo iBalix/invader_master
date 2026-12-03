@@ -42,6 +42,16 @@ staffPlanningRoutes.use(authMiddleware);
 
 function serverError(res: import('express').Response, label: string, err: unknown) {
   console.error(`[staff] ${label}:`, err);
+  // PGRST205 = table absente du cache de schema, 42P01 = table inconnue :
+  // la migration 070 n'a pas ete appliquee.
+  const code = (err as { code?: string } | null)?.code;
+  if (code === 'PGRST205' || code === '42P01') {
+    res.status(503).json({
+      status: 'error',
+      message: 'Tables du planning absentes : appliquer docs/migration-070-staff-planning.sql dans Supabase',
+    });
+    return;
+  }
   res.status(500).json({ status: 'error', message: 'Erreur serveur' });
 }
 
