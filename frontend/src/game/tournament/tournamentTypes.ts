@@ -133,6 +133,8 @@ export interface TWave {
   grouping: WaveGrouping;
   parallel: number;
   sitOuts: string[];
+  /** points donnés à la main par le GM au joueur sans match (absent des vieux instantanés) */
+  sitOutPoints?: Record<string, number>;
   groups: TWaveGroup[];
 }
 

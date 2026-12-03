@@ -132,6 +132,7 @@ export function buildTournamentPublicState(session: SessionRow): Record<string, 
       grouping: w.grouping,
       parallel: w.parallel,
       sitOuts: w.sitOuts,
+      sitOutPoints: w.sitOutPoints ?? {},
       groups: w.groups.map((g) => ({
         id: g.id,
         wave: g.wave,

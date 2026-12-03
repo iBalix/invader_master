@@ -11,7 +11,7 @@
 import { useState } from 'react';
 import { STATION_NAMES, groupName, groupRankOf, poolMaxFor, pseudoOf } from '../../game/tournament/tournamentClient';
 import { useServerNow } from '../../game/tournament/useTournamentSession';
-import type { ControllerKind, SmashStation, TBracketMatch, TClaim, TWaveGroup, TournamentGmState } from '../../game/tournament/tournamentTypes';
+import type { ControllerKind, SmashStation, TWave, TBracketMatch, TClaim, TWaveGroup, TournamentGmState } from '../../game/tournament/tournamentTypes';
 import { Crown, GameGlyph, Invader, Trophy, invaderTone, mmss, rankClass, rankText } from '../../game/tournament/arcade/kit';
 import { CHECK, HOURGLASS, PixelSprite } from '../../game/tournament/arcade/pixel';
 import { GmAlerts, GmHeader, QrOverlay, type GmAction } from './TournamentGmBody';
@@ -55,6 +55,65 @@ function StandingsCard({ state, title = 'Classement' }: { state: TournamentGmSta
           ))}
         </ol>
       )}
+    </Card>
+  );
+}
+
+/**
+ * Joueur sans match (nombre impair) : le GM peut lui donner des points pour
+ * la salve, de 0 au maximum de poule (3 en Smash). Un second appui sur la
+ * valeur choisie la retire.
+ */
+function SitOutPoints({
+  state, wave, busy, act, readOnly,
+}: {
+  state: TournamentGmState;
+  wave: TWave;
+  busy: boolean;
+  act: GmAction;
+  readOnly: boolean;
+}) {
+  if (wave.kind !== 'pool' || wave.sitOuts.length === 0) return null;
+  const max = poolMaxFor(state.game, state.config.poolMaxPoints);
+  const given = wave.sitOutPoints ?? {};
+  return (
+    <Card
+      tone="amber"
+      title={
+        <span className="flex items-center gap-2">
+          <PixelSprite sprite={HOURGLASS} scale={2} className="text-ia-gold" />
+          Sans match · salve {wave.number}
+        </span>
+      }
+    >
+      <p className="mb-2 text-xs text-ia-soft">Nombre impair : il ne joue pas cette salve et joue la suivante. Tu peux lui donner des points.</p>
+      <ul className="space-y-1.5">
+        {wave.sitOuts.map((id) => {
+          const v = given[id];
+          return (
+            <li key={id} className="ia-px ia-px--deep flex min-h-[48px] flex-wrap items-center gap-3 px-3 py-1.5">
+              <span className="min-w-0 flex-1 truncate font-bold text-ia-ink">{pseudoOf(state, id)}</span>
+              {readOnly || max > 5 ? (
+                <span className="ia-display text-2xl tabular-nums text-ia-gold">{typeof v === 'number' ? `+${v}` : '—'}</span>
+              ) : (
+                <span className="flex shrink-0 gap-1">
+                  {Array.from({ length: max + 1 }, (_, n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void act('sitout-points', { wave: wave.number, playerId: id, points: v === n ? null : n })}
+                      className={`ia-btn ia-pixel h-10 w-10 text-base ${v === n ? 'ia-btn--gold' : 'ia-btn--ghost'}`}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </Card>
   );
 }
@@ -123,7 +182,7 @@ export function WavesGmBody({
 
       {state.phase === 'registration' && <Inscriptions state={state} busy={busy} act={act} actifs={actifs} mk={mk} readOnly={readOnly} />}
       {(state.phase === 'wave' || state.phase === 'barrage') && wave && (
-        <Salve state={state} busy={busy} act={act} waveGroups={wave.groups} sitOuts={wave.sitOuts} mk={mk} readOnly={readOnly} narrow={narrow} />
+        <Salve state={state} busy={busy} act={act} wave={wave} waveGroups={wave.groups} mk={mk} readOnly={readOnly} narrow={narrow} />
       )}
       {state.phase === 'wave_done' && <Suite state={state} busy={busy} act={act} actifs={actifs} mk={mk} readOnly={readOnly} />}
       {state.phase === 'bracket' && <Tableau state={state} busy={busy} act={act} mk={mk} readOnly={readOnly} />}
@@ -324,13 +383,13 @@ function MaxPointsField({
 }
 
 function Salve({
-  state, busy, act, waveGroups, sitOuts, mk, readOnly, narrow,
+  state, busy, act, wave, waveGroups, mk, readOnly, narrow,
 }: {
   state: TournamentGmState;
   busy: boolean;
   act: GmAction;
   waveGroups: TWaveGroup[];
-  sitOuts: string[];
+  wave: TWave;
   mk: boolean;
   readOnly: boolean;
   /** console étroite (téléphone, iPad en portrait) : une seule colonne */
@@ -374,12 +433,7 @@ function Salve({
           ))}
         </div>
       )}
-      {sitOuts.length > 0 && (
-        <p className="flex items-center gap-2 px-1 text-sm text-ia-soft">
-          <PixelSprite sprite={HOURGLASS} scale={2} className="text-ia-muted" />
-          Sans match cette salve : <b className="text-ia-ink">{sitOuts.map((id) => pseudoOf(state, id)).join(', ')}</b>
-        </p>
-      )}
+      <SitOutPoints state={state} wave={wave} busy={busy} act={act} readOnly={readOnly} />
       {!readOnly && (
         <div className="grid gap-2 sm:grid-cols-2">
           <Btn disabled={busy} onClick={() => void act('recompose-wave', { grouping: 'swiss' }, 'Recomposer les groupes pas encore saisis, selon le classement ?')}>
@@ -696,8 +750,11 @@ function Suite({
   mk: boolean;
   readOnly: boolean;
 }) {
+  const lastWave = state.waves[state.waves.length - 1] ?? null;
   return (
     <>
+      {/* la salve vient de finir : on peut encore donner ses points au joueur sans match */}
+      {lastWave?.kind === 'pool' && <SitOutPoints state={state} wave={lastWave} busy={busy} act={act} readOnly={readOnly} />}
       <StandingsCard state={state} />
       {!readOnly && (
         <>
