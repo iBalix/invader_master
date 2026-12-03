@@ -1,6 +1,6 @@
 /**
  * Types et utilitaires partagés par les pages Staff (planning event / staff)
- * et l'export PDF. API : backend/src/routes/staffPlanning.ts. Tables : migration 068.
+ * et l'export PDF. API : backend/src/routes/staffPlanning.ts. Tables : migration 070.
  */
 
 export interface StaffMember {

@@ -10,7 +10,7 @@
  *   - staff/planning-staff : employés et créneaux
  *   - la lecture des événements est ouverte aux deux pages, puisque le planning
  *     staff les rappelle sous chaque jour.
- * Tables : migration 068.
+ * Tables : migration 070.
  */
 
 import { Router } from 'express';
