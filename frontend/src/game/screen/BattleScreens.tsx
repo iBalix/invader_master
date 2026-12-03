@@ -321,6 +321,7 @@ function hachage(s: string): number {
 const CATEGORIES_INTRO = [
   'Cinéma', 'Musique', 'Histoire', 'Géographie', 'Jeux-vidéo', 'Sport',
   'Séries TV', 'Culture Pop', 'Montpellier', 'Célébrités', 'France', 'Actualités',
+  'Sciences',
 ];
 
 // ---------------------------------------------------------------------------

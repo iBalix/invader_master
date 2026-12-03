@@ -22,7 +22,7 @@ export function isBattleDifficulty(v: string): v is BattleDifficulty {
 export const DEFAULT_CATEGORIES = [
   'Actualités', 'Célébrités', 'Cinéma', 'Culture', 'Culture Pop',
   'France', 'Géographie', 'Histoire', 'Jeux-vidéo', 'Mathématiques',
-  'Montpellier', 'Musique', 'Séries TV', 'Sport',
+  'Montpellier', 'Musique', 'Sciences', 'Séries TV', 'Sport',
 ];
 
 export interface BattleQuestionRow {
@@ -80,8 +80,11 @@ function sanitizeGenerated(
 
 async function knownCategories(): Promise<string[]> {
   const { data } = await supabaseAdmin.from('battle_questions').select('theme');
-  const fromDb = [...new Set((data ?? []).map((r) => r.theme as string).filter(Boolean))];
-  return fromDb.length > 0 ? fromDb : DEFAULT_CATEGORIES;
+  // catégories par défaut + thèmes déjà en base : une catégorie ajoutée à
+  // DEFAULT_CATEGORIES (ex. Sciences) entre dans le tirage aléatoire même
+  // tant qu'aucune question de ce thème n'existe encore
+  const fromDb = (data ?? []).map((r) => r.theme as string).filter(Boolean);
+  return [...new Set([...DEFAULT_CATEGORIES, ...fromDb])];
 }
 
 function pickRandom<T>(arr: T[]): T {
