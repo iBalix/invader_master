@@ -41,6 +41,9 @@ export interface StaffPlanningEvent {
   note: string | null;
   /** Evenement programme (Contenus > Evenements) cree depuis le planning (migration 071). */
   content_event_id?: string | null;
+  /** Animateur place via Evenement > Events à animer (migration 072). */
+  animator_id?: string | null;
+  animator_name?: string | null;
 }
 
 export const EVENT_TYPES: { value: StaffEventType; label: string; color: string }[] = [

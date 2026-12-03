@@ -22,6 +22,7 @@ import {
   Target,
   CalendarDays,
   Clock,
+  Mic,
   type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
@@ -53,6 +54,7 @@ const EVENEMENTS: DashCard[] = [
   { title: 'Battle Royal', icon: Swords, path: '/evenements/battle-questions', description: 'Questions pour les battles', pageKey: 'evenements/battle-questions' },
   { title: 'Battle live', icon: Swords, badge: 'V2', path: '/evenements/battle-live', description: 'Lancer et piloter une battle royale en direct', pageKey: 'evenements/battle-live' },
   { title: "Gestionnaire d'événements", icon: Trophy, badge: 'NEW', path: '/evenements/gestionnaire', description: 'Échecs, Mario Kart, Smash Bros', pageKey: 'evenements/gestionnaire' },
+  { title: 'Events à animer', icon: Mic, badge: 'NEW', path: '/evenements/animations', description: 'Les animateurs se placent sur les events à venir', pageKey: 'evenements/animations' },
 ];
 
 const TABLES_TACTILES: DashCard[] = [

@@ -297,6 +297,7 @@ export default function StaffPlanningStaffPage() {
                 {day.events.map((ev) => (
                   <div key={ev.id} title={`${eventTypeLabel(ev)}${ev.note ? ` - ${ev.note}` : ''}`}>
                     {ev.name} {formatHour(ev.start_time)}
+                    {ev.animator_name && <div className="text-[10px] text-amber-200">Animé par {ev.animator_name}</div>}
                     {ev.note && <div className="text-[10px] text-gray-300">{ev.note}</div>}
                   </div>
                 ))}
