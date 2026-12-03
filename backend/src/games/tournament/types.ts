@@ -300,6 +300,12 @@ export interface WaveRound {
   parallel: number;
   /** Smash en nombre impair : un joueur ne joue pas cette salve */
   sitOuts: string[];
+  /**
+   * Points de poule donnés à la main par le GM à un joueur sans match (0 à
+   * poolMaxPoints). Comptent au classement, sans victoire ni match joué.
+   * Absent = rien donné.
+   */
+  sitOutPoints?: Record<string, number>;
   groups: WaveGroup[];
 }
 

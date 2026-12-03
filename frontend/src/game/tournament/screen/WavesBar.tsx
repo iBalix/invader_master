@@ -148,7 +148,7 @@ function Salve({ state }: { state: TournamentPublicState }) {
         {wave && wave.sitOuts.length > 0 && (
           <p className="mt-4 flex shrink-0 items-center gap-4 text-2xl text-ia-soft">
             <PixelSprite sprite={HOURGLASS} scale={3} className="text-ia-muted" />
-            Ne joue pas : <span className="font-black text-white">{wave.sitOuts.map((id) => pseudoOf(state, id)).join(', ')}</span>
+            Ne joue pas : <span className="font-black text-white">{wave.sitOuts.map((id) => pseudoOf(state, id) + (typeof wave.sitOutPoints?.[id] === 'number' ? ` (+${wave.sitOutPoints[id]})` : '')).join(', ')}</span>
           </p>
         )}
         {state.phase === 'wave_done' && leader && (

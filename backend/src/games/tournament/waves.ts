@@ -539,6 +539,38 @@ export function recomposeWave(state: TournamentState, ctx: WaveCtx, grouping?: W
   pushFeed(state, ctx, 'Groupes recomposés');
 }
 
+/**
+ * Points de la salve pour un joueur qui ne l'a pas jouée (nombre impair),
+ * saisis par le GM, de 0 au maximum de poule. `points` null : on les retire.
+ * Possible sur n'importe quelle salve de poule tant que la phase finale n'a
+ * pas commencé (on peut corriger après coup).
+ */
+export function setSitOutPoints(
+  state: TournamentState,
+  ctx: WaveCtx,
+  waveNumber: number,
+  playerId: string,
+  points: number | null,
+): void {
+  if (ctx.cfg.format !== 'waves') throw httpErr('error_tournament_bad_config: pas un tournoi en salves', 400);
+  if (state.bracket || state.phase === 'bracket' || state.phase === 'final') throw httpErr('error_tournament_bracket_started', 409);
+  const wave = state.waves.find((w) => w.kind === 'pool' && w.number === waveNumber);
+  if (!wave || !wave.sitOuts.includes(playerId)) throw httpErr('error_tournament_not_sitting_out', 404);
+  const next = { ...(wave.sitOutPoints ?? {}) };
+  if (points === null) {
+    delete next[playerId];
+  } else {
+    if (!Number.isInteger(points) || points < 0 || points > poolMaxOf(ctx.cfg)) throw httpErr('error_tournament_bad_points', 400);
+    next[playerId] = points;
+  }
+  wave.sitOutPoints = next;
+  pushFeed(
+    state,
+    ctx,
+    points === null ? `${pseudo(state, playerId)} : points de la salve ${waveNumber} retirés` : `${pseudo(state, playerId)} reçoit ${points} pt${points > 1 ? 's' : ''} (salve ${waveNumber}, sans match)`,
+  );
+}
+
 /** un départ retire le joueur des groupes pas encore scorés. Le GM recompose ensuite. */
 export function detachLeaver(state: TournamentState, playerId: string): void {
   const wave = openWave(state);
@@ -564,6 +596,7 @@ export function canPurgeWavePlayer(state: TournamentState): boolean {
 export function purgeWavePlayer(state: TournamentState, playerId: string): void {
   for (const wave of state.waves ?? []) {
     wave.sitOuts = wave.sitOuts.filter((id) => id !== playerId);
+    if (wave.sitOutPoints) delete wave.sitOutPoints[playerId];
     for (const g of wave.groups) {
       const had = g.playerIds.includes(playerId);
       g.playerIds = g.playerIds.filter((id) => id !== playerId);
@@ -956,6 +989,13 @@ export function computeWaveStandings(state: TournamentState): StandingRow[] {
         else if (first) row.draws += 1;
         else row.losses += 1;
       });
+    }
+    // joueur sans match : les points donnés par le GM, rien d'autre
+    if (wave.kind === 'pool') {
+      for (const [id, pts] of Object.entries(wave.sitOutPoints ?? {})) {
+        const row = rows.get(id);
+        if (row && wave.sitOuts.includes(id)) row.points += pts;
+      }
     }
   }
   for (const [id, list] of Object.entries(state.adjustments)) {

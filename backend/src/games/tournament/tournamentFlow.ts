@@ -41,6 +41,7 @@ import {
   recomposeWave,
   scoreBracket,
   scoreGroup,
+  setSitOutPoints,
   submitBracketClaim,
   submitGroupClaim,
   startBarrage,
@@ -373,6 +374,10 @@ export interface TournamentActionParams {
   loserGames?: number;
   /** Smash : 'wired' ou 'wireless' */
   controller?: string;
+  /** sitout-points : numéro de la salve de poule */
+  wave?: number;
+  /** sitout-points : 0 au maximum de poule, null pour retirer */
+  points?: number | null;
 }
 
 const GM_RESULTS = new Set(['a', 'b', 'draw', 'forfeit_a', 'forfeit_b', 'cancelled', 'bye', 'reset']);
@@ -487,6 +492,11 @@ export async function tournamentGmAction(
           scores: params.scores,
         });
         break;
+      case 'sitout-points': {
+        const raw = params.points;
+        setSitOutPoints(st, ctx, Number(params.wave), String(params.playerId ?? ''), raw === null || raw === undefined ? null : Number(raw));
+        break;
+      }
       case 'recompose-wave':
         recomposeWave(st, ctx, waveGrouping(params.grouping));
         break;
