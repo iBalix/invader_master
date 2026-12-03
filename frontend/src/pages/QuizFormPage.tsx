@@ -22,8 +22,9 @@ const EMPTY_QUIZ: QuizForm = {
   name: '',
   theme: '',
   background_music_url: null,
-  pause_promotional_text: '',
-  end_winner_text: '',
+  // Pre-remplis a la creation d'un quiz / blindtest (modifiables avant d'enregistrer)
+  pause_promotional_text: 'Les 3 premiers du classement bénéficient de -10% sur leur boisson pendant la pause !',
+  end_winner_text: 'Félicitations à #winner# qui remporte des cadeaux 🎁',
   end_text_final: '',
   published: true,
   do_not_delete: false,
