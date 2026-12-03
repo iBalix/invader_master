@@ -22,6 +22,21 @@ export default function UserManagementPage() {
   const [modalMode, setModalMode] = useState<'create' | 'edit'>('create');
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
+  // Position ecran du menu ⋮ : rendu en `fixed` pour ne pas etre coupe par
+  // l'overflow-hidden du tableau (dernieres lignes). S'ouvre vers le haut s'il
+  // n'y a pas la place en dessous.
+  const [dropdownPos, setDropdownPos] = useState<{ top?: number; bottom?: number; right: number }>({ right: 0 });
+
+  useEffect(() => {
+    if (!openDropdown) return;
+    const close = () => setOpenDropdown(null);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => {
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+    };
+  }, [openDropdown]);
   const [formEmail, setFormEmail] = useState('');
   const [formPassword, setFormPassword] = useState('');
   const [formRole, setFormRole] = useState<Role>('salarie');
@@ -155,13 +170,32 @@ export default function UserManagementPage() {
                 <td className="px-6 py-4 text-right relative">
                   <button
                     type="button"
-                    onClick={() => setOpenDropdown(openDropdown === user.id ? null : user.id)}
+                    onClick={(e) => {
+                      if (openDropdown === user.id) {
+                        setOpenDropdown(null);
+                        return;
+                      }
+                      const r = e.currentTarget.getBoundingClientRect();
+                      const right = window.innerWidth - r.right;
+                      const MENU_H = 140;
+                      setDropdownPos(
+                        window.innerHeight - r.bottom < MENU_H + 8
+                          ? { bottom: window.innerHeight - r.top + 4, right }
+                          : { top: r.bottom + 4, right },
+                      );
+                      setOpenDropdown(user.id);
+                    }}
                     className="p-2 rounded hover:bg-gray-200"
                   >
                     <MoreVertical className="w-4 h-4" />
                   </button>
                   {openDropdown === user.id && (
-                    <div className="absolute right-6 mt-1 py-1 w-52 bg-white rounded-lg shadow-lg border border-gray-200 z-10">
+                    <>
+                    <div className="fixed inset-0 z-40" onClick={() => setOpenDropdown(null)} />
+                    <div
+                      className="fixed py-1 w-52 bg-white rounded-lg shadow-lg border border-gray-200 z-50 text-left"
+                      style={dropdownPos}
+                    >
                       <button
                         type="button"
                         onClick={() => openEdit(user)}
@@ -187,6 +221,7 @@ export default function UserManagementPage() {
                         Supprimer
                       </button>
                     </div>
+                    </>
                   )}
                 </td>
               </tr>
