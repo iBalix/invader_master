@@ -63,6 +63,11 @@ function trimOrNull(v: unknown): string | null {
   return t === '' ? null : t;
 }
 
+function isoOrNull(v: unknown): string | null {
+  if (typeof v !== 'string' || Number.isNaN(Date.parse(v))) return null;
+  return new Date(v).toISOString();
+}
+
 function hhmm(v: unknown): string | null {
   return typeof v === 'string' && TIME_RE.test(v) ? v.slice(0, 5) : null;
 }
@@ -320,6 +325,18 @@ staffPlanningRoutes.put('/events/:id', requirePageAccess(PAGE_EVENT), async (req
       .select()
       .single();
     if (error) throw error;
+
+    // Evenement deja publie dans Contenus > Evenements : on garde le nom et la
+    // date alignes. starts_at est calcule par le navigateur (heure de Paris),
+    // le serveur tournant en UTC.
+    const startsAt = isoOrNull(req.body?.starts_at);
+    if (data?.content_event_id && startsAt) {
+      const { error: syncError } = await supabaseAdmin
+        .from('events')
+        .update({ name: data.name, date: startsAt })
+        .eq('id', data.content_event_id);
+      if (syncError) console.error('[staff] event content sync:', syncError);
+    }
     res.json({ status: 'success', data });
   } catch (err) {
     serverError(res, 'event update', err);
@@ -328,10 +345,92 @@ staffPlanningRoutes.put('/events/:id', requirePageAccess(PAGE_EVENT), async (req
 
 staffPlanningRoutes.delete('/events/:id', requirePageAccess(PAGE_EVENT), async (req, res) => {
   try {
+    // ?with_content=1 : supprime aussi l'evenement programme publie depuis le planning.
+    if (req.query.with_content === '1') {
+      const { data: row } = await supabaseAdmin
+        .from('staff_planning_events')
+        .select('*')
+        .eq('id', req.params.id)
+        .maybeSingle();
+      const contentId = (row as { content_event_id?: string | null } | null)?.content_event_id;
+      if (contentId) {
+        const { error: delError } = await supabaseAdmin.from('events').delete().eq('id', contentId);
+        if (delError) throw delError;
+      }
+    }
     const { error } = await supabaseAdmin.from('staff_planning_events').delete().eq('id', req.params.id);
     if (error) throw error;
     res.json({ status: 'success' });
   } catch (err) {
     serverError(res, 'event delete', err);
+  }
+});
+
+// ─── Publication dans Contenus > Évènements ──────────────────────────────────
+
+/** Icone de la table `events` (cf. ICON_OPTIONS de components/Events/EventModal). */
+const CONTENT_ICON_BY_TYPE: Record<string, string | null> = {
+  blindtest: 'Jeu',
+  quizz: 'Jeu',
+  battle_royal: 'Jeu',
+  privatisation: null,
+  tournoi_mario_kart: 'Tournoi',
+  tournoi_smash_bros: 'Tournoi',
+  tournoi_echecs: 'Tournoi',
+  autre: null,
+};
+
+/**
+ * Ajoute un evenement du planning aux evenements programmes (table `events`,
+ * page Contenus > Evenements, projecteur et tables tactiles).
+ * Body : { description, active, starts_at (ISO) }.
+ */
+staffPlanningRoutes.post('/events/:id/publish', requirePageAccess(PAGE_EVENT), async (req, res) => {
+  try {
+    const startsAt = isoOrNull(req.body?.starts_at);
+    if (!startsAt) {
+      res.status(400).json({ status: 'error', message: 'Date de début invalide' });
+      return;
+    }
+    const { data: ev, error: evError } = await supabaseAdmin
+      .from('staff_planning_events')
+      .select('*')
+      .eq('id', req.params.id)
+      .maybeSingle();
+    if (evError) throw evError;
+    if (!ev) {
+      res.status(404).json({ status: 'error', message: 'Événement introuvable' });
+      return;
+    }
+    if (ev.content_event_id) {
+      res.status(409).json({ status: 'error', message: 'Événement déjà ajouté aux évènements programmés' });
+      return;
+    }
+
+    const { data: content, error: insError } = await supabaseAdmin
+      .from('events')
+      .insert({
+        name: ev.name,
+        description: trimOrNull(req.body?.description) ?? '',
+        date: startsAt,
+        icon: CONTENT_ICON_BY_TYPE[ev.event_type as string] ?? null,
+        active: req.body?.active === undefined ? true : Boolean(req.body.active),
+      })
+      .select()
+      .single();
+    if (insError) throw insError;
+
+    // Lien (migration 071). Colonne absente : la publication reste valable.
+    const { data: linked, error: linkError } = await supabaseAdmin
+      .from('staff_planning_events')
+      .update({ content_event_id: content.id, updated_at: new Date().toISOString() })
+      .eq('id', ev.id)
+      .select()
+      .single();
+    if (linkError) console.error('[staff] event content link (migration 071 appliquee ?):', linkError);
+
+    res.status(201).json({ status: 'success', data: { event: linked ?? ev, content_event: content } });
+  } catch (err) {
+    serverError(res, 'event publish', err);
   }
 });

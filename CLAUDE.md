@@ -33,7 +33,10 @@ s'affiche dans le bar :
   des événements du bar et planning hebdomadaire des employés (créneaux colorés,
   total d'heures, export PDF via `jspdf`). Tables `staff_members`,
   `staff_shifts`, `staff_planning_events` (migration 070), API `/api/staff/*`
-  gardée par `requirePageAccess` sur les deux clés de page.
+  gardée par `requirePageAccess` sur les deux clés de page. Un event du
+  planning peut être publié dans `events` (Contenus > Évènements) via
+  `POST /api/staff/events/:id/publish` ; le lien `content_event_id`
+  (migration 071) recale nom et date de l'évènement programmé.
 - **Gestion du bar** (incidents, étiquettes machines, agent Windows poste comptoir)
 - **Utilisateurs** internes (admin / salarie / externe)
 
