@@ -444,6 +444,9 @@ export const ANIMATION_QUOTAS: Record<string, number> = {
   quizz: 2,
 };
 
+/** Seuls ces types d'events sont proposes aux animateurs. */
+const ANIMATION_TYPES = Object.keys(ANIMATION_QUOTAS);
+
 const QUOTA_LABEL: Record<string, string> = { blindtest: 'blindtests', quizz: 'quizz' };
 
 type EventRow = Record<string, unknown> & { animator_id?: string | null };
@@ -502,16 +505,21 @@ async function loadEvent(id: string) {
 }
 
 /** Evenements a venir, avec l'animateur place. */
-staffPlanningRoutes.get('/animations', requirePageAccess(PAGE_ANIMATIONS), async (_req, res) => {
+staffPlanningRoutes.get('/animations', requirePageAccess(PAGE_ANIMATIONS), async (req, res) => {
   try {
     const { data, error } = await supabaseAdmin
       .from('staff_planning_events')
       .select('*')
+      .in('event_type', ANIMATION_TYPES)
       .gte('event_date', todayParis())
       .order('event_date', { ascending: true })
       .order('start_time', { ascending: true });
     if (error) throw error;
-    res.json({ status: 'success', items: await withAnimatorNames(data ?? []), quotas: ANIMATION_QUOTAS });
+    // La note du planning est interne (ex. « potentielle priva ») : jamais
+    // envoyee aux animateurs externes.
+    const internal = req.user!.role !== 'externe';
+    const rows = (data ?? []).map((r) => (internal ? r : { ...r, note: null }));
+    res.json({ status: 'success', items: await withAnimatorNames(rows), quotas: ANIMATION_QUOTAS });
   } catch (err) {
     serverError(res, 'animations list', err);
   }
@@ -524,6 +532,10 @@ staffPlanningRoutes.post('/animations/:id/assign', requirePageAccess(PAGE_ANIMAT
     const ev = await loadEvent(req.params.id);
     if (!ev) {
       res.status(404).json({ status: 'error', message: 'Événement introuvable' });
+      return;
+    }
+    if (!ANIMATION_TYPES.includes(ev.event_type)) {
+      res.status(400).json({ status: 'error', message: 'Seuls les blindtests et les quizz sont ouverts aux animateurs' });
       return;
     }
     if (ev.event_date < todayParis()) {

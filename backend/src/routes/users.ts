@@ -35,7 +35,13 @@ userRoutes.get('/', async (_req, res) => {
 
 userRoutes.post('/', async (req, res) => {
   try {
-    const { email, password, role } = req.body as { email?: string; password?: string; role?: Role };
+    const { email, password, role, display_name } = req.body as {
+      email?: string;
+      password?: string;
+      role?: Role;
+      display_name?: string | null;
+    };
+    const displayName = typeof display_name === 'string' && display_name.trim() ? display_name.trim() : null;
     if (!email || !password || !role) {
       res.status(400).json({
         status: 'error',
@@ -46,6 +52,11 @@ userRoutes.post('/', async (req, res) => {
     const validRoles: Role[] = ['admin', 'salarie', 'externe'];
     if (!validRoles.includes(role)) {
       res.status(400).json({ status: 'error', message: 'role invalide' });
+      return;
+    }
+    // Les externes (animateurs) sont affiches par leur prenom (Events a animer).
+    if (role === 'externe' && !displayName) {
+      res.status(400).json({ status: 'error', message: 'Prénom requis pour un compte externe' });
       return;
     }
 
@@ -76,6 +87,7 @@ userRoutes.post('/', async (req, res) => {
       id: authData.user.id,
       email: normalizedEmail,
       role,
+      display_name: displayName,
     });
 
     if (profileError) {
@@ -91,6 +103,7 @@ userRoutes.post('/', async (req, res) => {
         id: authData.user.id,
         email: normalizedEmail,
         role,
+        display_name: displayName,
       },
     });
   } catch (err) {
@@ -102,7 +115,7 @@ userRoutes.post('/', async (req, res) => {
 userRoutes.put('/:id', async (req, res) => {
   try {
     const { id } = req.params;
-    const { role } = req.body as { role?: Role };
+    const { role, display_name } = req.body as { role?: Role; display_name?: string | null };
     if (!role) {
       res.status(400).json({ status: 'error', message: 'role requis' });
       return;
@@ -113,11 +126,20 @@ userRoutes.put('/:id', async (req, res) => {
       return;
     }
 
+    const update: Record<string, unknown> = { role, updated_at: new Date().toISOString() };
+    if (display_name !== undefined) {
+      update.display_name = typeof display_name === 'string' && display_name.trim() ? display_name.trim() : null;
+    }
+    if (role === 'externe' && display_name !== undefined && !update.display_name) {
+      res.status(400).json({ status: 'error', message: 'Prénom requis pour un compte externe' });
+      return;
+    }
+
     const { data, error } = await supabaseAdmin
       .from('profiles')
-      .update({ role, updated_at: new Date().toISOString() })
+      .update(update)
       .eq('id', id)
-      .select('id, email, role, updated_at')
+      .select('id, email, role, display_name, updated_at')
       .single();
 
     if (error) {
@@ -134,6 +156,27 @@ userRoutes.put('/:id', async (req, res) => {
     res.json({ status: 'success', user: data });
   } catch (err) {
     console.error('Update user error:', err);
+    res.status(500).json({ status: 'error', message: 'Erreur serveur' });
+  }
+});
+
+/** Admin : definir un nouveau mot de passe pour un compte. */
+userRoutes.put('/:id/password', async (req, res) => {
+  try {
+    const { password } = req.body as { password?: string };
+    if (typeof password !== 'string' || password.length < 6) {
+      res.status(400).json({ status: 'error', message: 'Le mot de passe doit faire au moins 6 caractères' });
+      return;
+    }
+    const { error } = await supabaseAdmin.auth.admin.updateUserById(req.params.id, { password });
+    if (error) {
+      console.error('Update password error:', error);
+      res.status(400).json({ status: 'error', message: error.message });
+      return;
+    }
+    res.json({ status: 'success', message: 'Mot de passe modifié' });
+  } catch (err) {
+    console.error('Update password error:', err);
     res.status(500).json({ status: 'error', message: 'Erreur serveur' });
   }
 });

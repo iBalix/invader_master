@@ -40,8 +40,10 @@ s'affiche dans le bar :
   Page **Events à animer** (`/evenements/animations`, clé
   `evenements/animations`, à cocher pour les animateurs externes) : un
   animateur par event (`animator_id`, migration 072), premier arrivé premier
-  servi, quota 2 blindtests + 2 quizz par personne et par mois
-  (`ANIMATION_QUOTAS`) ; l'admin retire / remplace sans quota.
+  servi, seuls les blindtests et quizz y figurent, quota 2 + 2 par personne
+  et par mois (`ANIMATION_QUOTAS`), note interne masquée au rôle externe ;
+  l'admin retire / remplace sans quota. Les animateurs sont nommés par
+  `profiles.display_name` (« Prénom », obligatoire pour un compte externe).
 - **Gestion du bar** (incidents, étiquettes machines, agent Windows poste comptoir)
 - **Utilisateurs** internes (admin / salarie / externe)
 
