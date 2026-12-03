@@ -1,4 +1,4 @@
--- Migration 068 : Staff — planning des événements et planning du personnel
+-- Migration 070 : Staff — planning des événements et planning du personnel
 --
 -- CONTEXTE :
 --   Nouvelle rubrique « Staff » du back-office (Sidebar > Staff) :

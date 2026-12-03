@@ -6,7 +6,7 @@
  * - Clic dans la colonne d'un jour : nouveau créneau à cette heure.
  * - Clic sur un créneau : modification / suppression.
  * - Les événements viennent du Planning event (/api/staff/events).
- * API : backend/src/routes/staffPlanning.ts. Tables : migration 068.
+ * API : backend/src/routes/staffPlanning.ts. Tables : migration 070.
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
