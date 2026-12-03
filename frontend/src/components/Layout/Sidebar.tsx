@@ -31,6 +31,7 @@ import {
   Target,
   CalendarDays,
   Clock,
+  Mic,
   type LucideIcon,
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
@@ -106,6 +107,7 @@ const SIDEBAR_MENU: SidebarItem[] = [
       { title: 'Battle Royal', icon: Swords, disabled: false, path: '/evenements/battle-questions', pageKey: 'evenements/battle-questions' },
       { title: 'Battle live', icon: Radio, disabled: false, path: '/evenements/battle-live', pageKey: 'evenements/battle-live', badgeText: 'V2' },
       { title: "Gestionnaire d'événements", icon: Trophy, disabled: false, path: '/evenements/gestionnaire', pageKey: 'evenements/gestionnaire', badgeText: 'NEW' },
+      { title: 'Events à animer', icon: Mic, disabled: false, path: '/evenements/animations', pageKey: 'evenements/animations', badgeText: 'NEW' },
     ],
   },
   {

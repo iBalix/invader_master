@@ -224,7 +224,10 @@ export default function StaffPlanningEventPage() {
                           <Megaphone className="w-3 h-3 inline-block mr-1 -mt-0.5" aria-label="Dans les évènements programmés" />
                         )}
                         <span className="font-semibold">{formatHour(ev.start_time)}</span> {ev.name}
-                        <span className="block opacity-80 truncate">{eventTypeLabel(ev)}</span>
+                        <span className="block opacity-80 truncate">
+                          {eventTypeLabel(ev)}
+                          {ev.animator_name ? ` · ${ev.animator_name}` : ''}
+                        </span>
                       </button>
                     );
                   })}

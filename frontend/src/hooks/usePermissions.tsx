@@ -27,6 +27,8 @@ export const ALL_PAGES: PageDef[] = [
   { key: 'evenements/quiz-live', label: 'Quiz live (console GM)' },
   { key: 'evenements/battle-live', label: 'Battle live (console GM)' },
   { key: 'evenements/gestionnaire', label: "Gestionnaire d'événements (console GM)" },
+  // Animateurs (souvent role externe) : liste des events a venir + s'assigner (migration 072).
+  { key: 'evenements/animations', label: 'Events à animer (animateurs)' },
   { key: 'utilitaires/import-finances', label: 'Import finances' },
   { key: 'utilitaires/comptabilite', label: 'Comptabilite' },
   // Miroir de ALL_PAGE_KEYS (backend/src/routes/rolePermissions.ts). Le backend

@@ -37,6 +37,11 @@ s'affiche dans le bar :
   planning peut être publié dans `events` (Contenus > Évènements) via
   `POST /api/staff/events/:id/publish` ; le lien `content_event_id`
   (migration 071) recale nom et date de l'évènement programmé.
+  Page **Events à animer** (`/evenements/animations`, clé
+  `evenements/animations`, à cocher pour les animateurs externes) : un
+  animateur par event (`animator_id`, migration 072), premier arrivé premier
+  servi, quota 2 blindtests + 2 quizz par personne et par mois
+  (`ANIMATION_QUOTAS`) ; l'admin retire / remplace sans quota.
 - **Gestion du bar** (incidents, étiquettes machines, agent Windows poste comptoir)
 - **Utilisateurs** internes (admin / salarie / externe)
 

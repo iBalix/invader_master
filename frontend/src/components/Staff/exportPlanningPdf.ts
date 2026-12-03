@@ -133,7 +133,7 @@ export function exportPlanningPdf(
     doc.setTextColor(0, 0, 0);
     doc.setFontSize(6.5);
     const notes = day.events
-      .map((ev) => ev.note ?? '')
+      .map((ev) => [ev.animator_name ? `Animé par ${ev.animator_name}` : '', ev.note ?? ''].filter(Boolean).join(', '))
       .filter(Boolean)
       .join(' / ');
     if (notes) {

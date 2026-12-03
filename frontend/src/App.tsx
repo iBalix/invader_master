@@ -32,6 +32,7 @@ import StatsSalesPage from './pages/Stats/StatsSalesPage';
 import StatsTreasuryPage from './pages/Stats/StatsTreasuryPage';
 import StatsProfitabilityPage from './pages/Stats/StatsProfitabilityPage';
 import StaffPlanningEventPage from './pages/Staff/StaffPlanningEventPage';
+import EventAnimationsPage from './pages/EventAnimationsPage';
 import StaffPlanningStaffPage from './pages/Staff/StaffPlanningStaffPage';
 import TablesApp from './tables/TablesApp';
 import PlayerApp from './game/player/PlayerApp';
@@ -111,6 +112,7 @@ export default function App() {
                     <Route path="evenements/battle-questions" element={<BattleQuestionsPage />} />
                     <Route path="tables-tactiles/coupons" element={<CouponsPage />} />
                     <Route path="tables-tactiles/orders" element={<OrdersPage />} />
+                    <Route path="evenements/animations" element={<EventAnimationsPage />} />
                     <Route path="staff/planning-event" element={<StaffPlanningEventPage />} />
                     <Route path="staff/planning-staff" element={<StaffPlanningStaffPage />} />
                     <Route path="users" element={<UserManagementPage />} />

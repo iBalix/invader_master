@@ -16,12 +16,13 @@
 import { Router } from 'express';
 import { supabaseAdmin } from '../config/supabase.js';
 import { authMiddleware } from '../middleware/auth.js';
-import { requirePageAccess } from '../middleware/rbac.js';
+import { requirePageAccess, requireRole } from '../middleware/rbac.js';
 
 export const staffPlanningRoutes = Router();
 
 const PAGE_EVENT = 'staff/planning-event';
 const PAGE_STAFF = 'staff/planning-staff';
+const PAGE_ANIMATIONS = 'evenements/animations';
 
 export const STAFF_EVENT_TYPES = [
   'blindtest',
@@ -276,7 +277,7 @@ staffPlanningRoutes.get('/events', requirePageAccess(PAGE_EVENT, PAGE_STAFF), as
     if (range.to) q = q.lte('event_date', range.to);
     const { data, error } = await q;
     if (error) throw error;
-    res.json({ status: 'success', items: data ?? [] });
+    res.json({ status: 'success', items: await withAnimatorNames(data ?? []) });
   } catch (err) {
     serverError(res, 'events list', err);
   }
@@ -432,5 +433,211 @@ staffPlanningRoutes.post('/events/:id/publish', requirePageAccess(PAGE_EVENT), a
     res.status(201).json({ status: 'success', data: { event: linked ?? ev, content_event: content } });
   } catch (err) {
     serverError(res, 'event publish', err);
+  }
+});
+
+// ─── Animateurs (Evenement > Events à animer) ────────────────────────────────
+
+/** Nombre max d'events d'un type qu'un animateur peut prendre par mois (mois de l'event). */
+export const ANIMATION_QUOTAS: Record<string, number> = {
+  blindtest: 2,
+  quizz: 2,
+};
+
+const QUOTA_LABEL: Record<string, string> = { blindtest: 'blindtests', quizz: 'quizz' };
+
+type EventRow = Record<string, unknown> & { animator_id?: string | null };
+
+function profileName(p: { display_name?: string | null; email?: string | null }): string {
+  return p.display_name?.trim() || (p.email ? p.email.split('@')[0] : 'Animateur');
+}
+
+/** Ajoute animator_name aux lignes (une requete profiles, pas de jointure PostgREST). */
+async function withAnimatorNames<T extends EventRow>(rows: T[]): Promise<(T & { animator_name: string | null })[]> {
+  const ids = [...new Set(rows.map((r) => r.animator_id).filter((v): v is string => !!v))];
+  const names = new Map<string, string>();
+  if (ids.length > 0) {
+    const { data, error } = await supabaseAdmin.from('profiles').select('id, email, display_name').in('id', ids);
+    if (error) throw error;
+    for (const p of data ?? []) names.set(p.id as string, profileName(p));
+  }
+  return rows.map((r) => ({ ...r, animator_name: r.animator_id ? names.get(r.animator_id) ?? null : null }));
+}
+
+/** Date du jour à Lyon (le serveur tourne en UTC). */
+function todayParis(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+}
+
+function monthBounds(ymd: string): { from: string; to: string } {
+  const [y, m] = ymd.split('-').map(Number);
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const mm = String(m).padStart(2, '0');
+  return { from: `${y}-${mm}-01`, to: `${y}-${mm}-${String(last).padStart(2, '0')}` };
+}
+
+/** Message d'erreur si `userId` a deja atteint son quota pour le type et le mois de l'event, sinon null. */
+async function quotaError(userId: string, ev: { event_type: string; event_date: string }): Promise<string | null> {
+  const max = ANIMATION_QUOTAS[ev.event_type];
+  if (max === undefined) return null;
+  const { from, to } = monthBounds(ev.event_date);
+  const { count, error } = await supabaseAdmin
+    .from('staff_planning_events')
+    .select('id', { count: 'exact', head: true })
+    .eq('animator_id', userId)
+    .eq('event_type', ev.event_type)
+    .gte('event_date', from)
+    .lte('event_date', to);
+  if (error) throw error;
+  if ((count ?? 0) >= max) {
+    return `Limite atteinte : ${max} ${QUOTA_LABEL[ev.event_type] ?? ev.event_type} par mois maximum`;
+  }
+  return null;
+}
+
+async function loadEvent(id: string) {
+  const { data, error } = await supabaseAdmin.from('staff_planning_events').select('*').eq('id', id).maybeSingle();
+  if (error) throw error;
+  return data as (EventRow & { id: string; event_type: string; event_date: string }) | null;
+}
+
+/** Evenements a venir, avec l'animateur place. */
+staffPlanningRoutes.get('/animations', requirePageAccess(PAGE_ANIMATIONS), async (_req, res) => {
+  try {
+    const { data, error } = await supabaseAdmin
+      .from('staff_planning_events')
+      .select('*')
+      .gte('event_date', todayParis())
+      .order('event_date', { ascending: true })
+      .order('start_time', { ascending: true });
+    if (error) throw error;
+    res.json({ status: 'success', items: await withAnimatorNames(data ?? []), quotas: ANIMATION_QUOTAS });
+  } catch (err) {
+    serverError(res, 'animations list', err);
+  }
+});
+
+/** S'assigner : premier arrive premier servi, dans la limite du quota mensuel. */
+staffPlanningRoutes.post('/animations/:id/assign', requirePageAccess(PAGE_ANIMATIONS), async (req, res) => {
+  try {
+    const userId = req.user!.id;
+    const ev = await loadEvent(req.params.id);
+    if (!ev) {
+      res.status(404).json({ status: 'error', message: 'Événement introuvable' });
+      return;
+    }
+    if (ev.event_date < todayParis()) {
+      res.status(400).json({ status: 'error', message: 'Cet événement est passé' });
+      return;
+    }
+    if (ev.animator_id) {
+      res.status(409).json({
+        status: 'error',
+        message: ev.animator_id === userId ? 'Vous êtes déjà sur cet événement' : 'Un animateur est déjà placé sur cet événement',
+      });
+      return;
+    }
+    const quota = await quotaError(userId, ev);
+    if (quota) {
+      res.status(409).json({ status: 'error', message: quota });
+      return;
+    }
+    // Mise a jour conditionnelle : si deux animateurs cliquent en meme temps,
+    // seul le premier trouve la place encore libre.
+    const { data, error } = await supabaseAdmin
+      .from('staff_planning_events')
+      .update({ animator_id: userId, animator_assigned_at: new Date().toISOString() })
+      .eq('id', ev.id)
+      .is('animator_id', null)
+      .select();
+    if (error) throw error;
+    if (!data || data.length === 0) {
+      res.status(409).json({ status: 'error', message: 'Trop tard, un autre animateur vient de prendre la place' });
+      return;
+    }
+    const [row] = await withAnimatorNames(data);
+    res.json({ status: 'success', data: row });
+  } catch (err) {
+    serverError(res, 'animation assign', err);
+  }
+});
+
+/** Se desister (son propre event) ; un admin peut retirer n'importe qui. */
+staffPlanningRoutes.post('/animations/:id/unassign', requirePageAccess(PAGE_ANIMATIONS), async (req, res) => {
+  try {
+    const ev = await loadEvent(req.params.id);
+    if (!ev) {
+      res.status(404).json({ status: 'error', message: 'Événement introuvable' });
+      return;
+    }
+    const isAdmin = req.user!.role === 'admin';
+    if (!ev.animator_id || (!isAdmin && ev.animator_id !== req.user!.id)) {
+      res.status(403).json({ status: 'error', message: "Vous n'êtes pas l'animateur de cet événement" });
+      return;
+    }
+    const { data, error } = await supabaseAdmin
+      .from('staff_planning_events')
+      .update({ animator_id: null, animator_assigned_at: null })
+      .eq('id', ev.id)
+      .select();
+    if (error) throw error;
+    const [row] = await withAnimatorNames(data ?? []);
+    res.json({ status: 'success', data: row });
+  } catch (err) {
+    serverError(res, 'animation unassign', err);
+  }
+});
+
+/** Admin : liste des comptes pouvant etre places comme animateur. */
+staffPlanningRoutes.get('/animators', requireRole('admin'), async (_req, res) => {
+  try {
+    const { data, error } = await supabaseAdmin
+      .from('profiles')
+      .select('id, email, display_name, role')
+      .order('display_name', { ascending: true });
+    if (error) throw error;
+    res.json({
+      status: 'success',
+      items: (data ?? []).map((p) => ({ id: p.id, role: p.role, name: profileName(p) })),
+    });
+  } catch (err) {
+    serverError(res, 'animators list', err);
+  }
+});
+
+/**
+ * Admin : placer / remplacer l'animateur ({ user_id }) ou le retirer
+ * ({ user_id: null }). Le quota ne s'applique pas : c'est l'admin qui tranche.
+ */
+staffPlanningRoutes.put('/animations/:id/animator', requireRole('admin'), async (req, res) => {
+  try {
+    const raw = req.body?.user_id;
+    const userId = typeof raw === 'string' && raw.trim() !== '' ? raw.trim() : null;
+    if (raw !== null && raw !== undefined && !userId) {
+      res.status(400).json({ status: 'error', message: 'user_id invalide' });
+      return;
+    }
+    if (userId) {
+      const { data: prof, error: pErr } = await supabaseAdmin.from('profiles').select('id').eq('id', userId).maybeSingle();
+      if (pErr) throw pErr;
+      if (!prof) {
+        res.status(404).json({ status: 'error', message: 'Utilisateur introuvable' });
+        return;
+      }
+    }
+    const { data, error } = await supabaseAdmin
+      .from('staff_planning_events')
+      .update({ animator_id: userId, animator_assigned_at: userId ? new Date().toISOString() : null })
+      .eq('id', req.params.id)
+      .select();
+    if (error) throw error;
+    if (!data || data.length === 0) {
+      res.status(404).json({ status: 'error', message: 'Événement introuvable' });
+      return;
+    }
+    const [row] = await withAnimatorNames(data);
+    res.json({ status: 'success', data: row });
+  } catch (err) {
+    serverError(res, 'animation set animator', err);
   }
 });
