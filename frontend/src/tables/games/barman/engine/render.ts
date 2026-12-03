@@ -13,6 +13,7 @@
 
 import {
   PLAYER_SPAWNS,
+  ITEM_BONUS,
   ITEM_GLASS,
   ITEM_PINT,
   MAZE_H,
@@ -243,7 +244,8 @@ export class BarManView {
       const x = (i % MAZE_W) * TILE;
       const y = Math.floor(i / MAZE_W) * TILE;
       ctx.clearRect(x, y, TILE, TILE);
-      if (items[i] === ITEM_GLASS) ctx.drawImage(glass, x + (TILE - GLASS_SIZE) / 2, y + (TILE - GLASS_SIZE) / 2);
+      // verre bonus (cercle d'une pinte bue) : même verre, il compte pareil pour le joueur
+      if (items[i] === ITEM_GLASS || items[i] === ITEM_BONUS) ctx.drawImage(glass, x + (TILE - GLASS_SIZE) / 2, y + (TILE - GLASS_SIZE) / 2);
       shown[i] = items[i];
     }
   }

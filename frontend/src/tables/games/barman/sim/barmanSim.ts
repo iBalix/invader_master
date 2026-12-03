@@ -28,7 +28,10 @@
  * Pintes : 4 par niveau, posées au hasard (une par quart du labyrinthe). Une
  * pinte bue ne revient PAS toute seule : elle ne réapparaît dans son quart que
  * lorsque tous les verres de ce quart ont été bus, une seule fois par niveau,
- * sur une case vide du quart, loin des Bar-Men. Elle rend les Spiritueux
+ * sur une case vide du quart, loin des Bar-Men. Bue, elle fait apparaître un
+ * cercle de verres BONUS autour d'elle (PINT_RING_RADIUS cases, sur les
+ * couloirs vides) : 10 pts chacun, pas obligatoires pour finir le niveau.
+ * Elle rend les Spiritueux
  * effrayés (bleus, lents, au hasard), qui valent alors 400, 800, 1600 puis
  * 3200 points.
  *
@@ -41,6 +44,7 @@ import {
   CAVE_CENTER,
   CAVE_EXIT,
   CAVE_SLOTS,
+  ITEM_BONUS,
   ITEM_GLASS,
   ITEM_NONE,
   ITEM_PINT,
@@ -182,8 +186,13 @@ const INVULN_FRAMES = Math.round(2 * FPS);
 const HIT_DIST = 0.6;
 /** vitesses en cases par frame */
 const SPEED_PLAYER = 7.6 / FPS;
-const SPEED_SPIRIT = 7.0 / FPS;
-const SPEED_PILOT = 7.2 / FPS;
+/**
+ * Spiritueux nettement plus lents que les Bar-Men (79 % au niveau 1) : avec le
+ * plus court chemin réel, ils restent dangereux mais un joueur attentif peut
+ * les semer. Les niveaux suivants les accélèrent (levelSpeedFactor).
+ */
+const SPEED_SPIRIT = 6.0 / FPS;
+const SPEED_PILOT = 6.8 / FPS;
 const SPEED_FRIGHT = 4.2 / FPS;
 const SPEED_EYES = 15 / FPS;
 const SPEED_CAVE = 4 / FPS;
@@ -201,6 +210,8 @@ const PREY_LOOKAHEAD = 4;
 const ABSINTHE_WOBBLE = 0.2;
 /** pintes par niveau : une par quart du labyrinthe */
 const PINTS_PER_LEVEL = 4;
+/** rayon (en cases) du cercle de verres qui apparaît autour d'une pinte bue */
+const PINT_RING_RADIUS = 3;
 /** une pinte ne réapparaît pas sous le nez d'un Bar-Man (si le quart le permet) */
 const PINT_MIN_DIST = 6;
 /** promenade du lobby : changement de cible */
@@ -434,11 +445,40 @@ function placePints(s: SimState): void {
  * quart, de préférence à distance des Bar-Men, et compte parmi les objets à
  * boire pour finir le niveau.
  */
+/**
+ * Pinte bue : des verres réapparaissent en cercle autour d'elle, sur les cases
+ * de couloir vides situées à PINT_RING_RADIUS cases (à une demi-case près).
+ * Seuls les couloirs comptent : un mur coupe le cercle.
+ *
+ * Ce sont des verres BONUS : ils ne comptent pas dans les objets à boire pour
+ * finir le niveau et n'empêchent pas une pinte de revenir dans son quart.
+ * Mesuré avec des verres ordinaires à la place : chaque pinte remettait des
+ * verres dans des zones déjà nettoyées, et les bots de scripts/barman-sim-check
+ * ne vidaient plus que 0 à 2 niveaux en 10 min au lieu de 2 à 13.
+ */
+function spawnGlassRing(s: SimState, center: number): void {
+  const cx = center % MAZE_W;
+  const cy = Math.floor(center / MAZE_W);
+  const r = PINT_RING_RADIUS;
+  for (let y = cy - r - 1; y <= cy + r + 1; y += 1) {
+    if (y < 0 || y >= MAZE_H) continue;
+    for (let x = cx - r - 1; x <= cx + r + 1; x += 1) {
+      if (x < 0 || x >= MAZE_W) continue;
+      const d = Math.hypot(x - cx, y - cy);
+      if (d < r - 0.5 || d > r + 0.5) continue;
+      const i = y * MAZE_W + x;
+      if (MAZE.tiles[i] !== TILE_PATH || s.items[i] !== ITEM_NONE) continue;
+      s.items[i] = ITEM_BONUS;
+    }
+  }
+}
+
 function maybeRefillPint(s: SimState, q: number): void {
   const state = s.pintQuarters[q];
   if (!state || !state.drunk || state.refilled || s.remaining === 0) return;
   for (let i = 0; i < s.items.length; i += 1) {
-    if (quarterOf(i) === q && s.items[i] !== ITEM_NONE) return; // il reste à boire dans ce quart
+    // il reste à boire dans ce quart (les verres bonus ne comptent pas)
+    if (quarterOf(i) === q && s.items[i] !== ITEM_NONE && s.items[i] !== ITEM_BONUS) return;
   }
   const empty: number[] = [];
   for (let i = 0; i < s.items.length; i += 1) {
@@ -813,6 +853,13 @@ function eat(s: SimState, b: BarMan, m: Mover): void {
   const item = s.items[i];
   if (item === ITEM_NONE) return;
   s.items[i] = ITEM_NONE;
+  if (item === ITEM_BONUS) {
+    // verre bonus du cercle d'une pinte : des points, rien d'autre
+    b.glasses += 1;
+    addScore(s, b, SCORE.GLASS);
+    s.events |= EV.GLASS;
+    return;
+  }
   s.remaining -= 1;
   const q = quarterOf(i);
   if (item === ITEM_GLASS) {
@@ -824,6 +871,7 @@ function eat(s: SimState, b: BarMan, m: Mover): void {
     addScore(s, b, SCORE.PINT);
     s.events |= EV.PINT;
     if (s.pintQuarters[q]) s.pintQuarters[q].drunk = true;
+    spawnGlassRing(s, i);
     maybeRefillPint(s, q);
     s.frightUntil = s.frame + frightFrames(s.level);
     for (const other of s.barmen) other.combo = 0;
