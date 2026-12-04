@@ -6,6 +6,7 @@ type MediaPreview =
   | { type: 'image'; url: string; label: string }
   | { type: 'audio'; url: string; label: string }
   | { type: 'video'; url: string; label: string }
+  | { type: 'video_file'; url: string; label: string }
   | null;
 
 interface YtInfo { id: string; start?: number }
@@ -53,6 +54,7 @@ interface Question {
   difficulty: string[];
   music_url: string | null;
   video_youtube: string;
+  video_url?: string | null;
   image_question_url: string | null;
   image_answer_url: string | null;
 }
@@ -168,7 +170,7 @@ export default function QuizRecapModal({ quizId, quizName, onClose }: Props) {
     return acc;
   }, {});
   const incomplete = total - complete;
-  const withVideo = questions.filter((q) => q.video_youtube?.trim()).length;
+  const withVideo = questions.filter((q) => q.video_youtube?.trim() || q.video_url?.trim()).length;
   const withAudio = questions.filter((q) => q.music_url?.trim()).length;
   const withImage = questions.filter((q) => q.image_question_url?.trim() || q.image_answer_url?.trim()).length;
   const allComplete = total > 0 && incomplete === 0;
@@ -301,6 +303,16 @@ export default function QuizRecapModal({ quizId, quizName, onClose }: Props) {
                                     title="Voir la vidéo"
                                   >
                                     <Video className="w-3.5 h-3.5" /> Vidéo
+                                  </button>
+                                )}
+                                {q.video_url?.trim() && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setPreview({ type: 'video_file', url: q.video_url!, label: `Q${i + 1} — Vidéo (fichier)` })}
+                                    className="inline-flex items-center gap-1 text-xs text-purple-600 hover:text-purple-800 hover:underline cursor-pointer"
+                                    title="Voir la vidéo"
+                                  >
+                                    <Video className="w-3.5 h-3.5" /> Vidéo (fichier)
                                   </button>
                                 )}
                                 {q.music_url?.trim() && (
@@ -444,6 +456,10 @@ function MediaLightbox({ preview, onClose }: { preview: NonNullable<MediaPreview
                 <source src={preview.url} />
               </audio>
             </div>
+          )}
+
+          {preview.type === 'video_file' && (
+            <video src={preview.url} controls autoPlay className="w-full aspect-video rounded-lg bg-black" />
           )}
 
           {preview.type === 'video' && yt && (

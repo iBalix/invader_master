@@ -25,6 +25,10 @@ import {
   mediaLabel,
   TYPE_LABELS,
   FullscreenVideo,
+  FullscreenVideoFile,
+  BanniereFdp,
+  isQuestionFdp,
+  QUESTION_FDP,
   MEDIA_ANNONCE,
 } from '../ui/bits';
 import { gameAudio } from './audio';
@@ -346,7 +350,9 @@ function ProjectorScreen({
     if (state.mode === 'battle') return;
     switch (to) {
       case 'announce':
-        gameAudio.announceSting();
+        // question Impossible : le son « question FDP » remplace le jingle
+        // (il est programme par l'effet dedie plus bas, a 2 s dans l'annonce)
+        if (!isQuestionFdp(state.question?.difficulty)) gameAudio.announceSting();
         break;
       case 'question':
         gameAudio.questionSting();
@@ -406,6 +412,24 @@ function ProjectorScreen({
     gameAudio.startAnswerTimer(state.phaseEndsAt - serverNow(), String(state.phaseEndsAt));
     return () => gameAudio.stopAnswerTimer();
   }, [state.status, state.phaseEndsAt, soundOn, state.mode]);
+
+  // Son « question FDP » : 2 s apres le debut de l'annonce, sur l'horloge
+  // serveur. Un ecran recharge apres ce moment ne le rejoue pas ; quitter
+  // l'annonce avant (GM qui saute) annule le son programme ou le coupe.
+  const annonceFdp =
+    state.mode !== 'battle' &&
+    state.status === 'announce' &&
+    isQuestionFdp(state.question?.difficulty);
+  useEffect(() => {
+    if (!annonceFdp || state.phaseStartedAt === null) return;
+    const delai = state.phaseStartedAt + QUESTION_FDP.sonDelaiMs - serverNow();
+    if (delai < -500) return;
+    const t = setTimeout(() => gameAudio.sample(QUESTION_FDP.son, { volume: 1 }), Math.max(0, delai));
+    return () => {
+      clearTimeout(t);
+      gameAudio.stopSample(QUESTION_FDP.son);
+    };
+  }, [annonceFdp, state.phaseStartedAt, soundOn]);
 
   // décompte de reprise après la pause, même mécanique de programmation
   useEffect(() => {
@@ -539,8 +563,16 @@ export function ProjectorBody({
   // le meme element React, sinon le lecteur se recharge et on perd le
   // demarrage instantane.
   const q = state.question;
+  const enPhaseVideo = state.status === 'announce' || state.status === 'media';
   const videoLayer =
-    q?.videoYoutube && (state.status === 'announce' || state.status === 'media') ? (
+    q?.videoUrl && enPhaseVideo ? (
+      <FullscreenVideoFile
+        src={q.videoUrl}
+        active={state.status === 'media'}
+        volume={state.config.mediaVolume ?? 0.9}
+        onEnded={onMediaEnded}
+      />
+    ) : q?.videoYoutube && enPhaseVideo ? (
       <FullscreenVideo
         spec={q.videoYoutube}
         active={state.status === 'media'}
@@ -897,6 +929,7 @@ function AnnounceProjo({ state, remaining }: { state: PublicState; remaining: nu
       <p className="text-3xl font-semibold uppercase tracking-[0.3em] text-white/40">
         Question {q.index + 1} / {q.total}
       </p>
+      {isQuestionFdp(q.difficulty) && <BanniereFdp grand className="mt-6" />}
       <h1 className="anim-pop mt-6 text-balance text-center text-7xl font-black">{q.theme ?? 'Culture générale'}</h1>
       <div className="mt-8 flex items-center gap-4">
         <DifficultyBadge difficulty={q.difficulty} className="!px-6 !py-2 !text-2xl" />
@@ -1829,6 +1862,71 @@ function StandingRow({ s, big = false }: { s: StandingEntry; big?: boolean }) {
   );
 }
 
+/**
+ * Colonne qui defile toute seule, de haut en bas puis retour, quand son contenu
+ * depasse la hauteur disponible. Pense pour le projecteur : personne ne peut y
+ * faire defiler a la main. Pauses en haut et en bas pour laisser lire.
+ */
+const DEFILEMENT_PX_PAR_S = 45;
+const DEFILEMENT_PAUSE_MS = 2500;
+
+function DefilementAuto({ children }: { children: React.ReactNode }) {
+  const cadre = useRef<HTMLDivElement | null>(null);
+  const liste = useRef<HTMLDivElement | null>(null);
+  const [cle, setCle] = useState(0);
+  const [deborde, setDeborde] = useState(false);
+
+  // relance la mesure si la taille du cadre ou de la liste change
+  useEffect(() => {
+    const obs = new ResizeObserver(() => setCle((v) => v + 1));
+    if (cadre.current) obs.observe(cadre.current);
+    if (liste.current) obs.observe(liste.current);
+    return () => obs.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const c = cadre.current;
+    const l = liste.current;
+    if (!c || !l) return;
+    const distance = l.scrollHeight - c.clientHeight;
+    setDeborde(distance > 4);
+    if (distance <= 4) return;
+    const trajetMs = (distance / DEFILEMENT_PX_PAR_S) * 1000;
+    const total = trajetMs + 2 * DEFILEMENT_PAUSE_MS;
+    const p = DEFILEMENT_PAUSE_MS / total;
+    const anim = l.animate(
+      [
+        { transform: 'translateY(0)', offset: 0 },
+        { transform: 'translateY(0)', offset: p },
+        { transform: `translateY(-${distance}px)`, offset: 1 - p },
+        { transform: `translateY(-${distance}px)`, offset: 1 },
+      ],
+      { duration: total, iterations: Infinity, direction: 'alternate', easing: 'linear' },
+    );
+    return () => anim.cancel();
+  }, [cle]);
+
+  return (
+    <div
+      ref={cadre}
+      className="relative min-h-0 overflow-hidden"
+      // fondu haut/bas quand ca defile : les lignes ne sont pas coupees net
+      style={
+        deborde
+          ? {
+              maskImage: 'linear-gradient(to bottom, transparent, black 24px, black calc(100% - 24px), transparent)',
+              WebkitMaskImage: 'linear-gradient(to bottom, transparent, black 24px, black calc(100% - 24px), transparent)',
+            }
+          : undefined
+      }
+    >
+      <div ref={liste} className="flex flex-col gap-1.5">
+        {children}
+      </div>
+    </div>
+  );
+}
+
 function CinematicProjo({ state }: { state: PublicState }) {
   const step = state.cinematic?.step ?? 0;
   const standings = state.standings ?? [];
@@ -1845,15 +1943,19 @@ function CinematicProjo({ state }: { state: PublicState }) {
   }
   if (step >= 6) {
     return (
-      <div className="flex flex-1 flex-col px-14 py-10">
-        <h1 className="mb-8 text-center text-5xl font-black uppercase tracking-widest">🏆 Classement final</h1>
-        <div className="grid flex-1 grid-cols-2 gap-12">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden px-14 py-10">
+        <h1 className="mb-8 shrink-0 text-center text-5xl font-black uppercase tracking-widest">🏆 Classement final</h1>
+        {/* une seule rangee bornee a la hauteur restante : la colonne de droite
+            ne deborde plus de l'ecran, elle defile */}
+        <div className="grid min-h-0 flex-1 grid-cols-2 gap-12 [grid-template-rows:minmax(0,1fr)]">
           <div className="flex flex-col gap-2">
             {standings.slice(0, 10).map((s) => <StandingRow key={s.pseudo} s={s} big />)}
           </div>
-          <div className="flex flex-col gap-1.5 overflow-hidden">
-            {standings.slice(10, 30).map((s) => <StandingRow key={s.pseudo} s={s} />)}
-          </div>
+          {/* 11e et suivants : TOUT le monde. Au-dela de la hauteur de l'ecran
+              la colonne defile toute seule (l'ancienne coupait vers le 27e). */}
+          <DefilementAuto>
+            {standings.slice(10).map((s) => <StandingRow key={s.pseudo} s={s} />)}
+          </DefilementAuto>
         </div>
       </div>
     );

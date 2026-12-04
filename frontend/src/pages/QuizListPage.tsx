@@ -57,11 +57,15 @@ export default function QuizListPage() {
     }
   };
 
-  const filtered = quizzes.filter(
-    (q) =>
-      q.name.toLowerCase().includes(search.toLowerCase()) ||
-      q.theme.toLowerCase().includes(search.toLowerCase())
-  );
+  // Les quiz actifs (publies) remontent en haut ; a l'interieur de chaque
+  // groupe, l'ordre de l'API (plus recent d'abord) est conserve (tri stable).
+  const filtered = quizzes
+    .filter(
+      (q) =>
+        q.name.toLowerCase().includes(search.toLowerCase()) ||
+        (q.theme ?? '').toLowerCase().includes(search.toLowerCase())
+    )
+    .sort((a, b) => Number(b.published !== false) - Number(a.published !== false));
 
   return (
     <div>

@@ -87,7 +87,20 @@ export function questionWindowMs(q: QuestionSnapshot, config: SessionConfig): nu
  */
 const MEDIA_TAIL_MS = 1200;
 
+/** video fichier dont la duree n'a pas pu etre lue a l'upload */
+const VIDEO_FILE_FALLBACK_MS = 30_000;
+
+/** la question a-t-elle une phase video plein ecran (YouTube ou fichier) ? */
+export function hasVideo(q: QuestionSnapshot): boolean {
+  return Boolean(q.videoUrl || q.videoYoutube);
+}
+
 function mediaWindowMs(q: QuestionSnapshot): number {
+  // video fichier : jouee en entier, sa duree a ete lue a l'upload
+  if (q.videoUrl) {
+    const d = q.videoDurationSec;
+    return (d && d > 0 ? d * 1000 : VIDEO_FILE_FALLBACK_MS) + MEDIA_TAIL_MS;
+  }
   const m = q.videoYoutube?.match(/duration=(\d+)/);
   return (m ? parseInt(m[1], 10) * 1000 : 15000) + MEDIA_TAIL_MS;
 }
@@ -120,7 +133,7 @@ function quizAdvance(session: SessionRow): boolean {
       if (!q) return false;
       // Question video : la salle regarde d'abord l'extrait plein ecran, la
       // fenetre de reponse (et son chrono) n'ouvre qu'apres.
-      if (q.videoYoutube) {
+      if (hasVideo(q)) {
         setPhase(session, 'media', mediaWindowMs(q));
         return true;
       }
@@ -307,6 +320,9 @@ export async function createQuizSession(
       helpAnimator: (q.help_animator as string) ?? null,
       musicUrl: (q.music_url as string) ?? null,
       videoYoutube: (q.video_youtube as string) ?? null,
+      videoUrl: (q.video_url as string | null | undefined)?.trim() || null,
+      videoDurationSec:
+        typeof q.video_duration === 'number' && q.video_duration > 0 ? q.video_duration : null,
       imageQuestionUrl: (q.image_question_url as string) ?? null,
       imageAnswerUrl: (q.image_answer_url as string) ?? null,
       expectedAnswer: (q.expected_answer as string) ?? null,
@@ -509,9 +525,12 @@ async function applyReveal(session: SessionRow): Promise<void> {
           : (p.stats.missStreak ?? 0) + 1;
       // Spread impératif : le litteral nu perdait manualPoints (points GM) et
       // roundBonusPoints a chaque reveal.
+      const strikeAvant = p.stats.strike ?? 0;
       const stats = {
         ...p.stats,
-        strike: r.correct ? (p.stats.strike ?? 0) + 1 : 0,
+        strike: r.correct ? strikeAvant + 1 : 0,
+        // serie cassee : on garde de quoi la rendre (cf. 'restore-streak')
+        ...(!r.correct && strikeAvant > 0 ? { strikePerdue: { qi, valeur: strikeAvant } } : {}),
         bestStrike: Math.max(p.stats.bestStrike ?? 0, r.correct ? (p.stats.strike ?? 0) + 1 : 0),
         correctCount: (p.stats.correctCount ?? 0) + (r.correct ? 1 : 0),
         answerCount: (p.stats.answerCount ?? 0) + (r.answered ? 1 : 0),
@@ -654,7 +673,9 @@ async function rebuildPlayersFromAnswers(session: SessionRow, rolledBackQi?: num
       let correctCount = 0;
       let totalTimeMs = 0;
       // Le strike se reconstruit sur la séquence des questions RÉPONDUES jugées ;
-      // approximation fidèle au comportement courant.
+      // approximation fidèle au comportement courant. Une casse annulée par le
+      // GM ('restore-streak') ne remet pas la série à 0.
+      const rendus = new Set(p.stats.strikeRendus ?? []);
       for (const r of list) {
         score += r.points_awarded;
         if (r.is_correct) {
@@ -662,7 +683,7 @@ async function rebuildPlayersFromAnswers(session: SessionRow, rolledBackQi?: num
           bestStrike = Math.max(bestStrike, strike);
           correctCount += 1;
           totalTimeMs += r.elapsed_ms ?? 0;
-        } else {
+        } else if (!rendus.has(r.question_index)) {
           strike = 0;
         }
       }
@@ -992,6 +1013,34 @@ export async function gmAction(
         await supabaseAdmin
           .from('game_players')
           .update({ score: target.score + params.points, stats })
+          .eq('id', target.id);
+        markDirty(session);
+        break;
+      }
+      case 'restore-streak': {
+        // Rend une serie de bonnes reponses cassee a tort (bug de telephone ou
+        // de table) : tout se passe comme si la question qui l'a cassee ne
+        // l'avait pas interrompue. Les bonnes reponses donnees depuis s'ajoutent.
+        // Les points perdus, eux, se rendent a part (give-points).
+        if (!params.playerId) throw Object.assign(new Error('playerId requis'), { httpStatus: 400 });
+        const players = await loadPlayers(session.id);
+        const target = players.find((p) => p.id === params.playerId);
+        const perdue = target?.stats.strikePerdue;
+        if (!target || !perdue) {
+          throw Object.assign(new Error('Aucune série à rendre pour ce joueur'), { httpStatus: 409 });
+        }
+        const strike = perdue.valeur + (target.stats.strike ?? 0);
+        await supabaseAdmin
+          .from('game_players')
+          .update({
+            stats: {
+              ...target.stats,
+              strike,
+              bestStrike: Math.max(target.stats.bestStrike ?? 0, strike),
+              strikePerdue: null,
+              strikeRendus: [...(target.stats.strikeRendus ?? []), perdue.qi],
+            },
+          })
           .eq('id', target.id);
         markDirty(session);
         break;

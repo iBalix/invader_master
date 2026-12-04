@@ -136,6 +136,7 @@ const CHAPITRES: Chapitre[] = [
           { l: 'Facile · 1 pt', ton: 'border-emerald-400/70 bg-emerald-400/15 text-emerald-200' },
           { l: 'Moyen · 2 pts', ton: 'border-amber-400/70 bg-amber-400/15 text-amber-200' },
           { l: 'Difficile · 3 pts', ton: 'border-rose-400/70 bg-rose-400/15 text-rose-200' },
+          { l: 'Impossible · 4 pts', ton: 'border-white/70 bg-black text-white' },
         ].map((x, i) => (
           <Seuil key={x.l} dans={dans} a={400 + i * 550}>
             <Pastille ton={x.ton} grand={grand}>

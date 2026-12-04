@@ -42,6 +42,9 @@ import {
   mediaLabel,
   TYPE_LABELS,
   FullscreenVideo,
+  FullscreenVideoFile,
+  BanniereFdp,
+  isQuestionFdp,
 } from '../ui/bits';
 import { BattlePlayerScreen } from './BattlePlayer';
 import QuizRules from './QuizRules';
@@ -573,8 +576,11 @@ export function PlayerScreen(props: ScreenProps) {
   // meme mecanique que le projecteur : montee des l'annonce pour precharger,
   // jouee pendant 'media', et JAMAIS demontee entre les deux (cf. FullscreenVideo)
   const q = state.question;
+  const enPhaseVideo = state.status === 'announce' || state.status === 'media';
   const videoLayer =
-    videoDalle && q?.videoYoutube && (state.status === 'announce' || state.status === 'media') ? (
+    videoDalle && q?.videoUrl && enPhaseVideo ? (
+      <FullscreenVideoFile src={q.videoUrl} active={state.status === 'media'} muted />
+    ) : videoDalle && q?.videoYoutube && enPhaseVideo ? (
       <FullscreenVideo spec={q.videoYoutube} active={state.status === 'media'} muted />
     ) : null;
 
@@ -747,6 +753,7 @@ function AnnounceScreen({ state, you, sessionRef, playerToken, refresh, embedded
         <p className="text-xs font-semibold uppercase tracking-[0.3em] text-white/40">
           Question {q.index + 1}/{q.total}
         </p>
+        {isQuestionFdp(q.difficulty) && <BanniereFdp className="mt-3" />}
         <h2 className="mt-2 text-balance text-2xl font-black">{q.theme ?? 'Culture générale'}</h2>
         <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
           <DifficultyBadge difficulty={q.difficulty} />
