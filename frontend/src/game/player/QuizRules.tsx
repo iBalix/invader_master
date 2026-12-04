@@ -104,12 +104,13 @@ const CHAPITRES: Chapitre[] = [
   },
   {
     cle: 'types',
-    titre: 'Trois façons de répondre',
-    phrase: 'QCM, estimation au plus proche, ou réponse libre jugée par une IA (et rattrapable par l\'animateur).',
+    titre: 'Quatre façons de répondre',
+    phrase: 'QCM, vrai ou faux, estimation au plus proche, ou réponse libre jugée par une IA (et rattrapable par l\'animateur).',
     visuel: (grand, dans) => (
       <div className={`flex w-full flex-col ${grand ? 'max-w-2xl gap-4' : 'gap-1.5'}`}>
         {[
           { emoji: '🔤', titre: 'QCM', sous: '4 choix, un seul est bon' },
+          { emoji: '⚖️', titre: 'Vrai ou faux', sous: 'Une affirmation : vrai ou faux ? Pas de 50/50 ici' },
           { emoji: '🔢', titre: 'Estimation', sous: 'Un nombre : plus tu es proche, plus tu marques' },
           { emoji: '✍️', titre: 'Réponse libre', sous: 'Écris ta réponse, l\'orthographe approximative passe' },
         ].map((t, i) => (
