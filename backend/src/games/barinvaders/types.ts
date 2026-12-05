@@ -109,6 +109,8 @@ export interface InvRound {
   startsAt: number;
   /** fin forcée, ms epoch serveur (= phase_ends_at) */
   capAt: number;
+  /** record du bar figé au lancement (0 = aucun) : le battre fige le jeu 5 s (cf. invSim) */
+  recordScore?: number;
   startedBy: string;
   participants: string[];
   results: Record<string, InvRoundResult>;

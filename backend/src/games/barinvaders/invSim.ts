@@ -37,6 +37,11 @@
  *   - au-delà de la vague 1, la vague accélère (flotte, recharge et vitesse
  *     des tirs) : cf. DIFFICULTY ;
  *   - le dernier envahisseur (pas de 3 px) efface sa colonne de traîne ;
+ *   - vie bonus à 3000 points (1500 sur la borne) ;
+ *   - record du bar battu en cours de partie : jeu figé RECORD_PAUSE_FRAMES
+ *     (5 s). Le record à battre est figé au lancement de la manche
+ *     (`InvRound.recordScore`) et passé à `createSim` : serveur et dalles
+ *     rejouent donc la même pause ;
  *   - les lectures hors de la table des envahisseurs (bugs de la ROM qui
  *     lisent d'autres octets de la RAM) sont traitées comme « personne ».
  *
@@ -62,7 +67,9 @@ export const SIM = {
   /** 20 min : plafond d'une manche */
   MAX_FRAMES: 72_000,
   START_LIVES: 3,
-  EXTRA_LIFE_SCORE: 1500,
+  EXTRA_LIFE_SCORE: 3000,
+  /** jeu figé quand le record du bar tombe : 5 s */
+  RECORD_PAUSE_FRAMES: 300,
   /** octets de la mémoire vidéo : 224 colonnes de 32 octets */
   FB_BYTES: 224 * 32,
   /** entrées : bits du masque */
@@ -88,6 +95,8 @@ export const EV = {
   WAVE_CLEAR: 1024,
   GAME_OVER: 2048,
   SHOT_MISS: 4096,
+  /** record du bar battu : début de la pause */
+  RECORD_BEATEN: 8192,
 } as const;
 
 /**
@@ -346,6 +355,12 @@ export interface InvSimState {
   /** pause après le dernier envahisseur (0x30 frames) [0A3C] */
   waveWait: number;
 
+  /** record du bar à battre (0 = aucun : pas de pause) */
+  recordScore: number;
+  recordBeaten: boolean;
+  /** frames de pause restantes (record battu) */
+  recordPause: number;
+
   kills: number;
   ufoHits: number;
   shotsFired: number;
@@ -548,7 +563,8 @@ function initRack(s: InvSimState, refY: number): void {
   resetObjects(s);
 }
 
-export function createSim(): InvSimState {
+/** `recordScore` : record du bar au lancement de la manche (0 = pas de pause record) */
+export function createSim(recordScore = 0): InvSimState {
   const s = {
     frame: 0,
     fb: new Uint8Array(SIM.FB_BYTES),
@@ -560,6 +576,9 @@ export function createSim(): InvSimState {
     over: false,
     overFrame: -1,
     invaded: false,
+    recordScore: Math.max(0, Math.floor(recordScore)),
+    recordBeaten: false,
+    recordPause: 0,
     aliens: new Uint8Array(55),
     ufoScore: 0,
     kills: 0,
@@ -1067,6 +1086,12 @@ export function stepSim(s: InvSimState, input: number): void {
     s.frame += 1;
     return;
   }
+  // record du bar battu : tout est figé, les entrées sont ignorées
+  if (s.recordPause > 0) {
+    s.recordPause -= 1;
+    s.frame += 1;
+    return;
+  }
 
   // --- interruptions vidéo
   fleetSound(s);
@@ -1090,6 +1115,11 @@ export function stepSim(s: InvSimState, input: number): void {
     s.extraGiven = true;
     s.lives += 1;
     s.ev |= EV.EXTRA_LIFE;
+  }
+  if (!s.recordBeaten && s.recordScore > 0 && s.score > s.recordScore) {
+    s.recordBeaten = true;
+    s.recordPause = SIM.RECORD_PAUSE_FRAMES;
+    s.ev |= EV.RECORD_BEATEN;
   }
   const bonus = s.wave >= DIFFICULTY.SHOT_BONUS_FROM_WAVE ? 1 : 0;
   s.shotDelta = (s.numAliens <= 8 ? 5 : 4) + bonus;
@@ -1156,8 +1186,8 @@ export function runTo(s: InvSimState, inputs: readonly number[], cur: InputCurso
 }
 
 /** rejoue une partie depuis le début jusqu'à `untilFrame` (exclue) ou la fin de partie */
-export function simulate(inputs: readonly number[], untilFrame: number): InvSimState {
-  const s = createSim();
+export function simulate(inputs: readonly number[], untilFrame: number, recordScore = 0): InvSimState {
+  const s = createSim(recordScore);
   runTo(s, inputs, newCursor(), untilFrame);
   return s;
 }
@@ -1184,7 +1214,7 @@ export function simDigest(s: InvSimState): number {
   };
   for (let i = 0; i < s.fb.length; i += 1) mix(s.fb[i]);
   for (let i = 0; i < 55; i += 1) mix(s.aliens[i]);
-  const fields = [s.frame, s.score, s.lives, s.wave, s.refX, s.refY, s.plX, s.psStatus, s.psX, s.psY, s.ufoX, s.shotCount];
+  const fields = [s.frame, s.score, s.lives, s.wave, s.refX, s.refY, s.plX, s.psStatus, s.psX, s.psY, s.ufoX, s.shotCount, s.recordPause];
   for (const v of fields) {
     mix(v);
     mix(v >> 8);

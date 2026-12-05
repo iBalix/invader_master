@@ -249,7 +249,7 @@ export class InvRunner {
     const round = st.round;
     this.roundIndex = round ? round.index : null;
     const inRound = !!round && !!st.myPlayerId && round.participants.includes(st.myPlayerId);
-    this.mine = inRound ? createSim() : null;
+    this.mine = inRound ? createSim(round.recordScore) : null;
     this.myInputs = [];
     this.lastMask = 0;
     this.replayUntil = -1;
@@ -271,7 +271,7 @@ export class InvRunner {
   private remoteSim(id: string): RemoteSim {
     let r = this.sims.get(id);
     if (!r) {
-      r = { sim: createSim(), cur: newCursor() };
+      r = { sim: createSim(this.bridge.store.getState().round?.recordScore ?? 0), cur: newCursor() };
       this.sims.set(id, r);
     }
     return r;
@@ -334,7 +334,8 @@ export class InvRunner {
         this.lastSentMark = mine.frame - 1;
         this.bridge.fromRunner.emit('mark', mine.frame - 1);
       }
-      if (!this.recordBeaten && st.hiScore > 0 && mine.score > st.hiScore) {
+      // record du bar : la sim le détecte (record figé au lancement) et se fige 5 s
+      if (!this.recordBeaten && (ev & EV.RECORD_BEATEN || (st.hiScore > 0 && mine.score > st.hiScore))) {
         this.recordBeaten = true;
         this.bridge.fromRunner.emit('barRecordBeaten', mine.score);
       }

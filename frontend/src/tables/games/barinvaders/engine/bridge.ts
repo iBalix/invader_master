@@ -27,6 +27,8 @@ export interface BridgeRound {
   /** ms epoch serveur (se compare à serverNow() de clockSync) */
   startsAt: number;
   capAt: number;
+  /** record du bar figé au lancement (0 = aucun) : le battre fige le jeu 5 s */
+  recordScore: number;
   participants: string[];
 }
 
