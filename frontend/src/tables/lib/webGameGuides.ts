@@ -24,6 +24,8 @@ import {
   Eye,
   Hand,
   Layers,
+  Lightbulb,
+  MousePointerClick,
   Pointer,
   Repeat,
   Rocket,
@@ -31,6 +33,7 @@ import {
   Swords,
   Timer,
   Trophy,
+  User,
   Users,
   Zap,
   type LucideIcon,
@@ -55,6 +58,8 @@ export interface WebGameGuide {
   /** les règles en bref, une clé par puce */
   rules: string[];
   live: WebGameLive | null;
+  /** phrase sous le bouton Jouer ; par défaut « crée ta partie ou rejoins une table » */
+  playHint?: string;
 }
 
 const CHESS: WebGameGuide = {
@@ -145,6 +150,29 @@ const INVADERS: WebGameGuide = {
   live: 'barinvaders',
 };
 
+const SOLIBAR: WebGameGuide = {
+  accent: '#FFB627',
+  facts: [
+    { icon: User, key: 'table.webgame.soli.fact.players' },
+    { icon: Timer, key: 'table.webgame.soli.fact.rounds' },
+    { icon: Trophy, key: 'table.webgame.soli.fact.records' },
+  ],
+  steps: [
+    { icon: MousePointerClick, key: 'table.webgame.soli.step.tap' },
+    { icon: Pointer, key: 'table.webgame.soli.step.drag' },
+    { icon: Lightbulb, key: 'table.webgame.soli.step.hint' },
+  ],
+  rules: [
+    'table.webgame.soli.rule.goal',
+    'table.webgame.soli.rule.columns',
+    'table.webgame.soli.rule.stock',
+    'table.webgame.soli.rule.score',
+  ],
+  // jeu solo : aucune partie à rejoindre, pas de ligne « en ce moment dans le bar »
+  live: null,
+  playHint: 'table.webgame.soli.play.hint',
+};
+
 /** jeu web pas encore décrit ici : l'essentiel, valable pour tous */
 const GENERIC: WebGameGuide = {
   accent: '#A664FF',
@@ -163,6 +191,7 @@ const GUIDES: Record<string, WebGameGuide> = {
   '/table/games/blackjack': BLACKJACK,
   '/table/games/flappybar': FLAPPY,
   '/table/games/barinvaders': INVADERS,
+  '/table/games/solibar': SOLIBAR,
 };
 
 export function webGameGuide(gameUrl: string | null | undefined): WebGameGuide {
