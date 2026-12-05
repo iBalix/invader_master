@@ -4,6 +4,7 @@ import { ArrowLeft, Loader2, X, Youtube } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { api } from '../lib/api';
 import FileUpload from '../components/Quiz/FileUpload';
+import GameRecordsSection from '../components/Games/GameRecordsSection';
 
 interface GameForm {
   name: string;
@@ -706,6 +707,8 @@ export default function GameFormPage() {
             </div>
           )}
         </section>
+
+        {isEdit && id && <GameRecordsSection gameId={id} />}
 
         <div className="flex justify-end gap-3">
           <button type="button" onClick={() => navigate('/contenus/jeux')}
