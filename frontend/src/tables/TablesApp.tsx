@@ -13,6 +13,7 @@
  *   /table/menu         -> carte (commande)
  *   /table/games        -> liste jeux
  *   /table/play         -> partie quiz/battle jouee depuis la borne
+ *   /table/games/slitherbar[/:sessionId] -> Slither Bar (arène multijoueur entre tables, serveur temps réel)
  *
  * Si aucun hostname n'est connu (URL ni localStorage), on force /table/setup.
  */
@@ -33,6 +34,7 @@ import BlackjackLobbyPage from './games/blackjack/pages/BlackjackLobbyPage';
 import BlackjackGamePage from './games/blackjack/pages/BlackjackGamePage';
 import FlapLobbyPage from './games/flappybar/pages/FlapLobbyPage';
 import InvLobbyPage from './games/barinvaders/pages/InvLobbyPage';
+import SlitherLobbyPage from './games/slitherbar/pages/SlitherLobbyPage';
 import RetroLoader from './components/ui/RetroLoader';
 import { useHostname } from './hooks/useHostname';
 import { useSansZoom } from '../hooks/useSansZoom';
@@ -42,6 +44,8 @@ import { useSansZoom } from '../hooks/useSansZoom';
 const FlapGamePage = lazy(() => import('./games/flappybar/pages/FlapGamePage'));
 // Bar Invaders : la page de partie embarque la sim et le moteur de rendu, chargée à la demande
 const InvGamePage = lazy(() => import('./games/barinvaders/pages/InvGamePage'));
+// Slither Bar : la page de partie embarque le moteur de rendu et le client réseau, chargée à la demande
+const SlitherGamePage = lazy(() => import('./games/slitherbar/pages/SlitherGamePage'));
 
 function LazyFallback() {
   return (
@@ -127,6 +131,15 @@ export default function TablesApp() {
           element={
             <Suspense fallback={<LazyFallback />}>
               <InvGamePage />
+            </Suspense>
+          }
+        />
+        <Route path="games/slitherbar" element={<SlitherLobbyPage />} />
+        <Route
+          path="games/slitherbar/:sessionId"
+          element={
+            <Suspense fallback={<LazyFallback />}>
+              <SlitherGamePage />
             </Suspense>
           }
         />
