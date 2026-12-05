@@ -99,6 +99,11 @@ Il y a **2 dépôts/dossiers liés** qu'il ne faut pas confondre :
 - **Jeu « staging uniquement »** (`games.staging_only`, migration 058) : option
   de la fiche d'un jeu. Le jeu est alors toujours inactif, donc masqué au bar,
   et seul staging le liste (cf. `backend/src/lib/gamesColumns.ts`).
+  Les catégories de jeux ont la même option, plus un interrupteur « visible »
+  (`game_categories.active` / `staging_only`, migration 065). L'ordre des jeux
+  et des catégories se règle par glisser-déposer dans `/contenus/jeux`
+  (renumérotation 10, 20, 30… via `POST /api/games/reorder` et
+  `/api/game-categories/reorder`).
 - **Catégorie de jeux sans jeu listé** : `GET /public/games` ne la sert pas
   (`categoriesAvecJeuListe`). Une catégorie qui ne contient que des jeux
   inactifs ou « staging uniquement » n'apparaît donc pas au bar, sans option

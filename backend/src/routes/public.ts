@@ -4,7 +4,7 @@
 
 import { Router } from 'express';
 import { supabaseAdmin } from '../config/supabase.js';
-import { categoriesAvecJeuListe, filtreVisibiliteJeux, OR_ACTIFS_OU_STAGING } from '../lib/gamesColumns.js';
+import { categoriesAvecJeuListe, filtreVisibiliteCategories, filtreVisibiliteJeux, OR_ACTIFS_OU_STAGING } from '../lib/gamesColumns.js';
 
 export const publicRoutes = Router();
 
@@ -295,10 +295,23 @@ publicRoutes.get('/games', async (req, res) => {
   try {
     const locale = (req.query.locale as string) === 'en' ? 'en' : 'fr';
 
-    const { data: categories } = await supabaseAdmin
+    // Categories masquees (active / staging_only, docs/migration-065) : meme
+    // regle que les jeux. Tri secondaire par nom : a display_order egal,
+    // Postgres ne garantit aucun ordre et les boutons changeaient de place.
+    // Le filtre est applique en JS et non dans la requete : la regle "Bornes"
+    // plus bas doit voir TOUTES les categories, meme masquees, sinon masquer
+    // "Bornes" rendrait ses jeux lancables depuis les tables.
+    const { data: allCategories } = await supabaseAdmin
       .from('game_categories')
       .select('*')
-      .order('display_order', { ascending: true });
+      .order('display_order', { ascending: true })
+      .order('name', { ascending: true });
+    const visibiliteCats = await filtreVisibiliteCategories();
+    const categories = (allCategories ?? []).filter((c) => {
+      if (visibiliteCats === 'aucun') return true;
+      if (c.active === true) return true;
+      return visibiliteCats === 'actifs-ou-staging' && c.staging_only === true;
+    });
 
     const { data: consoles } = await supabaseAdmin
       .from('game_consoles')
@@ -312,7 +325,8 @@ publicRoutes.get('/games', async (req, res) => {
     let gamesQuery = supabaseAdmin
       .from('games')
       .select('*')
-      .order('display_order', { ascending: true });
+      .order('display_order', { ascending: true })
+      .order('name', { ascending: true });
     // Staging montre aussi les jeux "staging uniquement" (docs/migration-058).
     const visibilite = await filtreVisibiliteJeux();
     if (visibilite === 'actifs') gamesQuery = gamesQuery.eq('active', true);
@@ -330,7 +344,7 @@ publicRoutes.get('/games', async (req, res) => {
 
     const consoleMap = new Map((consoles ?? []).map((c) => [c.id, c]));
 
-    const localizedCats = (categories ?? []).map((c) => localize(c, ['name'], locale));
+    const localizedCats = categories.map((c) => localize(c, ['name'], locale));
     const catMap = new Map(localizedCats.map((c) => [c.id as string, c.name as string]));
 
     // Categories dont les jeux ne sont PAS lancables depuis une table : ils sont
@@ -341,7 +355,7 @@ publicRoutes.get('/games', async (req, res) => {
     // Meme regle que l'ancienne app PHP, cf. invader_table/game.php:318, qui remplacait le
     // bouton JOUER par "DISPONIBLE SUR UNE BORNE DU BAR".
     const catsSansTable = new Set(
-      (categories ?? [])
+      (allCategories ?? [])
         .filter((c) => /borne/i.test(String(c.name ?? '')))
         .map((c) => c.id as string),
     );
