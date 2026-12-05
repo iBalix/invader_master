@@ -23,6 +23,7 @@ const ALL_PAGE_KEYS = [
   'evenements/quiz-live',
   'evenements/battle-live',
   'evenements/gestionnaire',
+  'evenements/animations',
   'site-web/parametres',
   'tables-tactiles/preview',
   'utilitaires/import-finances',
@@ -33,6 +34,8 @@ const ALL_PAGE_KEYS = [
   'tables-tactiles/devices',
   'tables-tactiles/coupons',
   'tables-tactiles/orders',
+  'staff/planning-event',
+  'staff/planning-staff',
   'users',
 ];
 
