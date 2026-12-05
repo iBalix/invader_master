@@ -49,6 +49,7 @@ import {
 import { BattleProjectorBody } from './BattleScreens';
 import TournamentScreen from '../tournament/screen/TournamentScreen';
 import QuizRules from '../player/QuizRules';
+import ProgrammationScreen from './ProgrammationScreen';
 import '../game.css';
 
 export function playUrl(joinCode: string): string {
@@ -74,6 +75,17 @@ export default function ScreenApp() {
       return new URLSearchParams(window.location.search).get('tournament');
     } catch {
       return null;
+    }
+  });
+  // ?vue=programmation : entre deux parties, le projecteur affiche le
+  // programme des evenements (ProgrammationScreen) au lieu de l'ecran
+  // d'attente. ?apercu=1 (iframe du back-office) l'affiche quoi qu'il arrive.
+  const [vue] = useState(() => {
+    try {
+      const q = new URLSearchParams(window.location.search);
+      return { programmation: q.get('vue') === 'programmation', apercu: q.get('apercu') === '1' };
+    } catch {
+      return { programmation: false, apercu: false };
     }
   });
   const tournamentId = forcedTournament ?? (current?.mode === 'tournament' ? current.sessionId : null);
@@ -193,17 +205,16 @@ export default function ScreenApp() {
     etaitActive.current = Boolean(active);
   }, [active]);
 
+  const attente =
+    vue.programmation && isProjector ? <ProgrammationScreen /> : <IdleScreen hostname={hostname} />;
+  if (vue.programmation && vue.apercu) {
+    return <ProgrammationScreen />;
+  }
   if (tournamentId) {
-    return (
-      <TournamentScreen
-        sessionId={tournamentId}
-        isProjector={isProjector}
-        idle={<IdleScreen hostname={hostname} />}
-      />
-    );
+    return <TournamentScreen sessionId={tournamentId} isProjector={isProjector} idle={attente} />;
   }
   if (!active) {
-    return <IdleScreen hostname={hostname} />;
+    return attente;
   }
   if (!isProjector) {
     return (

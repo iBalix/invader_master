@@ -14,6 +14,10 @@ s'affiche dans le bar :
 - **Carte / menu** du bar (boissons, cocktails, food)
 - **Jeux** disponibles sur les consoles rétro (NES, SNES, N64, etc.)
 - **Écrans TV** (config par device, médias en boucle, événements live)
+- **Projecteur « Programmation »** (`/screen/PROJO?vue=programmation`, remplace
+  `projo.php`) : programme des événements de Contenus > Événements, réglé dans
+  Config écrans > Projecteur V2 (`projector_v2_config`, migration 069). Un quiz,
+  un battle ou un tournoi lancé prend la main puis l'écran revient au programme.
 - **Tables tactiles** (une dizaine de tables, deux dalles par table) :
   - Sous-app frontend `/table/*` (publique, pas d'auth user)
   - Affiche menu / jeux / événements / mises en avant

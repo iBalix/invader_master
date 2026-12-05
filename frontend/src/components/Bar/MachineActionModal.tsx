@@ -91,6 +91,12 @@ const V2_PROJO_URL = `${V2_ORIGIN}/screen/PROJO`;
  * (deux options de meme valeur se confondraient dans le select).
  */
 const V2_PROJO_EVENT_URL = `${V2_ORIGIN}/screen/PROJO?vue=evenement`;
+/**
+ * Programme des evenements entre deux parties (remplace projo.php) : regle
+ * dans Config ecrans > Projecteur V2. Un quiz, un battle ou un tournoi lance
+ * prend la main, puis l'ecran revient au programme.
+ */
+const V2_PROJO_PROG_URL = `${V2_ORIGIN}/screen/PROJO?vue=programmation`;
 const V2_BAR_URL = `${V2_ORIGIN}/screen/BAR`;
 /**
  * Retour a l'ecran de demarrage du poste (kioskURL.txt), resolu par le script
@@ -112,6 +118,7 @@ const PROJO_MODES: ScreenMode[] = [
   { label: 'Stand Up', value: 'http://localhost/standup.php?type=projecteur&hostname=PROJO' },
   { label: 'V2 · Quiz + Battle (Invader Master)', value: V2_PROJO_URL },
   { label: 'V2 · Événement / tournoi (Invader Master)', value: V2_PROJO_EVENT_URL },
+  { label: 'V2 · Programmation (Invader Master)', value: V2_PROJO_PROG_URL },
 ];
 
 /** TV du bar (BAR01 / BAR02) : ecran par defaut ou page permanente du quiz */
