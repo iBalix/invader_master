@@ -13,6 +13,7 @@
  *   /table/menu         -> carte (commande)
  *   /table/games        -> liste jeux
  *   /table/play         -> partie quiz/battle jouee depuis la borne
+ *   /table/games/snakeshots[/:mode] -> Snake & Shots (snake solo, tactile, classement du bar)
  *
  * Si aucun hostname n'est connu (URL ni localStorage), on force /table/setup.
  */
@@ -33,6 +34,7 @@ import BlackjackLobbyPage from './games/blackjack/pages/BlackjackLobbyPage';
 import BlackjackGamePage from './games/blackjack/pages/BlackjackGamePage';
 import FlapLobbyPage from './games/flappybar/pages/FlapLobbyPage';
 import InvLobbyPage from './games/barinvaders/pages/InvLobbyPage';
+import SnakeLobbyPage from './games/snakeshots/pages/SnakeLobbyPage';
 import RetroLoader from './components/ui/RetroLoader';
 import { useHostname } from './hooks/useHostname';
 import { useSansZoom } from '../hooks/useSansZoom';
@@ -42,6 +44,8 @@ import { useSansZoom } from '../hooks/useSansZoom';
 const FlapGamePage = lazy(() => import('./games/flappybar/pages/FlapGamePage'));
 // Bar Invaders : la page de partie embarque la sim et le moteur de rendu, chargée à la demande
 const InvGamePage = lazy(() => import('./games/barinvaders/pages/InvGamePage'));
+// Snake & Shots (snake solo) : la page de partie (moteur + canevas) est chargée à la demande
+const SnakeGamePage = lazy(() => import('./games/snakeshots/pages/SnakeGamePage'));
 
 function LazyFallback() {
   return (
@@ -127,6 +131,15 @@ export default function TablesApp() {
           element={
             <Suspense fallback={<LazyFallback />}>
               <InvGamePage />
+            </Suspense>
+          }
+        />
+        <Route path="games/snakeshots" element={<SnakeLobbyPage />} />
+        <Route
+          path="games/snakeshots/:mode"
+          element={
+            <Suspense fallback={<LazyFallback />}>
+              <SnakeGamePage />
             </Suspense>
           }
         />
