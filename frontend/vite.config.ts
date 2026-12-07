@@ -11,8 +11,12 @@ export default defineConfig({
     port: Number(process.env.PORT) || 4173,
     strictPort: false,
     allowedHosts: [
+      // « . » = le domaine et ses sous-domaines (Vite 5.4).
+      // Railway : prod et staging. invader.bar : master et gestion,
+      // tous deux sur ce service. Pas de `true` (hote ouvert a tous).
       '.railway.app',
       '.up.railway.app',
+      '.invader.bar',
       'localhost',
       '127.0.0.1',
     ],

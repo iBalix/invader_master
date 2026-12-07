@@ -24,8 +24,9 @@
 
 import { isAgentConnected, sendCommand } from '../websocket/agent-bridge.js';
 
+/** Domaine public du front. FRONTEND_PUBLIC_URL le remplace (sans slash final). */
 const FRONTEND_PUBLIC_URL = (
-  process.env.FRONTEND_PUBLIC_URL ?? 'https://invadermaster-frontend-production.up.railway.app'
+  process.env.FRONTEND_PUBLIC_URL ?? 'https://master.invader.bar'
 ).replace(/\/+$/, '');
 
 /** SCREENS_AUTOSWITCH=0 coupe la bascule automatique sans redeploiement */
