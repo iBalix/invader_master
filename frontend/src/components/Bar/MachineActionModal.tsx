@@ -29,8 +29,8 @@ const BORNE_GAMES = [
 ];
 
 /**
- * Interface des tables (invader_master, sur Railway), telle que le bar la sert.
- * C'est la que revient une table qui sort de staging.
+ * Interface des tables en production (master.invader.bar), telle que le bar
+ * la sert. C'est la que revient une table qui sort de staging.
  *
  * Le `?hostname=` est indispensable : staging et production sont sur deux
  * domaines, le localStorage de l'un est vide pour l'autre, et l'interface ne
@@ -41,7 +41,7 @@ const BORNE_GAMES = [
  * 30/11/2026 : toutes les tables sont desormais sur cette interface, l'ancien
  * site PHP n'est plus une destination.
  */
-const PRODUCTION_BASE_URL = 'https://invadermaster-frontend-production.up.railway.app/table';
+const PRODUCTION_BASE_URL = 'https://master.invader.bar/table';
 
 /**
  * La meme interface, servie par l'environnement de staging (branche `staging`,
@@ -82,7 +82,7 @@ function interfaceUrl(target: TableInterface, hostname: string): string {
  * compte, ScreenApp s'en sert pour distinguer un projecteur d'une TV de bar
  * (tout ce qui commence par BAR est une TV).
  */
-const V2_ORIGIN = 'https://invadermaster-frontend-production.up.railway.app';
+const V2_ORIGIN = 'https://master.invader.bar';
 const V2_PROJO_URL = `${V2_ORIGIN}/screen/PROJO`;
 /**
  * Meme ecran, entree dediee aux evenements du Gestionnaire (tournoi) : il suit
